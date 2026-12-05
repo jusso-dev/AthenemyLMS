@@ -25,4 +25,5 @@ Framework: `laravel-rust` 0.2.0 (beta). Docs bundled at
 ## Status
 
 - [x] Scaffold in repo root
-- [ ] Foundation
+- [x] Foundation (auth, shell, deploy, e2e harness; homelab live at http://192.168.1.19:8460, Mailpit :18460)
+- [ ] Parity slices (7 subagents in worktrees)
