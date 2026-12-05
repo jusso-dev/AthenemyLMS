@@ -1,3 +1,16 @@
+pub mod admin;
+pub mod analytics;
+pub mod assessments;
 pub mod auth;
+pub mod authoring;
+pub mod automations;
+pub mod catalog;
+pub mod commerce;
 pub mod dashboard;
+pub mod developer;
 pub mod home;
+pub mod learning;
+pub mod organizations;
+pub mod portal;
+pub mod scorm;
+pub mod social;
