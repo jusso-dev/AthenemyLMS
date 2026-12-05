@@ -1,0 +1,71 @@
+name: athenemy
+
+x-app: &app
+  image: athenemy:${ATHENEMY_TAG:-latest}
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  volumes:
+    - storage:/srv/athenemy/storage
+  networks: [athenemy]
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: athenemy
+      POSTGRES_USER: athenemy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U athenemy -d athenemy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [athenemy]
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["athenemy", "migrate", "--force"]
+
+  web:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${ATHENEMY_PORT:-8460}:8000"
+
+  worker:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["athenemy", "queue:work"]
+
+  scheduler:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["athenemy", "schedule:work"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-18460}:8025"
+    networks: [athenemy]
+
+volumes:
+  pgdata:
+  storage:
+
+networks:
+  athenemy:
+    driver: bridge

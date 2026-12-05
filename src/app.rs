@@ -1,14 +1,25 @@
+use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
+use crate::services::smtp::{SmtpConfig, SmtpTransport};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_config(|config, env| {
+            config.set(SmtpConfig::from_env(env));
+            config.mail.add_mailer("smtp", MailerConfig::custom("smtp"));
+        })
+        .with_services(|app| {
+            app.mail().extend("smtp", async |app, _mailer| {
+                SmtpTransport::new(app.config().section::<SmtpConfig>())
+            });
+        })
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {

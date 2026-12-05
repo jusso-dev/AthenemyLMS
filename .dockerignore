@@ -1,0 +1,10 @@
+target
+node_modules
+public/build
+public/hot
+storage/app/*
+storage/logs/*
+.env
+.git
+deploy/homelab/.env*
+test-results
