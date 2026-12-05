@@ -1,17 +1,14 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::User;
+use crate::models::{Role, User};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
-    // User::factory().count(10).create().await?;
-
-    create!(User::factory() {
-        name: "Test User",
-        email: "test@example.com",
-    })
-    .await?;
+    create!(User::factory() { name: "Ada Admin", email: "admin@athenemy.test", role: Role::Admin }).await?;
+    create!(User::factory() { name: "Iris Instructor", email: "instructor@athenemy.test", role: Role::Instructor })
+        .await?;
+    create!(User::factory() { name: "Sam Student", email: "student@athenemy.test" }).await?;
 
     Ok(())
 }

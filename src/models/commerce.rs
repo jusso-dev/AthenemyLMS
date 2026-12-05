@@ -1,0 +1,131 @@
+use laravel::model::{BelongsTo, HasMany, model};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Course, CourseStatus, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum PaymentStatus {
+    Pending,
+    Paid,
+    Failed,
+    Refunded,
+    PartiallyRefunded,
+    Disputed,
+}
+
+#[model]
+pub struct Payment {
+    pub id: i64,
+    pub user_id: i64,
+    pub course_id: Option<i64>,
+    pub bundle_id: Option<i64>,
+    pub coupon_id: Option<i64>,
+    pub stripe_session_id: Option<String>,
+    pub stripe_payment_id: Option<String>,
+    pub amount_cents: i32,
+    #[default]
+    pub discount_cents: i32,
+    #[default]
+    pub refunded_amount_cents: i32,
+    #[default]
+    pub currency: String,
+    #[default]
+    pub status: PaymentStatus,
+    pub stripe_dispute_id: Option<String>,
+    pub dispute_status: Option<String>,
+    #[default]
+    pub dispute_event_created: i64,
+    pub suspended_enrollment_status: Option<String>,
+    #[serde(skip)]
+    pub raw_event: Option<serde_json::Value>,
+    pub receipt_sent_at: Option<Timestamp>,
+    pub enrollment_email_sent_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub user: BelongsTo<User>,
+    #[belongs_to]
+    pub course: BelongsTo<Option<Course>>,
+}
+
+#[model]
+pub struct CourseBundle {
+    pub id: i64,
+    pub organization_id: i64,
+    pub title: String,
+    pub slug: String,
+    pub description: Option<String>,
+    #[default]
+    pub price_cents: i32,
+    #[default]
+    pub currency: String,
+    #[default]
+    pub status: CourseStatus,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub items: HasMany<CourseBundleItem>,
+}
+
+#[model]
+pub struct CourseBundleItem {
+    pub id: i64,
+    pub course_bundle_id: i64,
+    pub course_id: i64,
+    #[default]
+    pub position: i32,
+
+    #[belongs_to]
+    pub course: BelongsTo<Course>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscountType {
+    Percent,
+    Amount,
+}
+
+#[model]
+pub struct CommerceCoupon {
+    pub id: i64,
+    pub organization_id: i64,
+    pub code: String,
+    pub discount_type: DiscountType,
+    pub percent_off: Option<i32>,
+    pub amount_off_cents: Option<i32>,
+    #[default]
+    pub currency: String,
+    #[default]
+    pub active: bool,
+    pub starts_at: Option<Timestamp>,
+    pub ends_at: Option<Timestamp>,
+    pub max_redemptions: Option<i32>,
+    #[default]
+    pub redemption_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl CommerceCoupon {
+    pub fn discount_for(&self, price_cents: i32) -> i32 {
+        let discount = match self.discount_type {
+            DiscountType::Percent => price_cents * self.percent_off.unwrap_or(0).clamp(0, 100) / 100,
+            DiscountType::Amount => self.amount_off_cents.unwrap_or(0).max(0),
+        };
+
+        discount.min(price_cents)
+    }
+
+    pub fn is_redeemable(&self, now: Timestamp) -> bool {
+        self.active
+            && self.starts_at.is_none_or(|starts| starts <= now)
+            && self.ends_at.is_none_or(|ends| ends > now)
+            && self.max_redemptions.is_none_or(|max| self.redemption_count < max)
+    }
+}
