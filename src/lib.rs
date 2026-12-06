@@ -13,3 +13,4 @@ pub mod support;
 pub mod testing;
 
 pub use app::{configure, create};
+pub mod mail;

@@ -1,3 +1,5 @@
+pub mod organizations;
+
 use laravel::db::seeder;
 use laravel::model::create;
 
@@ -9,6 +11,7 @@ pub async fn database() -> laravel::Result<()> {
     create!(User::factory() { name: "Iris Instructor", email: "instructor@athenemy.test", role: Role::Instructor })
         .await?;
     create!(User::factory() { name: "Sam Student", email: "student@athenemy.test" }).await?;
+    organizations::seed().await?;
 
     Ok(())
 }

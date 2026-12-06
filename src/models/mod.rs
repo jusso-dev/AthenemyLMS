@@ -5,6 +5,7 @@ mod curriculum;
 mod enrollment;
 mod organization;
 mod platform;
+mod portal_extra;
 mod social;
 mod user;
 
@@ -15,5 +16,6 @@ pub use curriculum::*;
 pub use enrollment::*;
 pub use organization::*;
 pub use platform::*;
+pub use portal_extra::*;
 pub use social::*;
 pub use user::*;

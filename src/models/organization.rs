@@ -1,3 +1,4 @@
+use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -188,5 +189,25 @@ impl OrganizationFactory {
             name: fake.company(),
             slug: fake.unique().slug(),
         })
+    }
+}
+
+pub struct OrganizationPolicy;
+
+#[policy]
+impl OrganizationPolicy {
+    /// Owners, admins and site admins manage an organisation; non-members get a 404.
+    pub async fn manage(user: &User, organization: &Organization) -> laravel::Result<Access> {
+        if user.is_admin() {
+            return Ok(Access::allow());
+        }
+
+        Ok(
+            match OrganizationMembership::find_for(organization.id, user.id).await? {
+                Some(membership) if membership.role.can_manage_organization() => Access::allow(),
+                Some(_) => Access::deny("Only organisation owners and admins can do that."),
+                None => Access::deny_as_not_found(),
+            },
+        )
     }
 }
