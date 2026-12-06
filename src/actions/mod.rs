@@ -9,6 +9,7 @@ pub mod badges;
 pub mod bulk_import;
 pub mod calendar_feeds;
 pub mod catalog_categories;
+pub mod collaboration;
 pub mod commerce;
 pub mod community;
 pub mod competencies;

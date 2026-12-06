@@ -3,7 +3,7 @@
 
 export const API_VERSION = '1.0.0';
 
-export type Scope = 'analytics:read' | 'assessments:read' | 'badges:read' | 'certificates:read' | 'cohorts:read' | 'competencies:read' | 'courses:read' | 'enrollments:read' | 'enrollments:write' | 'live_sessions:read' | 'lti:read' | 'members:read' | 'members:write' | 'portal:read' | 'progress:read' | 'webhooks:write';
+export type Scope = 'activities:read' | 'analytics:read' | 'assessments:read' | 'badges:read' | 'certificates:read' | 'cohorts:read' | 'competencies:read' | 'courses:read' | 'enrollments:read' | 'enrollments:write' | 'live_sessions:read' | 'lti:read' | 'members:read' | 'members:write' | 'portal:read' | 'progress:read' | 'webhooks:write';
 
 export type EventType =
     | 'user.registered'
@@ -38,7 +38,14 @@ export type EventType =
     | 'course.restored'
     | 'activity.completed'
     | 'course_module.created'
-    | 'group.member_added';
+    | 'group.member_added'
+    | 'workshop.phase_changed'
+    | 'glossary.entry_approved'
+    | 'wiki.page_updated'
+    | 'choice.answered'
+    | 'feedback.submitted'
+    | 'database.entry_added'
+    | 'h5p.completed';
 
 export interface AnalyticsTotals {
     active_30d: number;
@@ -119,6 +126,13 @@ export interface Certificate {
     valid: boolean;
 }
 
+export interface ChoiceResult {
+    answers: number;
+    max_answers: number | null;
+    option_id: number;
+    text: string;
+}
+
 export interface Cohort {
     capacity: number | null;
     course_id: number;
@@ -128,6 +142,21 @@ export interface Cohort {
     name: string;
     starts_at: string | null;
     status: string;
+}
+
+export interface CollaborativeActivity {
+    closes_at: string | null;
+    course_id: number;
+    /** Assessment ids of the activity's gradebook columns */
+    grade_item_ids: number[];
+    id: number;
+    kind: 'workshop' | 'glossary' | 'wiki' | 'choice' | 'feedback' | 'database' | 'h5p';
+    opens_at: string | null;
+    /** Workshop phase */
+    phase: string | null;
+    section_id: number | null;
+    title: string;
+    url: string;
 }
 
 export interface CompetencyFramework {
@@ -260,6 +289,15 @@ export interface Error {
         message: string;
         request_id: string;
     };
+}
+
+export interface GlossaryEntry {
+    aliases: string[];
+    categories: string[];
+    concept: string;
+    created_at: string;
+    definition: string;
+    id: number;
 }
 
 export interface Invitation {
@@ -423,7 +461,7 @@ export interface WebhookEndpoint {
     created_at: string | null;
     description: string | null;
     /** Empty means every event. */
-    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden' | 'badge.awarded' | 'learning_plan.completed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored' | 'activity.completed' | 'course_module.created' | 'group.member_added')[];
+    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden' | 'badge.awarded' | 'learning_plan.completed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored' | 'activity.completed' | 'course_module.created' | 'group.member_added' | 'workshop.phase_changed' | 'glossary.entry_approved' | 'wiki.page_updated' | 'choice.answered' | 'feedback.submitted' | 'database.entry_added' | 'h5p.completed')[];
     id: number;
     last_delivery_at: string | null;
     secret_hint: string | null;
@@ -433,7 +471,7 @@ export interface WebhookEndpoint {
 export interface WebhookEndpointInput {
     active?: boolean;
     description?: string;
-    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden' | 'badge.awarded' | 'learning_plan.completed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored' | 'activity.completed' | 'course_module.created' | 'group.member_added')[];
+    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden' | 'badge.awarded' | 'learning_plan.completed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored' | 'activity.completed' | 'course_module.created' | 'group.member_added' | 'workshop.phase_changed' | 'glossary.entry_approved' | 'wiki.page_updated' | 'choice.answered' | 'feedback.submitted' | 'database.entry_added' | 'h5p.completed')[];
     /** Public HTTPS URL on port 443. */
     url: string;
 }
@@ -449,7 +487,7 @@ export interface WebhookEvent {
     data: Record<string, unknown>;
     id: string;
     organization_id: number;
-    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden' | 'badge.awarded' | 'learning_plan.completed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored' | 'activity.completed' | 'course_module.created' | 'group.member_added';
+    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden' | 'badge.awarded' | 'learning_plan.completed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored' | 'activity.completed' | 'course_module.created' | 'group.member_added' | 'workshop.phase_changed' | 'glossary.entry_approved' | 'wiki.page_updated' | 'choice.answered' | 'feedback.submitted' | 'database.entry_added' | 'h5p.completed';
 }
 
 /** Every documented operation, for tooling and tests. */
@@ -460,6 +498,7 @@ export const OPERATIONS = {
     createWebhookEndpoint: { method: 'POST', path: '/webhook-endpoints', scope: 'webhooks:write' },
     deleteWebhookEndpoint: { method: 'DELETE', path: '/webhook-endpoints/{id}', scope: 'webhooks:write' },
     getAssessment: { method: 'GET', path: '/assessments/{id}', scope: 'assessments:read' },
+    getChoiceResults: { method: 'GET', path: '/activities/{id}/choice-results', scope: 'activities:read' },
     getCourse: { method: 'GET', path: '/courses/{id}', scope: 'courses:read' },
     getCourseAnalytics: { method: 'GET', path: '/analytics/courses/{id}', scope: 'analytics:read' },
     getCourseOutline: { method: 'GET', path: '/courses/{id}/outline', scope: 'courses:read' },
@@ -473,8 +512,10 @@ export const OPERATIONS = {
     listCertificates: { method: 'GET', path: '/certificates', scope: 'certificates:read' },
     listCohorts: { method: 'GET', path: '/cohorts', scope: 'cohorts:read' },
     listCompetencyFrameworks: { method: 'GET', path: '/competency-frameworks', scope: 'competencies:read' },
+    listCourseActivities: { method: 'GET', path: '/courses/{id}/activities', scope: 'activities:read' },
     listCourses: { method: 'GET', path: '/courses', scope: 'courses:read' },
     listEnrollments: { method: 'GET', path: '/enrollments', scope: 'enrollments:read' },
+    listGlossaryEntries: { method: 'GET', path: '/activities/{id}/glossary-entries', scope: 'activities:read' },
     listInvitations: { method: 'GET', path: '/invitations', scope: 'members:read' },
     listLearningPlans: { method: 'GET', path: '/learning-plans', scope: 'competencies:read' },
     listLiveSessions: { method: 'GET', path: '/live-sessions', scope: 'live_sessions:read' },

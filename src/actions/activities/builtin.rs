@@ -303,10 +303,14 @@ impl Activity for AssessmentActivity {
     }
 
     async fn sources(course_id: i64) -> laravel::Result<Option<Vec<Source>>> {
-        let rows =
-            db::query!("SELECT id, section_id FROM assessments WHERE course_id = {course_id} ORDER BY position, id")
-                .select()
-                .await?;
+        let rows = db::query!(
+            "SELECT id, section_id FROM assessments a WHERE course_id = {course_id}
+               AND NOT EXISTS (SELECT 1 FROM collaborative_activities c
+                               WHERE c.assessment_id = a.id OR c.secondary_assessment_id = a.id)
+             ORDER BY position, id"
+        )
+        .select()
+        .await?;
 
         rows.into_iter()
             .map(|row| {

@@ -2,6 +2,7 @@ mod achievements;
 mod assessments;
 mod authoring;
 pub mod catalog;
+mod collaboration;
 
 pub use authoring::course_templates;
 mod community;
@@ -28,6 +29,7 @@ pub async fn database() -> laravel::Result<()> {
     community().await?;
     assessments::assessments().await?;
     achievements::achievements().await?;
+    collaboration::collaboration().await?;
 
     developer::developer().await?;
 

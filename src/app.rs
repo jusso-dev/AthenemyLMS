@@ -47,6 +47,8 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::messaging::routes)
                 .web(routes::lti::routes)
                 .routes(routes::lti::service_routes)
+                .web(routes::collaboration::routes)
+                .routes(routes::collaboration::content_routes)
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .routes(routes::webhooks::routes)

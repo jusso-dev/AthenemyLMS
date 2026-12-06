@@ -8,6 +8,7 @@ pub mod backups;
 pub mod badges;
 pub mod bulk_imports;
 pub mod catalog;
+pub mod collaboration;
 pub mod commerce;
 pub mod competencies;
 pub mod course_structure;

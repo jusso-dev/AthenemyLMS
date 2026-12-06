@@ -29,6 +29,13 @@ pub const REGISTRY: &[Kind] = &[
     Kind::of::<builtin::LiveSessionActivity>(),
     Kind::of::<builtin::ForumActivity>(),
     Kind::of::<crate::actions::lti_activity::LtiActivity>(),
+    Kind::of::<crate::actions::collaboration::WorkshopActivity>(),
+    Kind::of::<crate::actions::collaboration::GlossaryActivity>(),
+    Kind::of::<crate::actions::collaboration::WikiActivity>(),
+    Kind::of::<crate::actions::collaboration::ChoiceActivity>(),
+    Kind::of::<crate::actions::collaboration::FeedbackActivity>(),
+    Kind::of::<crate::actions::collaboration::DatabaseActivity>(),
+    Kind::of::<crate::actions::collaboration::H5pActivity>(),
 ];
 
 pub fn kind(key: &str) -> Option<&'static Kind> {
@@ -51,6 +58,8 @@ pub enum Signal {
     Posts,
     /// The learner attended a live session.
     Attendance,
+    /// The learner contributed enough entries (glossary terms, database records, wiki edits).
+    Entries,
 }
 
 /// How teachers add an activity of this kind from the chooser.
@@ -85,6 +94,7 @@ pub struct Evidence {
     pub passed: Option<bool>,
     pub posts: i64,
     pub attended: bool,
+    pub entries: i64,
 }
 
 /// A record the kind owns in a course, so the outline can add and prune modules on its own.

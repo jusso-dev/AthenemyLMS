@@ -1,12 +1,19 @@
 import {
+    BookA,
     BookOpen,
     ClipboardCheck,
+    Database,
     FileText,
     Link2,
+    ListChecks,
+    MessageSquareText,
     MessagesSquare,
+    NotebookPen,
     Package,
     Plug,
     Puzzle,
+    Sparkles,
+    UsersRound,
     Video,
     type LucideIcon,
 } from 'lucide-react';
@@ -20,6 +27,13 @@ const icons: Record<string, LucideIcon> = {
     plug: Plug,
     video: Video,
     'messages-square': MessagesSquare,
+    'users-round': UsersRound,
+    'book-a': BookA,
+    'notebook-pen': NotebookPen,
+    'list-checks': ListChecks,
+    'message-square-text': MessageSquareText,
+    database: Database,
+    sparkles: Sparkles,
 };
 
 /** Renders the lucide icon a registered activity kind names, with a neutral fallback for new kinds. */

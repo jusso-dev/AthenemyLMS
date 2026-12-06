@@ -278,6 +278,26 @@
         },
         "type": "object"
       },
+      "ChoiceResult": {
+        "properties": {
+          "answers": {
+            "type": "integer"
+          },
+          "max_answers": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "option_id": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Cohort": {
         "properties": {
           "capacity": {
@@ -313,6 +333,70 @@
             ]
           },
           "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CollaborativeActivity": {
+        "properties": {
+          "closes_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course_id": {
+            "type": "integer"
+          },
+          "grade_item_ids": {
+            "description": "Assessment ids of the activity's gradebook columns",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "workshop",
+              "glossary",
+              "wiki",
+              "choice",
+              "feedback",
+              "database",
+              "h5p"
+            ],
+            "type": "string"
+          },
+          "opens_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "description": "Workshop phase",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
             "type": "string"
           }
         },
@@ -817,6 +901,36 @@
         "required": [
           "error"
         ],
+        "type": "object"
+      },
+      "GlossaryEntry": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "concept": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "Invitation": {
@@ -1449,7 +1563,14 @@
                 "course.restored",
                 "activity.completed",
                 "course_module.created",
-                "group.member_added"
+                "group.member_added",
+                "workshop.phase_changed",
+                "glossary.entry_approved",
+                "wiki.page_updated",
+                "choice.answered",
+                "feedback.submitted",
+                "database.entry_added",
+                "h5p.completed"
               ],
               "type": "string"
             },
@@ -1521,7 +1642,14 @@
                 "course.restored",
                 "activity.completed",
                 "course_module.created",
-                "group.member_added"
+                "group.member_added",
+                "workshop.phase_changed",
+                "glossary.entry_approved",
+                "wiki.page_updated",
+                "choice.answered",
+                "feedback.submitted",
+                "database.entry_added",
+                "h5p.completed"
               ],
               "type": "string"
             },
@@ -1605,7 +1733,14 @@
               "course.restored",
               "activity.completed",
               "course_module.created",
-              "group.member_added"
+              "group.member_added",
+              "workshop.phase_changed",
+              "glossary.entry_approved",
+              "wiki.page_updated",
+              "choice.answered",
+              "feedback.submitted",
+              "database.entry_added",
+              "h5p.completed"
             ],
             "type": "string"
           }
@@ -1616,7 +1751,7 @@
     "securitySchemes": {
       "bearerAuth": {
         "bearerFormat": "ath_live_…",
-        "description": "Organisation API key. Scopes: courses:read, enrollments:read, enrollments:write, progress:read, certificates:read, members:read, members:write, assessments:read, analytics:read, cohorts:read, live_sessions:read, webhooks:write, portal:read, badges:read, competencies:read, lti:read",
+        "description": "Organisation API key. Scopes: courses:read, enrollments:read, enrollments:write, progress:read, certificates:read, members:read, members:write, assessments:read, analytics:read, cohorts:read, live_sessions:read, webhooks:write, portal:read, badges:read, competencies:read, lti:read, activities:read",
         "scheme": "bearer",
         "type": "http"
       }
@@ -1630,6 +1765,178 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/activities/{id}/choice-results": {
+      "get": {
+        "operationId": "getChoiceResults",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ChoiceResult"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "activities:read"
+            ]
+          }
+        ],
+        "summary": "Answer counts per option of a choice (never names)",
+        "tags": [
+          "Activities"
+        ]
+      }
+    },
+    "/activities/{id}/glossary-entries": {
+      "get": {
+        "operationId": "listGlossaryEntries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/GlossaryEntry"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "activities:read"
+            ]
+          }
+        ],
+        "summary": "Approved entries of a glossary",
+        "tags": [
+          "Activities"
+        ]
+      }
+    },
     "/analytics/courses/{id}": {
       "get": {
         "operationId": "getCourseAnalytics",
@@ -2668,6 +2975,109 @@
         "summary": "Get a course with its sections and lessons",
         "tags": [
           "Courses"
+        ]
+      }
+    },
+    "/courses/{id}/activities": {
+      "get": {
+        "operationId": "listCourseActivities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by kind",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "workshop",
+                "glossary",
+                "wiki",
+                "choice",
+                "feedback",
+                "database",
+                "h5p"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/CollaborativeActivity"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "activities:read"
+            ]
+          }
+        ],
+        "summary": "A course's collaborative activities (workshop, glossary, wiki, choice, feedback, database, H5P)",
+        "tags": [
+          "Activities"
         ]
       }
     },
@@ -4424,6 +4834,9 @@
     },
     {
       "name": "Integrations"
+    },
+    {
+      "name": "Activities"
     }
   ],
   "webhooks": {
@@ -4478,7 +4891,14 @@
                 "course.restored",
                 "activity.completed",
                 "course_module.created",
-                "group.member_added"
+                "group.member_added",
+                "workshop.phase_changed",
+                "glossary.entry_approved",
+                "wiki.page_updated",
+                "choice.answered",
+                "feedback.submitted",
+                "database.entry_added",
+                "h5p.completed"
               ],
               "type": "string"
             }
@@ -4543,9 +4963,17 @@
     "course.restored",
     "activity.completed",
     "course_module.created",
-    "group.member_added"
+    "group.member_added",
+    "workshop.phase_changed",
+    "glossary.entry_approved",
+    "wiki.page_updated",
+    "choice.answered",
+    "feedback.submitted",
+    "database.entry_added",
+    "h5p.completed"
   ],
   "x-scopes": {
+    "activities:read": "Read collaborative activities: glossary entries, choice results, wiki pages",
     "analytics:read": "Read organisation and course analytics summaries",
     "assessments:read": "Read assessments, submissions, and grades",
     "badges:read": "Read badge classes and learners' badge awards",

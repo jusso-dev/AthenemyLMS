@@ -106,12 +106,16 @@ fn props_for(enrollment: &Enrollment) -> EnrollmentProps {
 }
 
 async fn assessments_for(user: &User, course: &Course) -> laravel::Result<Vec<AssessmentItem>> {
-    let assessments = Assessment::query()
+    let grade_items = crate::actions::collaboration::grade_item_ids(course.id).await?;
+    let assessments: Vec<Assessment> = Assessment::query()
         .filter(Assessment::course_id.eq(course.id))
         .order_by(Assessment::position)
         .order_by(Assessment::id)
         .get()
-        .await?;
+        .await?
+        .into_iter()
+        .filter(|assessment| !grade_items.contains(&assessment.id))
+        .collect();
     let passed = passed_assessment_ids(user.id, course.id).await?;
 
     Ok(assessments

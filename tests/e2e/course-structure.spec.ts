@@ -65,15 +65,15 @@ test.describe('course structure engine', () => {
         const chooser = page.getByRole('dialog', { name: 'Add an activity' });
         await expect(chooser).toBeVisible();
         await chooser.getByLabel('Search activities').fill('link');
-        await expect(chooser.getByRole('button', { name: /Page/ })).toHaveCount(0);
-        await chooser.getByRole('button', { name: /Link/ }).click();
+        await expect(chooser.getByRole('button', { name: /^Page/ })).toHaveCount(0);
+        await chooser.getByRole('button', { name: /^Link/ }).click();
         await page.getByLabel('Title', { exact: true }).last().fill('Style guide');
         await page.getByLabel('Web address').fill('https://example.com/style');
         await page.getByRole('button', { name: 'Add link' }).click();
         await expect(page.getByText('Link added.')).toBeVisible();
 
         await page.getByRole('button', { name: 'Add an activity to Week 2' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: /Page/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: /^Page/ }).click();
         await page.getByLabel('Title', { exact: true }).last().fill('Reading notes');
         await page.getByLabel('Page content (Markdown)').fill('## Read this');
         await page.getByRole('button', { name: 'Add page' }).click();

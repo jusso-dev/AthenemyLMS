@@ -25,6 +25,7 @@ interface Rule {
     pass: boolean;
     posts: number | null;
     attendance: boolean;
+    entries: number | null;
 }
 
 interface Props {
@@ -239,7 +240,7 @@ export default function ActivitySettings({ course, activity, modules, groups, gr
                                                     name="completion_native"
                                                     value="1"
                                                     defaultChecked={activity.completion.native}
-                                                    label="Finish it (the package reports completion)"
+                                                    label="Finish it (the activity reports completion)"
                                                 />
                                             ) : null}
                                             {supports('grade') ? (
@@ -265,6 +266,22 @@ export default function ActivitySettings({ course, activity, modules, groups, gr
                                                     defaultChecked={activity.completion.attendance}
                                                     label="Attend the session"
                                                 />
+                                            ) : null}
+                                            {supports('entries') ? (
+                                                <Field
+                                                    label="Contributions (entries, records or page edits)"
+                                                    htmlFor="completion_entries"
+                                                    error={errors.completion_entries}
+                                                >
+                                                    <Input
+                                                        id="completion_entries"
+                                                        name="completion_entries"
+                                                        type="number"
+                                                        min={1}
+                                                        max={1000}
+                                                        defaultValue={activity.completion.entries ?? ''}
+                                                    />
+                                                </Field>
                                             ) : null}
                                             {supports('posts') ? (
                                                 <Field

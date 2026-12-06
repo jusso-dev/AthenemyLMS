@@ -125,12 +125,17 @@ pub async fn show(auth: Auth<User>, course: Course, Params(params): Params<Lesso
         .collect::<Vec<_>>();
 
     let locked = access == Access::Enrolled && lesson_is_locked(&lesson);
+    let html = if locked {
+        String::new()
+    } else {
+        crate::actions::collaboration::glossary::link_course_html(
+            &course,
+            lesson_content::render_markdown(lesson.content.as_deref().unwrap_or_default()),
+        )
+        .await?
+    };
     let view = LessonView {
-        html: if locked {
-            String::new()
-        } else {
-            lesson_content::render_markdown(lesson.content.as_deref().unwrap_or_default())
-        },
+        html,
         video: if locked {
             None
         } else if lesson.video_asset_key.is_some() {
