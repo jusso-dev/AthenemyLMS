@@ -4,10 +4,13 @@ import type { ReactNode } from 'react';
 import { FlashMessage } from '@/components/flash';
 import { Logo } from '@/components/logo';
 import { LinkButton } from '@/components/ui/button';
+import { useDocumentLocale, useT } from '@/i18n';
 import type { SharedProps } from '@/types';
 
 export default function PublicLayout({ title, children }: { title?: string; children: ReactNode }) {
     const { auth } = usePage<SharedProps>().props;
+    const t = useT();
+    useDocumentLocale();
 
     return (
         <div className="flex min-h-screen flex-col">
@@ -16,32 +19,32 @@ export default function PublicLayout({ title, children }: { title?: string; chil
                 href="#main"
                 className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2"
             >
-                Skip to content
+                {t('common.skip_to_content')}
             </a>
             <header className="border-b bg-card/80 backdrop-blur">
                 <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
                     <Logo />
-                    <nav aria-label="Main" className="flex items-center gap-1 text-sm sm:gap-4">
+                    <nav aria-label={t('public.nav_label')} className="flex items-center gap-1 text-sm sm:gap-4">
                         <Link href="/courses" className="rounded px-2 py-1 hover:text-primary">
-                            Courses
+                            {t('public.courses')}
                         </Link>
                         <Link href="/pricing" className="hidden rounded px-2 py-1 hover:text-primary sm:inline">
-                            Pricing
+                            {t('public.pricing')}
                         </Link>
                         <Link href="/about" className="hidden rounded px-2 py-1 hover:text-primary sm:inline">
-                            About
+                            {t('public.about')}
                         </Link>
                         {auth.user ? (
                             <LinkButton href="/dashboard" size="sm">
-                                Dashboard
+                                {t('public.dashboard')}
                             </LinkButton>
                         ) : (
                             <>
                                 <Link href="/login" className="rounded px-2 py-1 hover:text-primary">
-                                    Log in
+                                    {t('auth.login.submit')}
                                 </Link>
                                 <LinkButton href="/register" size="sm" variant="gold">
-                                    Get started
+                                    {t('public.get_started')}
                                 </LinkButton>
                             </>
                         )}
@@ -56,10 +59,10 @@ export default function PublicLayout({ title, children }: { title?: string; chil
             </main>
             <footer className="border-t bg-card">
                 <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:justify-between sm:px-6">
-                    <span>© {new Date().getFullYear()} Athenemy. Wisdom, structured into courses.</span>
+                    <span>{t('public.footer', { year: new Date().getFullYear() })}</span>
                     <span className="flex gap-4">
-                        <Link href="/courses">Catalogue</Link>
-                        <Link href="/certificates/verify">Verify a certificate</Link>
+                        <Link href="/courses">{t('public.catalogue')}</Link>
+                        <Link href="/certificates/verify">{t('public.verify')}</Link>
                     </span>
                 </div>
             </footer>

@@ -66,6 +66,13 @@ pub const CAPABILITIES: &[Capability] = &[
         "Recognition",
         "Manage competency frameworks and learning plans",
     ),
+    capability(
+        "users.import",
+        "Organisation",
+        "Bulk-import users and enrolments from CSV",
+    ),
+    capability("courses.backup", "Courses", "Back up and restore courses"),
+    capability("lti.manage", "Organisation", "Register external LTI tools"),
 ];
 
 #[derive(Serialize)]

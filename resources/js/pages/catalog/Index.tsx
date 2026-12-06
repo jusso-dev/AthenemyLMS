@@ -7,6 +7,7 @@ import { CourseCard, type CourseCardData } from '@/components/courses/course-car
 import { Button, LinkButton } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/form';
 import { EmptyState } from '@/components/ui/misc';
+import { useT } from '@/i18n';
 import PublicLayout from '@/layouts/public-layout';
 
 interface Filters {
@@ -32,6 +33,7 @@ interface Props {
 export default function CatalogIndex({ courses, filters, categories, levels }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
     const hasFilters = Boolean(filters.search || filters.category || filters.level || filters.price);
+    const t = useT();
 
     function apply(next: Partial<Filters>) {
         const merged = { ...filters, search: search || null, ...next };
@@ -45,16 +47,14 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
     }
 
     return (
-        <PublicLayout title="Course catalogue — Athenemy">
+        <PublicLayout title={t('catalog.page_title')}>
             <section className="border-b bg-card">
                 <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-                    <p className="text-sm font-medium tracking-wide text-gold uppercase">Catalogue</p>
+                    <p className="text-sm font-medium tracking-wide text-gold-ink uppercase">{t('catalog.eyebrow')}</p>
                     <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-                        Find your next course
+                        {t('catalog.title')}
                     </h1>
-                    <p className="mt-2 max-w-2xl text-muted-foreground">
-                        Browse published courses, preview lessons and enrol in a click.
-                    </p>
+                    <p className="mt-2 max-w-2xl text-muted-foreground">{t('catalog.description')}</p>
 
                     <form
                         onSubmit={submit}
@@ -62,7 +62,7 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
                         className="mt-6 grid gap-3 md:grid-cols-[1fr_auto_auto_auto_auto] md:items-end"
                     >
                         <div className="grid gap-1.5">
-                            <Label htmlFor="search">Search</Label>
+                            <Label htmlFor="search">{t('catalog.search')}</Label>
                             <div className="relative">
                                 <Search
                                     className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -73,20 +73,20 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
                                     type="search"
                                     value={search}
                                     onChange={(event) => setSearch(event.target.value)}
-                                    placeholder="Course title or topic"
+                                    placeholder={t('catalog.search_placeholder')}
                                     className="pl-9"
                                     maxLength={100}
                                 />
                             </div>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label htmlFor="category">Category</Label>
+                            <Label htmlFor="category">{t('catalog.category')}</Label>
                             <Select
                                 id="category"
                                 value={filters.category ?? ''}
                                 onChange={(event) => apply({ category: event.target.value || null })}
                             >
-                                <option value="">All categories</option>
+                                <option value="">{t('catalog.all_categories')}</option>
                                 {categories.map((category) => (
                                     <option key={category.slug} value={category.slug}>
                                         {`${'\u00a0\u00a0'.repeat(category.depth)}${category.depth > 0 ? '└ ' : ''}${category.name}`}
@@ -95,13 +95,13 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
                             </Select>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label htmlFor="level">Level</Label>
+                            <Label htmlFor="level">{t('catalog.level')}</Label>
                             <Select
                                 id="level"
                                 value={filters.level ?? ''}
                                 onChange={(event) => apply({ level: event.target.value || null })}
                             >
-                                <option value="">All levels</option>
+                                <option value="">{t('catalog.all_levels')}</option>
                                 {levels.map((level) => (
                                     <option key={level} value={level}>
                                         {level}
@@ -110,18 +110,18 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
                             </Select>
                         </div>
                         <div className="grid gap-1.5">
-                            <Label htmlFor="price">Price</Label>
+                            <Label htmlFor="price">{t('catalog.price')}</Label>
                             <Select
                                 id="price"
                                 value={filters.price ?? ''}
                                 onChange={(event) => apply({ price: (event.target.value || null) as Filters['price'] })}
                             >
-                                <option value="">Any price</option>
-                                <option value="free">Free</option>
-                                <option value="paid">Paid</option>
+                                <option value="">{t('catalog.any_price')}</option>
+                                <option value="free">{t('catalog.free')}</option>
+                                <option value="paid">{t('catalog.paid')}</option>
                             </Select>
                         </div>
-                        <Button type="submit">Search</Button>
+                        <Button type="submit">{t('catalog.search')}</Button>
                     </form>
                 </div>
             </section>
@@ -129,12 +129,11 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
             <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
                 <div className="mb-4 flex items-center justify-between gap-4">
                     <p className="text-sm text-muted-foreground" aria-live="polite">
-                        {courses.total} {courses.total === 1 ? 'course' : 'courses'}
-                        {hasFilters ? ' match your filters' : ''}
+                        {t(hasFilters ? 'catalog.count_filtered' : 'catalog.count', { count: courses.total })}
                     </p>
                     {hasFilters ? (
                         <LinkButton href="/courses" variant="link" size="sm" onClick={() => setSearch('')}>
-                            Clear filters
+                            {t('catalog.clear_filters')}
                         </LinkButton>
                     ) : null}
                 </div>
@@ -142,12 +141,8 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
                 {courses.data.length === 0 ? (
                     <EmptyState
                         icon={<SearchX className="h-8 w-8" />}
-                        title="No courses found"
-                        description={
-                            hasFilters
-                                ? 'Try a different search or remove a filter.'
-                                : 'Published courses will appear here.'
-                        }
+                        title={t('catalog.empty_title')}
+                        description={hasFilters ? t('catalog.empty_filtered') : t('catalog.empty')}
                     />
                 ) : (
                     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

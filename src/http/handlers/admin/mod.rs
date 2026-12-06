@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod dashboard;
+pub mod locales;
 pub mod organizations;
 pub mod passwords;
 pub mod profile;

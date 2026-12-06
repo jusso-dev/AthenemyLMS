@@ -42,6 +42,7 @@ pub fn routes(route: &mut Router) {
         route.get("/cohorts", resources::cohorts_index);
         route.get("/live-sessions", resources::live_sessions_index);
         route.get("/categories", resources::categories_index);
+        route.get("/lti-tools", resources::lti_tools_index);
 
         route.get("/users/{id}/badges", achievements::user_badges);
         route.get("/competency-frameworks", achievements::frameworks_index);

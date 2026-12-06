@@ -33,6 +33,7 @@ pub fn document() -> Value {
             { "name": "Account" }, { "name": "Courses" }, { "name": "Enrollments" }, { "name": "Progress" },
             { "name": "Certificates" }, { "name": "Portal" }, { "name": "Members" }, { "name": "Assessments" },
             { "name": "Analytics" }, { "name": "Community" }, { "name": "Webhooks" }, { "name": "Recognition" },
+            { "name": "Integrations" },
         ],
         "paths": {
             "/me": {
@@ -235,6 +236,10 @@ fn organization_paths() -> Value {
                   query("status", "Filter by status", json!({ "type": "string", "enum": ["draft", "in_review", "active", "complete"] }))],
                 json!({ "200": data_list("LearningPlan") })),
         },
+        "/lti-tools": {
+            "get": op("Integrations", "listLtiTools", "LTI 1.3 tools available to the organisation (its own and site-wide)", Some("lti:read"), &[],
+                json!({ "200": data_list("LtiTool") })),
+        },
     })
 }
 
@@ -369,6 +374,11 @@ fn schemas() -> Value {
             "totals": { "$ref": "#/components/schemas/AnalyticsTotals" },
             "metrics": { "type": ["object", "null"] },
             "revenue": { "type": "array", "items": { "$ref": "#/components/schemas/Revenue" } },
+        } },
+        "LtiTool": { "type": "object", "properties": {
+            "id": int(), "name": string(), "client_id": string(), "issuer": string(), "launch_url": string(),
+            "deployment_id": string(), "services": { "type": "array", "items": { "type": "string", "enum": ["ags", "nrps", "deep_linking"] } },
+            "site_wide": { "type": "boolean" },
         } },
         "Cohort": { "type": "object", "properties": {
             "id": int(), "course_id": int(), "name": string(), "status": string(),

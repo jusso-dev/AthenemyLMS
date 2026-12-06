@@ -831,6 +831,43 @@
         },
         "type": "object"
       },
+      "LtiTool": {
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "deployment_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "launch_url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "enum": [
+                "ags",
+                "nrps",
+                "deep_linking"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "site_wide": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "api_key": {
@@ -1255,7 +1292,12 @@
                 "submission.released",
                 "grade.overridden",
                 "badge.awarded",
-                "learning_plan.completed"
+                "learning_plan.completed",
+                "message.sent",
+                "lti.score_received",
+                "bulk_import.completed",
+                "course.backup_created",
+                "course.restored"
               ],
               "type": "string"
             },
@@ -1319,7 +1361,12 @@
                 "submission.released",
                 "grade.overridden",
                 "badge.awarded",
-                "learning_plan.completed"
+                "learning_plan.completed",
+                "message.sent",
+                "lti.score_received",
+                "bulk_import.completed",
+                "course.backup_created",
+                "course.restored"
               ],
               "type": "string"
             },
@@ -1395,7 +1442,12 @@
               "submission.released",
               "grade.overridden",
               "badge.awarded",
-              "learning_plan.completed"
+              "learning_plan.completed",
+              "message.sent",
+              "lti.score_received",
+              "bulk_import.completed",
+              "course.backup_created",
+              "course.restored"
             ],
             "type": "string"
           }
@@ -1406,7 +1458,7 @@
     "securitySchemes": {
       "bearerAuth": {
         "bearerFormat": "ath_live_…",
-        "description": "Organisation API key. Scopes: courses:read, enrollments:read, enrollments:write, progress:read, certificates:read, members:read, members:write, assessments:read, analytics:read, cohorts:read, live_sessions:read, webhooks:write, portal:read, badges:read, competencies:read",
+        "description": "Organisation API key. Scopes: courses:read, enrollments:read, enrollments:write, progress:read, certificates:read, members:read, members:write, assessments:read, analytics:read, cohorts:read, live_sessions:read, webhooks:write, portal:read, badges:read, competencies:read, lti:read",
         "scheme": "bearer",
         "type": "http"
       }
@@ -3094,6 +3146,73 @@
         ]
       }
     },
+    "/lti-tools": {
+      "get": {
+        "operationId": "listLtiTools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LtiTool"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "lti:read"
+            ]
+          }
+        ],
+        "summary": "LTI 1.3 tools available to the organisation (its own and site-wide)",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
     "/me": {
       "get": {
         "operationId": "getMe",
@@ -4061,6 +4180,9 @@
     },
     {
       "name": "Recognition"
+    },
+    {
+      "name": "Integrations"
     }
   ],
   "webhooks": {
@@ -4107,7 +4229,12 @@
                 "submission.released",
                 "grade.overridden",
                 "badge.awarded",
-                "learning_plan.completed"
+                "learning_plan.completed",
+                "message.sent",
+                "lti.score_received",
+                "bulk_import.completed",
+                "course.backup_created",
+                "course.restored"
               ],
               "type": "string"
             }
@@ -4164,7 +4291,12 @@
     "submission.released",
     "grade.overridden",
     "badge.awarded",
-    "learning_plan.completed"
+    "learning_plan.completed",
+    "message.sent",
+    "lti.score_received",
+    "bulk_import.completed",
+    "course.backup_created",
+    "course.restored"
   ],
   "x-scopes": {
     "analytics:read": "Read organisation and course analytics summaries",
@@ -4177,6 +4309,7 @@
     "enrollments:read": "List enrolments",
     "enrollments:write": "Create and cancel enrolments",
     "live_sessions:read": "List scheduled live sessions",
+    "lti:read": "List registered LTI 1.3 external tools",
     "members:read": "List organisation members and invitations",
     "members:write": "Invite, remove, and change the role of members",
     "portal:read": "Read the published portal",

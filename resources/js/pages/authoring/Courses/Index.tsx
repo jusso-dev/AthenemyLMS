@@ -90,7 +90,7 @@ export default function CoursesIndex({ courses, filters, counts, can_manage_cate
                                     active && 'bg-navy text-white hover:bg-navy hover:text-white',
                                 )}
                             >
-                                {tab.label} <span className="tabular-nums opacity-70">({counts[tab.key]})</span>
+                                {tab.label} <span className="tabular-nums">({counts[tab.key]})</span>
                             </Link>
                         );
                     })}

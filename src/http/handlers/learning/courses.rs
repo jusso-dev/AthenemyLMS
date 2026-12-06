@@ -50,6 +50,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
         certificates_enabled: course.certificates_enabled,
     };
     let progress = completion.percent();
+    let external_tools = crate::models::LtiLink::query()
+        .filter(crate::models::LtiLink::course_id.eq(home.id))
+        .count()
+        .await?;
 
     Ok(inertia::render(
         "learning/Course",
@@ -62,6 +66,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
             completion,
             assessments,
             certificate => certificate.map(|certificate| certificate.certificate_number),
+            external_tools,
         },
     ))
 }

@@ -5,6 +5,7 @@ export interface Organization {
     name: string;
     slug: string;
     support_email: string | null;
+    default_locale?: string | null;
     created_at: string;
 }
 

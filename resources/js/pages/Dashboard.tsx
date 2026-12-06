@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowRight, Award, BookOpen, GraduationCap, Users } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, CalendarClock, ClipboardCheck, GraduationCap, Users, Video } from 'lucide-react';
 
 import { LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,8 +7,9 @@ import { EmptyState, PageHeader, Progress, Stat } from '@/components/ui/misc';
 import { Badge } from '@/components/ui/badge';
 import { PlanStatusBadge } from '@/components/badges/badge-medal';
 import type { AwardSummary, PlanSummary } from '@/components/badges/types';
+import { useT } from '@/i18n';
 import AppLayout from '@/layouts/app-layout';
-import { formatDate, percent } from '@/lib/utils';
+import { cn, formatDate, formatDateTime, percent } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 interface LearningCard {
@@ -21,27 +22,41 @@ interface LearningCard {
     due_at: string | null;
 }
 
+type TimelineWindow = 'next7' | 'next30' | 'overdue';
+
+interface TimelineItem {
+    kind: 'assessment' | 'course_due' | 'live_session';
+    title: string;
+    course_title: string;
+    course_slug: string;
+    due_at: string;
+    url: string;
+}
+
 interface Props {
     learning: LearningCard[];
     teaching: { courses: number; published: number; learners: number } | null;
     badges: AwardSummary[];
     badge_count: number;
     plans: PlanSummary[];
+    timeline: TimelineItem[];
+    timeline_window: TimelineWindow;
 }
 
 function BadgesCard({ badges, count }: { badges: AwardSummary[]; count: number }) {
+    const t = useT();
     return (
         <Card>
             <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>Badges earned</CardTitle>
+                <CardTitle>{t('dashboard.badges.title')}</CardTitle>
                 <LinkButton href="/dashboard/my-badges" variant="link" size="sm">
-                    {count > 0 ? `All ${count}` : 'My badges'}
+                    {count > 0 ? t('dashboard.badges.all', { count }) : t('dashboard.badges.mine')}
                 </LinkButton>
             </CardHeader>
             <CardContent>
                 {badges.length === 0 ? (
                     <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Award className="h-4 w-4" aria-hidden="true" /> Complete courses to earn your first badge.
+                        <Award className="h-4 w-4" aria-hidden="true" /> {t('dashboard.badges.empty')}
                     </p>
                 ) : (
                     <ul className="flex flex-wrap gap-4">
@@ -68,12 +83,13 @@ function BadgesCard({ badges, count }: { badges: AwardSummary[]; count: number }
 }
 
 function PlansCard({ plans }: { plans: PlanSummary[] }) {
+    const t = useT();
     return (
         <Card>
             <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>Learning plans</CardTitle>
+                <CardTitle>{t('dashboard.plans.title')}</CardTitle>
                 <LinkButton href="/dashboard/learning-plans" variant="link" size="sm">
-                    All plans
+                    {t('dashboard.plans.all')}
                 </LinkButton>
             </CardHeader>
             <CardContent>
@@ -92,7 +108,7 @@ function PlansCard({ plans }: { plans: PlanSummary[] }) {
                             <div className="flex items-center gap-2">
                                 <Progress
                                     value={percent(plan.proficient, plan.total)}
-                                    label={`${plan.name} progress`}
+                                    label={t('dashboard.plans.progress', { name: plan.name })}
                                 />
                                 <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                                     {plan.proficient}/{plan.total}
@@ -106,23 +122,32 @@ function PlansCard({ plans }: { plans: PlanSummary[] }) {
     );
 }
 
-export default function Dashboard({ learning, teaching, badges, badge_count, plans }: Props) {
+export default function Dashboard({
+    learning,
+    teaching,
+    badges,
+    badge_count,
+    plans,
+    timeline,
+    timeline_window,
+}: Props) {
     const { auth } = usePage<SharedProps>().props;
+    const t = useT();
 
     return (
-        <AppLayout title="Dashboard">
+        <AppLayout title={t('dashboard.title')}>
             <PageHeader
-                eyebrow={`Welcome back, ${auth.user?.name.split(' ')[0] ?? ''}`}
-                title="Dashboard"
-                description="Pick up where you left off and see what needs attention."
+                eyebrow={t('dashboard.welcome', { name: auth.user?.name.split(' ')[0] ?? '' })}
+                title={t('dashboard.title')}
+                description={t('dashboard.description')}
                 actions={
                     teaching ? (
                         <LinkButton href="/dashboard/courses/create">
-                            Create course <ArrowRight className="h-4 w-4" />
+                            {t('dashboard.create_course')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </LinkButton>
                     ) : (
                         <LinkButton href="/courses" variant="outline">
-                            Browse catalogue
+                            {t('dashboard.browse_catalogue')}
                         </LinkButton>
                     )
                 }
@@ -130,28 +155,30 @@ export default function Dashboard({ learning, teaching, badges, badge_count, pla
 
             {teaching ? (
                 <div className="mb-8 grid gap-4 sm:grid-cols-3">
-                    <Stat label="Courses" value={teaching.courses} />
-                    <Stat label="Published" value={teaching.published} />
-                    <Stat label="Learners" value={teaching.learners} />
+                    <Stat label={t('dashboard.stats.courses')} value={teaching.courses} />
+                    <Stat label={t('dashboard.stats.published')} value={teaching.published} />
+                    <Stat label={t('dashboard.stats.learners')} value={teaching.learners} />
                 </div>
             ) : null}
 
+            <Timeline items={timeline} window={timeline_window} />
+
             <Card>
                 <CardHeader className="flex-row items-center justify-between">
-                    <CardTitle>Continue learning</CardTitle>
+                    <CardTitle>{t('dashboard.continue_learning')}</CardTitle>
                     <LinkButton href="/dashboard/my-courses" variant="link" size="sm">
-                        All my courses
+                        {t('dashboard.all_my_courses')}
                     </LinkButton>
                 </CardHeader>
                 <CardContent>
                     {learning.length === 0 ? (
                         <EmptyState
                             icon={<GraduationCap className="h-8 w-8" />}
-                            title="You're not enrolled in anything yet"
-                            description="Find a course in the catalogue to start learning."
+                            title={t('dashboard.empty_title')}
+                            description={t('dashboard.empty_description')}
                             action={
                                 <LinkButton href="/courses" size="sm">
-                                    Browse courses
+                                    {t('dashboard.browse_courses')}
                                 </LinkButton>
                             }
                         />
@@ -169,16 +196,18 @@ export default function Dashboard({ learning, teaching, badges, badge_count, pla
                                         <div className="flex items-center gap-2">
                                             <span className="truncate font-medium">{item.title}</span>
                                             {item.status === 'completed' ? (
-                                                <Badge variant="success">Completed</Badge>
+                                                <Badge variant="success">{t('learning.completed')}</Badge>
                                             ) : null}
                                             {item.due_at && item.status !== 'completed' ? (
-                                                <Badge variant="warning">Due {formatDate(item.due_at)}</Badge>
+                                                <Badge variant="warning">
+                                                    {t('learning.due', { date: formatDate(item.due_at) })}
+                                                </Badge>
                                             ) : null}
                                         </div>
                                         <div className="mt-2 flex items-center gap-3">
                                             <Progress
                                                 value={item.progress}
-                                                label={`${item.title} progress`}
+                                                label={t('dashboard.progress_of', { title: item.title })}
                                                 className="max-w-xs"
                                             />
                                             <span className="text-xs text-muted-foreground tabular-nums">
@@ -187,7 +216,7 @@ export default function Dashboard({ learning, teaching, badges, badge_count, pla
                                         </div>
                                     </div>
                                     <LinkButton href={`/learn/${item.slug}`} size="sm" variant="outline">
-                                        {item.progress > 0 ? 'Resume' : 'Start'}
+                                        {item.progress > 0 ? t('dashboard.resume') : t('dashboard.start')}
                                     </LinkButton>
                                 </li>
                             ))}
@@ -201,12 +230,92 @@ export default function Dashboard({ learning, teaching, badges, badge_count, pla
                 {plans.length > 0 ? <PlansCard plans={plans} /> : null}
             </div>
 
+            <div className={cn('mt-6 grid gap-6', plans.length > 0 && 'lg:grid-cols-2')}>
+                <BadgesCard badges={badges} count={badge_count} />
+                {plans.length > 0 ? <PlansCard plans={plans} /> : null}
+            </div>
+
             {!teaching ? (
                 <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-                    <Users className="h-4 w-4" aria-hidden="true" /> Want to teach? Ask an organisation admin to make
-                    you an instructor.
+                    <Users className="h-4 w-4" aria-hidden="true" /> {t('dashboard.want_to_teach')}
                 </p>
             ) : null}
         </AppLayout>
+    );
+}
+
+const windows: TimelineWindow[] = ['next7', 'next30', 'overdue'];
+const kindIcons = { assessment: ClipboardCheck, course_due: CalendarClock, live_session: Video } as const;
+
+function Timeline({ items, window }: { items: TimelineItem[]; window: TimelineWindow }) {
+    const t = useT();
+
+    return (
+        <Card className="mb-6">
+            <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <CardTitle id="timeline-heading">{t('dashboard.timeline.title')}</CardTitle>
+                <nav
+                    aria-label={t('dashboard.timeline.filter')}
+                    className="flex gap-1 rounded-md border bg-muted/40 p-1"
+                >
+                    {windows.map((option) => (
+                        <Link
+                            key={option}
+                            href={`/dashboard?timeline=${option}`}
+                            only={['timeline', 'timeline_window']}
+                            preserveScroll
+                            aria-current={option === window ? 'page' : undefined}
+                            className={cn(
+                                'rounded px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground',
+                                option === window && 'bg-card text-foreground shadow-sm',
+                            )}
+                        >
+                            {t(`dashboard.timeline.windows.${option}`)}
+                        </Link>
+                    ))}
+                </nav>
+            </CardHeader>
+            <CardContent>
+                {items.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t(`dashboard.timeline.empty.${window}`)}</p>
+                ) : (
+                    <ol aria-labelledby="timeline-heading" className="flex flex-col divide-y">
+                        {items.map((item) => {
+                            const Icon = kindIcons[item.kind];
+                            return (
+                                <li
+                                    key={`${item.kind}-${item.url}-${item.due_at}`}
+                                    className="flex items-center gap-3 py-3"
+                                >
+                                    <Icon
+                                        className={cn(
+                                            'h-4 w-4 shrink-0',
+                                            window === 'overdue' ? 'text-destructive' : 'text-gold',
+                                        )}
+                                        aria-hidden="true"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                        <Link href={item.url} className="font-medium hover:underline">
+                                            {item.title}
+                                        </Link>
+                                        <p className="text-xs text-muted-foreground">
+                                            {t(`dashboard.timeline.kinds.${item.kind}`)} · {item.course_title}
+                                        </p>
+                                    </div>
+                                    <time
+                                        dateTime={item.due_at}
+                                        className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                                    >
+                                        {window === 'overdue'
+                                            ? t('dashboard.timeline.was_due', { date: formatDateTime(item.due_at) })
+                                            : formatDateTime(item.due_at)}
+                                    </time>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                )}
+            </CardContent>
+        </Card>
     );
 }

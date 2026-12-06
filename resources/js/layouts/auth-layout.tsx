@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { FlashMessage } from '@/components/flash';
 import { Logo } from '@/components/logo';
+import { useDocumentLocale, useT } from '@/i18n';
 
 export default function AuthLayout({
     title,
@@ -13,15 +14,18 @@ export default function AuthLayout({
     description?: string;
     children: ReactNode;
 }) {
+    const t = useT();
+    useDocumentLocale();
+
     return (
         <div className="grid min-h-screen lg:grid-cols-2">
             <Head title={title} />
             <div className="hidden flex-col justify-between bg-navy p-10 text-white lg:flex">
                 <Logo onNavy />
                 <blockquote className="max-w-md font-serif text-2xl leading-snug text-slate-100">
-                    “Wisdom begins in wonder.” Build, teach and track learning in one calm, structured place.
+                    {t('auth.layout.quote')}
                 </blockquote>
-                <p className="text-sm text-slate-300">Self-hosted learning management for teams and creators.</p>
+                <p className="text-sm text-slate-300">{t('auth.layout.tagline')}</p>
             </div>
             <main id="main" className="flex items-center justify-center px-4 py-12 sm:px-8">
                 <div className="w-full max-w-sm">

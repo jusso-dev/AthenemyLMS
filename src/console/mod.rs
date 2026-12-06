@@ -7,6 +7,7 @@ use crate::jobs::automations::{
     DispatchLearningEvents, DueDateReminders, OverdueScan, PurgeApiLogs, RetryDueWork, ScanInactivity,
 };
 use crate::jobs::commerce::ReleaseExpiredCouponHolds;
+use crate::jobs::platform_admin::{PurgeRequestLogs, SendMessageDigests};
 use crate::jobs::retention::PurgeExpiredData;
 
 #[schedule::tasks]
@@ -21,4 +22,6 @@ fn schedule(schedule: &mut Schedule) {
     schedule.job(PurgeApiLogs).daily_at("03:15");
     schedule.job(OverdueScan).daily_at("07:30");
     schedule.job(ReleaseExpiredCouponHolds).hourly();
+    schedule.job(SendMessageDigests).hourly();
+    schedule.job(PurgeRequestLogs).daily_at("03:30");
 }

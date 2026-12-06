@@ -19,10 +19,11 @@
     --secondary: #d4af37;
     --secondary-foreground: #071a3d;
     --muted: #f1f5f9;
-    --muted-foreground: #64748b;
+    --muted-foreground: #475569;
     --accent: #f7edc7;
     --accent-foreground: #071a3d;
     --gold: #d4af37;
+    --gold-ink: #7a5f0c;
     --navy: #071a3d;
     --destructive: #dc2626;
     --destructive-foreground: #f8fafc;
@@ -45,6 +46,7 @@
     --secondary-foreground: #f8fafc;
     --muted: #111e38;
     --muted-foreground: #a7b4c8;
+    --gold-ink: #e5c76b;
     --accent: #211d10;
     --accent-foreground: #f6d56d;
     --destructive: #f87171;
@@ -70,6 +72,7 @@
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-gold: var(--gold);
+    --color-gold-ink: var(--gold-ink);
     --color-navy: var(--navy);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
@@ -98,6 +101,13 @@ body {
 ::selection {
     background: var(--accent);
     color: var(--accent-foreground);
+}
+
+/* Links inside running text must not rely on colour alone (WCAG 1.4.1). */
+:where(p, li, dd, td) > a.text-primary,
+:where(p, li, dd) > a[href]:not([class*='inline-flex']):not([class*='rounded']) {
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
 }
 
 .prose-lesson h1 {

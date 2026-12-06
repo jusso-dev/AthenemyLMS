@@ -1,10 +1,11 @@
-import { Form } from '@inertiajs/react';
+import { Form, usePage } from '@inertiajs/react';
 
 import { OrganizationShell } from '@/components/organizations/organization-shell';
 import type { OrgRole, Organization } from '@/components/organizations/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, Input } from '@/components/ui/form';
+import { Field, Input, Select } from '@/components/ui/form';
+import type { SharedProps } from '@/types';
 
 export default function OrganizationSettings({
     organization,
@@ -58,6 +59,52 @@ export default function OrganizationSettings({
                     </Form>
                 </CardContent>
             </Card>
+            <OrganizationLanguage organization={organization} />
         </OrganizationShell>
+    );
+}
+
+function OrganizationLanguage({ organization }: { organization: Organization }) {
+    const { locales } = usePage<SharedProps>().props;
+
+    return (
+        <Card className="mt-6 max-w-2xl">
+            <CardHeader>
+                <CardTitle>Default language</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Form
+                    action={`/dashboard/organizations/${organization.id}/locale`}
+                    method="put"
+                    className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field
+                                label="Language for members who haven't chosen one"
+                                htmlFor="default_locale"
+                                error={errors.locale}
+                            >
+                                <Select
+                                    id="default_locale"
+                                    name="locale"
+                                    defaultValue={organization.default_locale ?? ''}
+                                >
+                                    <option value="">English (site default)</option>
+                                    {locales.map((locale) => (
+                                        <option key={locale.code} value={locale.code} lang={locale.code}>
+                                            {locale.label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Button type="submit" disabled={processing}>
+                                Save language
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            </CardContent>
+        </Card>
     );
 }

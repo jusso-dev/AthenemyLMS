@@ -41,10 +41,16 @@ url = "2"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sha1 = "0.11"
 getrandom = "0.3"
+getrandom4 = { package = "getrandom", version = "0.4", features = ["sys_rng"] }
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rust_xlsxwriter = { version = "0.95", default-features = false }
 lopdf = { version = "0.35", default-features = false, features = ["nom_parser"] }
 crc32fast = "1.5"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+base64 = "0.22"
+csv = "1"
+tar = "0.4"
+flate2 = "1"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]
@@ -52,3 +58,13 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# RSA key generation for LTI is unusably slow unoptimised.
+[profile.dev.package.rsa]
+opt-level = 3
+
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+
+[profile.dev.package.crypto-primes]
+opt-level = 3

@@ -10,6 +10,8 @@ pub mod channels;
 pub mod commerce;
 pub mod developer;
 pub mod learning;
+pub mod lti;
+pub mod messaging;
 pub mod organizations;
 pub mod portal;
 pub mod scorm;

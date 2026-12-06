@@ -24,6 +24,7 @@ pub const SCOPES: &[(&str, &str)] = &[
     ("portal:read", "Read the published portal"),
     ("badges:read", "Read badge classes and learners' badge awards"),
     ("competencies:read", "Read competency frameworks and learning plans"),
+    ("lti:read", "List registered LTI 1.3 external tools"),
 ];
 
 /// Event types a webhook endpoint or automation rule may subscribe to.
@@ -53,6 +54,11 @@ pub const EVENT_TYPES: &[&str] = &[
     "grade.overridden",
     "badge.awarded",
     "learning_plan.completed",
+    "message.sent",
+    "lti.score_received",
+    "bulk_import.completed",
+    "course.backup_created",
+    "course.restored",
 ];
 
 /// Notification categories learners can opt out of, per channel.
@@ -64,6 +70,7 @@ pub const NOTIFICATION_CATEGORIES: &[(&str, &str)] = &[
     ("community", "Discussion replies and live sessions"),
     ("billing", "Payments and refunds"),
     ("account", "Account and organisation membership"),
+    ("messages", "Private and group messages"),
 ];
 
 /// The notification category an event belongs to, for per-user preferences.
@@ -79,6 +86,7 @@ pub fn notification_category(event_type: &str) -> &'static str {
         "learner.inactive" | "enrollment.due_soon" | "course.overdue" => "reminders",
         "discussion.replied" | "live_session.scheduled" => "community",
         "payment.succeeded" | "payment.failed" | "payment.refunded" => "billing",
+        "message.sent" => "messages",
         _ => "account",
     }
 }
