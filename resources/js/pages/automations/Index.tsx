@@ -151,7 +151,7 @@ export default function AutomationsIndex({
             <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
                 <div className="min-w-0 space-y-8">
                     <section aria-labelledby="presets-heading" className="space-y-3">
-                        <h2 id="presets-heading" className="flex items-center gap-2 font-serif text-xl font-medium">
+                        <h2 id="presets-heading" className="flex items-center gap-2 font-serif text-lg font-semibold">
                             <Sparkles className="h-4 w-4 text-gold" aria-hidden="true" /> Built-in recipes
                         </h2>
                         <ul className="grid gap-3 sm:grid-cols-2">
@@ -185,7 +185,7 @@ export default function AutomationsIndex({
                     </section>
 
                     <section aria-labelledby="rules-heading" className="space-y-3">
-                        <h2 id="rules-heading" className="font-serif text-xl font-medium">
+                        <h2 id="rules-heading" className="font-serif text-lg font-semibold">
                             Recipes
                         </h2>
                         {rules.length === 0 ? (
@@ -304,7 +304,7 @@ export default function AutomationsIndex({
 
                     <section aria-labelledby="runs-heading" className="space-y-3">
                         <div className="flex flex-wrap items-end justify-between gap-3">
-                            <h2 id="runs-heading" className="font-serif text-xl font-medium">
+                            <h2 id="runs-heading" className="font-serif text-lg font-semibold">
                                 Runs
                             </h2>
                             <Link
@@ -424,7 +424,7 @@ export default function AutomationsIndex({
 
                     <section aria-labelledby="log-heading" className="space-y-3">
                         <div className="flex flex-wrap items-end justify-between gap-3">
-                            <h2 id="log-heading" className="font-serif text-xl font-medium">
+                            <h2 id="log-heading" className="font-serif text-lg font-semibold">
                                 Notification log
                             </h2>
                             <Link

@@ -11,7 +11,7 @@ export default function VerifyCertificate() {
         <PublicLayout title="Verify a certificate — Athenemy">
             <section className="mx-auto max-w-xl px-4 py-16 sm:px-6">
                 <ShieldCheck className="h-10 w-10 text-gold" aria-hidden="true" />
-                <h1 className="mt-3 font-serif text-3xl font-medium">Verify a certificate</h1>
+                <h1 className="mt-3 font-serif text-2xl font-semibold">Verify a certificate</h1>
                 <p className="mt-2 text-muted-foreground">
                     Enter the certificate number printed on an Athenemy certificate to confirm it is genuine and still
                     valid.

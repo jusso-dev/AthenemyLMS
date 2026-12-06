@@ -22,7 +22,7 @@ export default function AuthLayout({
             <Head title={title} />
             <div className="hidden flex-col justify-between bg-navy p-12 text-navy-foreground lg:flex">
                 <Logo onNavy />
-                <blockquote className="max-w-md border-l border-gold pl-6 font-serif text-[1.75rem] leading-snug">
+                <blockquote className="max-w-md border-l border-gold pl-6 text-xl leading-relaxed">
                     {t('auth.layout.quote')}
                 </blockquote>
                 <p className="text-sm text-navy-foreground/70">{t('auth.layout.tagline')}</p>
@@ -32,7 +32,7 @@ export default function AuthLayout({
                     <div className="mb-8 lg:hidden">
                         <Logo />
                     </div>
-                    <h1 className="font-serif text-[2rem] leading-tight font-medium">{title}</h1>
+                    <h1 className="font-serif text-[1.75rem] leading-tight font-semibold">{title}</h1>
                     {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
                     <div className="mt-6">
                         <FlashMessage />

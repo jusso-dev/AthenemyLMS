@@ -30,7 +30,7 @@ export default function LearnPage({ course, page, activity, sections, learner }:
             <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
                 <article className="min-w-0" aria-labelledby="page-title">
                     <header className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <h1 id="page-title" className="font-serif text-2xl font-medium sm:text-3xl">
+                        <h1 id="page-title" className="font-serif text-xl font-semibold sm:text-3xl">
                             {page.title}
                         </h1>
                         {activity?.completed ? (

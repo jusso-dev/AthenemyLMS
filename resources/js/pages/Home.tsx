@@ -29,7 +29,7 @@ export default function Home({ featured }: { featured: CourseCardData[] }) {
             <section className="border-b">
                 <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-16 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-20 lg:pt-24 lg:pb-28">
                     <div>
-                        <h1 className="font-serif text-[2.75rem] leading-[1.02] font-medium sm:text-[4rem] lg:text-[4.75rem]">
+                        <h1 className="font-serif text-[2.25rem] leading-[1.1] font-semibold sm:text-[3.25rem] lg:text-[3.75rem]">
                             Wisdom, structured into courses.
                         </h1>
                         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
@@ -59,7 +59,7 @@ export default function Home({ featured }: { featured: CourseCardData[] }) {
             {featured.length > 0 ? (
                 <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
                     <div className="mb-8 flex items-end justify-between gap-4">
-                        <h2 className="font-serif text-3xl font-medium">Featured courses</h2>
+                        <h2 className="font-serif text-2xl font-semibold">Featured courses</h2>
                         <LinkButton href="/courses" variant="link">
                             View all
                         </LinkButton>

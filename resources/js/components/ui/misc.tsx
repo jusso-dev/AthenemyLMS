@@ -39,7 +39,7 @@ export function EmptyState({
                     {icon}
                 </div>
             ) : null}
-            <h3 className="font-serif text-lg font-medium">{title}</h3>
+            <h3 className="font-serif text-base font-semibold">{title}</h3>
             {description ? <p className="max-w-sm text-sm text-muted-foreground">{description}</p> : null}
             {action ? <div className="mt-2">{action}</div> : null}
         </div>
@@ -61,7 +61,7 @@ export function PageHeader({
         <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
                 {eyebrow ? <p className="mb-2 text-sm text-muted-foreground">{eyebrow}</p> : null}
-                <h1 className="font-serif text-[2rem] leading-[1.1] font-medium sm:text-[2.5rem]">{title}</h1>
+                <h1 className="font-serif text-[1.75rem] leading-[1.2] font-semibold sm:text-[2rem]">{title}</h1>
                 {description ? (
                     <p className="mt-2 max-w-2xl text-[0.9375rem] text-muted-foreground">{description}</p>
                 ) : null}
@@ -75,7 +75,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
     return (
         <div className="border-t border-foreground/80 pt-3">
             <div className="text-sm text-muted-foreground">{label}</div>
-            <div className="mt-1 font-serif text-4xl leading-none font-medium tabular-nums">{value}</div>
+            <div className="mt-1 font-serif text-3xl leading-none font-semibold tabular-nums">{value}</div>
             {hint ? <div className="mt-2 text-xs text-muted-foreground">{hint}</div> : null}
         </div>
     );
@@ -128,7 +128,7 @@ export function Section({
     return (
         <section aria-labelledby={titleId} className={cn('border-t border-foreground/70 pt-4', className)}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2 id={titleId} className="font-serif text-xl font-medium">
+                <h2 id={titleId} className="font-serif text-lg font-semibold">
                     {title}
                 </h2>
                 {actions}

@@ -124,7 +124,7 @@ export default function Show({
 
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <section aria-labelledby="questions-heading" className="grid content-start gap-4">
-                    <h2 id="questions-heading" className="font-serif text-xl font-medium">
+                    <h2 id="questions-heading" className="font-serif text-lg font-semibold">
                         Questions ({questions.length})
                     </h2>
                     {questions.length === 0 ? (

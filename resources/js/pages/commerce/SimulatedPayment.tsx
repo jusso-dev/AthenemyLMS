@@ -21,7 +21,7 @@ export default function SimulatedPayment({ payment, cancel_url }: Props) {
                         <FlaskConical className="h-4 w-4" aria-hidden="true" />
                         Development only — no real money moves
                     </div>
-                    <CardTitle className="font-serif text-2xl">Simulated payment</CardTitle>
+                    <CardTitle className="font-serif text-xl font-semibold">Simulated payment</CardTitle>
                     <CardDescription>
                         PAYMENTS_FAKE is enabled. Confirm to mark order #{payment.id} for {payment.product} as paid.
                     </CardDescription>

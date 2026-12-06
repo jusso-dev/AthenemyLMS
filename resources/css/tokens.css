@@ -1,7 +1,7 @@
 /* Hallmark · genre: editorial (product) · system: Scholarly Ledger · design-system: DESIGN.md
  * paper: oklch(98.4% 0.007 85) warm ivory · ink: oklch(21% 0.06 262) royal navy
  * accent: oklch(76% 0.14 86) metallic gold (≤ 5 % of any viewport: progress, current page, certificates)
- * display: Newsreader Variable · body: Geist Variable · outlier: Geist Mono Variable (codes, IDs, numerals in tables)
+ * type: Poppins (headings 500, body 400) · code: Geist Mono Variable (codes, IDs)
  */
 
 :root {
@@ -55,8 +55,8 @@
     --dur-medium: 240ms;
 
     /* Type */
-    --font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
-    --font-body: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Poppins', ui-sans-serif, system-ui, sans-serif;
     --font-code: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
 }
 

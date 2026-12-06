@@ -40,7 +40,7 @@ export default function Pricing() {
     return (
         <PublicLayout title="Pricing — Athenemy">
             <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-                <h1 className="font-serif text-[2.5rem] leading-[1.05] font-medium sm:text-[3.25rem]">
+                <h1 className="font-serif text-[2rem] leading-[1.15] font-semibold sm:text-[2.5rem]">
                     Simple, honest pricing
                 </h1>
                 <p className="mt-3 max-w-2xl text-muted-foreground">

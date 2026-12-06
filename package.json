@@ -18,9 +18,8 @@
         "test:e2e:homelab": "NO_PROXY=192.168.1.19,localhost,127.0.0.1 no_proxy=192.168.1.19,localhost,127.0.0.1 E2E_BASE_URL=http://192.168.1.19:8460 E2E_MAILPIT_URL=http://192.168.1.19:18460 playwright test"
     },
     "dependencies": {
-        "@fontsource-variable/geist": "^5.3.0",
         "@fontsource-variable/geist-mono": "^5.3.0",
-        "@fontsource-variable/newsreader": "^5.3.0",
+        "@fontsource/poppins": "^5.3.0",
         "@inertiajs/react": "^3.8.0",
         "@inertiajs/vite": "^3.8.0",
         "@laravel/echo-react": "^2.6.3",

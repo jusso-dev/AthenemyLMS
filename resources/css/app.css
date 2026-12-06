@@ -1,6 +1,7 @@
-@import '@fontsource-variable/geist';
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
 @import '@fontsource-variable/geist-mono';
-@import '@fontsource-variable/newsreader/opsz.css';
 @import 'tailwindcss';
 @import './tokens.css';
 
@@ -78,9 +79,8 @@ h4 {
 }
 
 :where(.font-serif) {
-    font-optical-sizing: auto;
     font-style: normal;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.02em;
 }
 
 :focus-visible {
@@ -110,16 +110,16 @@ h4 {
 }
 
 .prose-lesson {
-    @apply text-[1.0625rem] leading-[1.7];
+    @apply text-base leading-[1.75];
 }
 .prose-lesson > * {
     max-width: 70ch;
 }
 .prose-lesson h1 {
-    @apply mt-10 mb-3 font-serif text-3xl font-medium;
+    @apply mt-10 mb-3 font-serif text-2xl font-semibold;
 }
 .prose-lesson h2 {
-    @apply mt-10 mb-3 font-serif text-2xl font-medium;
+    @apply mt-10 mb-3 font-serif text-xl font-semibold;
 }
 .prose-lesson h3 {
     @apply mt-8 mb-2 text-lg font-semibold;
@@ -134,7 +134,7 @@ h4 {
     @apply my-3 list-decimal pl-6;
 }
 .prose-lesson blockquote {
-    @apply my-6 border-l-2 border-gold pl-5 font-serif text-xl leading-snug text-foreground;
+    @apply my-6 border-l-2 border-gold pl-5 text-lg leading-relaxed text-foreground;
 }
 .prose-lesson code {
     @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;

@@ -34,7 +34,7 @@ export default function Groups({ course, groups, groupings, learners }: Props) {
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <div className="grid content-start gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h1 className="font-serif text-2xl font-medium">Groups</h1>
+                        <h1 className="font-serif text-xl font-semibold">Groups</h1>
                         <p className="text-sm text-muted-foreground">
                             {groups.length} groups · {learners.length} participants · {ungrouped} not in a group
                         </p>

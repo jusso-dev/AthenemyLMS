@@ -92,7 +92,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                 <article className="min-w-0" aria-labelledby="lesson-title">
                     <header className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <h1 id="lesson-title" className="font-serif text-2xl font-medium sm:text-3xl">
+                            <h1 id="lesson-title" className="font-serif text-xl font-semibold sm:text-3xl">
                                 {lesson.title}
                             </h1>
                             {lesson.duration_minutes > 0 ? (

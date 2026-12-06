@@ -124,7 +124,7 @@ export default function Overview({ totals, revenue, timeline, courses, sort, dir
                 </CardContent>
             </Card>
 
-            <h2 className="mb-3 font-serif text-xl font-medium">Courses</h2>
+            <h2 className="mb-3 font-serif text-lg font-semibold">Courses</h2>
             {courses.data.length === 0 ? (
                 <EmptyState
                     icon={<BarChart3 className="h-8 w-8" />}

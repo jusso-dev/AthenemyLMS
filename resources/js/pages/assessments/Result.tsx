@@ -235,7 +235,7 @@ export default function Result({
 
                 {review.length ? (
                     <section aria-labelledby="review-heading" className="grid gap-3">
-                        <h2 id="review-heading" className="font-serif text-xl font-medium">
+                        <h2 id="review-heading" className="font-serif text-lg font-semibold">
                             Your answers
                         </h2>
                         {review.map((item, index) => (

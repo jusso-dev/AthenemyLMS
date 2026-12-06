@@ -8,12 +8,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 45,
         "version": 2,
-        "tags": [
-            "security",
-            "security-awareness",
-            "onboarding",
-            "required"
-        ],
+        "tags": ["security", "security-awareness", "onboarding", "required"],
         "lessons": [
             {
                 "title": "Why security is everyone's job",
@@ -130,14 +125,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 40,
         "version": 2,
-        "tags": [
-            "security",
-            "security-awareness",
-            "phishing",
-            "smishing",
-            "quishing",
-            "required"
-        ],
+        "tags": ["security", "security-awareness", "phishing", "smishing", "quishing", "required"],
         "lessons": [
             {
                 "title": "What phishing looks like today",
@@ -249,14 +237,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 40,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "social-engineering",
-            "deepfakes",
-            "bec",
-            "finance"
-        ],
+        "tags": ["security", "security-awareness", "social-engineering", "deepfakes", "bec", "finance"],
         "lessons": [
             {
                 "title": "Impersonation in the age of AI",
@@ -368,14 +349,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 40,
         "version": 2,
-        "tags": [
-            "security",
-            "security-awareness",
-            "passwords",
-            "mfa",
-            "passkeys",
-            "required"
-        ],
+        "tags": ["security", "security-awareness", "passwords", "mfa", "passkeys", "required"],
         "lessons": [
             {
                 "title": "Why passwords alone are not enough",
@@ -487,13 +461,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 35,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "ransomware",
-            "malware",
-            "reporting"
-        ],
+        "tags": ["security", "security-awareness", "ransomware", "malware", "reporting"],
         "lessons": [
             {
                 "title": "What ransomware is and how it gets in",
@@ -605,13 +573,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 35,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "ai",
-            "data-protection",
-            "acceptable-use"
-        ],
+        "tags": ["security", "security-awareness", "ai", "data-protection", "acceptable-use"],
         "lessons": [
             {
                 "title": "AI tools at work: benefits and risks",
@@ -723,13 +685,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 30,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "remote-work",
-            "wifi",
-            "travel"
-        ],
+        "tags": ["security", "security-awareness", "remote-work", "wifi", "travel"],
         "lessons": [
             {
                 "title": "Your home workspace",
@@ -841,13 +797,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 30,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "mobile",
-            "byod",
-            "apps"
-        ],
+        "tags": ["security", "security-awareness", "mobile", "byod", "apps"],
         "lessons": [
             {
                 "title": "Your phone is a key to the organisation",
@@ -959,14 +909,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 30,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "cloud",
-            "saas",
-            "oauth",
-            "data-protection"
-        ],
+        "tags": ["security", "security-awareness", "cloud", "saas", "oauth", "data-protection"],
         "lessons": [
             {
                 "title": "Sharing files without oversharing",
@@ -1078,13 +1021,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 40,
         "version": 2,
-        "tags": [
-            "privacy",
-            "security",
-            "security-awareness",
-            "confidentiality",
-            "onboarding"
-        ],
+        "tags": ["privacy", "security", "security-awareness", "confidentiality", "onboarding"],
         "lessons": [
             {
                 "title": "What information needs protecting",
@@ -1196,13 +1133,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 25,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "physical-security",
-            "tailgating",
-            "visitors"
-        ],
+        "tags": ["security", "security-awareness", "physical-security", "tailgating", "visitors"],
         "lessons": [
             {
                 "title": "Why physical security still matters",
@@ -1314,13 +1245,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 30,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "insider-risk",
-            "access",
-            "speak-up"
-        ],
+        "tags": ["security", "security-awareness", "insider-risk", "access", "speak-up"],
         "lessons": [
             {
                 "title": "What insider risk means",
@@ -1432,14 +1357,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 30,
         "version": 1,
-        "tags": [
-            "security",
-            "security-awareness",
-            "fraud",
-            "finance",
-            "supply-chain",
-            "bec"
-        ],
+        "tags": ["security", "security-awareness", "fraud", "finance", "supply-chain", "bec"],
         "lessons": [
             {
                 "title": "How payment fraud works",
@@ -1551,12 +1469,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 35,
         "version": 2,
-        "tags": [
-            "security",
-            "security-awareness",
-            "incident-response",
-            "reporting"
-        ],
+        "tags": ["security", "security-awareness", "incident-response", "reporting"],
         "lessons": [
             {
                 "title": "What counts as a security incident",
@@ -1668,12 +1581,7 @@
         "locale": "en",
         "suggestedDurationMinutes": 35,
         "version": 2,
-        "tags": [
-            "policy",
-            "email",
-            "acceptable-use",
-            "security"
-        ],
+        "tags": ["policy", "email", "acceptable-use", "security"],
         "lessons": [
             {
                 "title": "Work systems and responsible use",

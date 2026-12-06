@@ -22,9 +22,7 @@ export default function About() {
     return (
         <PublicLayout title="About — Athenemy">
             <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-                <h1 className="font-serif text-[2.5rem] leading-[1.05] font-medium sm:text-[3.25rem]">
-                    About Athenemy
-                </h1>
+                <h1 className="font-serif text-[2rem] leading-[1.15] font-semibold sm:text-[2.5rem]">About Athenemy</h1>
                 <div className="mt-6 flex flex-col gap-5 text-lg leading-8 text-muted-foreground">
                     <p>
                         Athenemy is a learning management system for creators, schools and teams that want ownership of
@@ -37,7 +35,7 @@ export default function About() {
                     <p>It is open infrastructure: readable, documented and explicit about the services it needs.</p>
                 </div>
 
-                <h2 className="mt-12 font-serif text-2xl font-medium">What we value</h2>
+                <h2 className="mt-12 font-serif text-xl font-semibold">What we value</h2>
                 <ul className="mt-4 grid gap-4 sm:grid-cols-3">
                     {values.map((value) => (
                         <li key={value.title} className="rounded-lg border bg-card p-5">

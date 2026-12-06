@@ -151,7 +151,7 @@ export default function CourseReport({
             </Card>
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-serif text-xl font-medium">
+                <h2 className="font-serif text-lg font-semibold">
                     {risk_only ? 'At-risk learners' : 'Learner progress'}
                 </h2>
                 {risk_only ? (
@@ -208,7 +208,7 @@ export default function CourseReport({
                         </tbody>
                     </Table>
 
-                    <h2 className="mt-8 mb-3 font-serif text-xl font-medium">Activity completion</h2>
+                    <h2 className="mt-8 mb-3 font-serif text-lg font-semibold">Activity completion</h2>
                     {lessons.length === 0 ? (
                         <p className="text-sm text-muted-foreground">This course has no visible lessons.</p>
                     ) : (

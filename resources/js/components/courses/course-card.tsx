@@ -34,7 +34,7 @@ export function CourseCard({ course, href }: { course: CourseCardData; href?: st
                     <div className="flex h-full flex-col justify-between p-5">
                         <span className="h-px w-10 bg-gold" aria-hidden="true" />
                         <span
-                            className="font-serif text-6xl leading-none font-medium text-foreground/85"
+                            className="font-serif text-5xl leading-none font-semibold text-foreground/80"
                             aria-hidden="true"
                         >
                             {course.title.trim().charAt(0).toUpperCase()}
@@ -43,7 +43,7 @@ export function CourseCard({ course, href }: { course: CourseCardData; href?: st
                 )}
             </div>
             <div className="flex flex-1 flex-col gap-1.5">
-                <h3 className="font-serif text-xl leading-snug font-medium decoration-gold decoration-1 underline-offset-4 group-hover:underline">
+                <h3 className="font-serif text-lg leading-snug font-semibold decoration-gold decoration-1 underline-offset-4 group-hover:underline">
                     {course.title}
                 </h3>
                 {course.subtitle ? (

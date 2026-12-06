@@ -19,7 +19,7 @@ export default function SimulatedSubscription({ subscription }: Props) {
                         <FlaskConical className="h-4 w-4" aria-hidden="true" />
                         Development only — no real money moves
                     </div>
-                    <CardTitle className="font-serif text-2xl">Simulated subscription</CardTitle>
+                    <CardTitle className="font-serif text-xl font-semibold">Simulated subscription</CardTitle>
                     <CardDescription>
                         PAYMENTS_FAKE is enabled. Confirm to start {subscription.plan} as if Stripe charged the first
                         invoice.

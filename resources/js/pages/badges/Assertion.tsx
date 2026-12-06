@@ -53,7 +53,7 @@ export default function Assertion({ assertion }: { assertion: Assertion }) {
                                 <verdict.icon className="h-5 w-5" aria-hidden="true" />
                                 {verdict.title}
                             </p>
-                            <h1 className="font-serif text-3xl font-medium">{assertion.badge_name}</h1>
+                            <h1 className="font-serif text-2xl font-semibold">{assertion.badge_name}</h1>
                             <p className="text-muted-foreground">{assertion.badge_description}</p>
                             <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
                                 <dt className="text-muted-foreground">Awarded to</dt>

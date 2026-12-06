@@ -128,7 +128,7 @@ export default function Calendar({ month, previous_month, next_month, today, tim
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </Link>
-                    <h2 className="min-w-40 text-center font-serif text-xl font-medium" aria-live="polite">
+                    <h2 className="min-w-40 text-center font-serif text-lg font-semibold" aria-live="polite">
                         {title}
                     </h2>
                     <Link

@@ -50,7 +50,7 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
         <PublicLayout title={t('catalog.page_title')}>
             <section className="border-b">
                 <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-                    <h1 className="font-serif text-[2.5rem] leading-[1.05] font-medium sm:text-[3.25rem]">
+                    <h1 className="font-serif text-[2rem] leading-[1.15] font-semibold sm:text-[2.5rem]">
                         {t('catalog.title')}
                     </h1>
                     <p className="mt-2 max-w-2xl text-muted-foreground">{t('catalog.description')}</p>

@@ -58,17 +58,19 @@ export default function LearnerCertificate({ course, certificate, completion }: 
                         <div className="flex h-full flex-col items-center justify-between">
                             <div>
                                 <p className="text-xs font-semibold tracking-[0.3em] sm:text-sm">ATHENEMY</p>
-                                <h2 className="mt-2 font-serif text-2xl font-medium sm:text-5xl">
+                                <h2 className="mt-2 font-serif text-xl font-semibold sm:text-5xl">
                                     Certificate of Completion
                                 </h2>
                             </div>
                             <div>
                                 <p className="text-sm text-muted-foreground">This certifies that</p>
-                                <p className="mt-2 border-b border-gold px-8 pb-2 font-serif text-2xl font-medium sm:text-4xl">
+                                <p className="mt-2 border-b border-gold px-8 pb-2 font-serif text-xl font-semibold sm:text-4xl">
                                     {certificate.recipient}
                                 </p>
                                 <p className="mt-3 text-sm text-muted-foreground">has successfully completed</p>
-                                <p className="mt-2 font-serif text-xl font-medium sm:text-3xl">{certificate.course}</p>
+                                <p className="mt-2 font-serif text-lg font-semibold sm:text-2xl">
+                                    {certificate.course}
+                                </p>
                             </div>
                             <div className="grid w-full grid-cols-2 gap-8 text-sm">
                                 <div>

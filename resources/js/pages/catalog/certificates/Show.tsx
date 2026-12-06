@@ -47,7 +47,7 @@ export default function CertificateShow({ certificate }: Props) {
                 <Card>
                     <CardHeader className="items-center text-center">
                         <state.icon className={`h-12 w-12 ${state.tone}`} aria-hidden="true" />
-                        <CardTitle className="font-serif text-2xl">{state.title}</CardTitle>
+                        <CardTitle className="font-serif text-xl font-semibold">{state.title}</CardTitle>
                         <p className="text-sm text-muted-foreground">{state.body}</p>
                     </CardHeader>
                     <CardContent>

@@ -6,7 +6,7 @@ Tokens live in [`resources/css/tokens.css`](resources/css/tokens.css) and are ma
 
 ## Direction
 
-Calm, scholarly, trustworthy. The product should read like a well-set reference book on warm paper: serif headings over a clean grotesque, structure from thin rules and whitespace rather than boxes. It is a working LMS, not a mythology site. The Athena idea lives in the logo mark and nowhere else.
+Calm, scholarly, trustworthy. The product should read like a well-kept ledger on warm paper: plain Poppins type in navy ink, with structure from thin rules and whitespace rather than boxes. It is a working LMS, not a mythology site. The Athena idea lives in the logo mark and nowhere else.
 
 Genre: editorial, applied to product UI.
 
@@ -14,9 +14,9 @@ Genre: editorial, applied to product UI.
 
 | Family    | Routes                                        | Shape                                                                                                                               |
 | --------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Marketing | `/`, `/courses`, `/courses/{slug}`, `/pricing`, `/about` | Large serif display heading, a short paragraph, one primary action, then a ruled list or grid. No full-bleed navy slabs.            |
+| Marketing | `/`, `/courses`, `/courses/{slug}`, `/pricing`, `/about` | Large display heading, a short paragraph, one primary action, then a ruled list or grid. No full-bleed navy slabs.            |
 | App       | `/dashboard/**`, `/learn/**`                  | Light paper sidebar, `PageHeader`, then `Section` blocks separated by rules. Cards only for forms, framed tools and side panels.     |
-| Reading   | Lessons, pages, discussions                   | `.prose-lesson` at about 70 characters per line, serif headings, gold rule on block quotes.                                          |
+| Reading   | Lessons, pages, discussions                   | `.prose-lesson` at about 70 characters per line, gold rule on block quotes.                                                         |
 | Auth      | `/login`, `/register`, password flows         | Navy panel with the quote (5/12 width), form on paper (7/12 width).                                                                 |
 | Portals   | `/p/**`                                       | Use the organisation's own colours through `portal-theme.tsx`. The system's type and spacing still apply.                           |
 
@@ -44,25 +44,32 @@ Dark mode exists only for public portals that opt into it. The dashboard stays o
 
 ## Typography
 
-| Role    | Face                  | Use                                                                                         |
-| ------- | --------------------- | ------------------------------------------------------------------------------------------- |
-| Display | Newsreader (variable, optical size) | `h1`, section `h2`, card titles, stat numerals, course titles in lists, the wordmark. Weight 500, always upright. |
-| Body    | Geist (variable)      | Everything else: UI, forms, tables, body copy.                                              |
-| Code    | Geist Mono (variable) | Codes, IDs, API paths, certificate numbers.                                                 |
+One family, plain and friendly: **Poppins** for everything, with **Geist Mono** only for code.
 
-The fonts are self-hosted through `@fontsource-variable/*`, so there are no third-party font requests.
+| Role | Face | Use |
+| --- | --- | --- |
+| Headings | Poppins 600 | `h1`, section `h2`, card titles, stat numerals, course titles in lists, the wordmark. Tracking −0.02em. |
+| Body and UI | Poppins 400 / 500 | Copy, forms, tables, labels, buttons. |
+| Code | Geist Mono (variable) | Codes, IDs, API paths, certificate numbers. |
 
-- Page title (`PageHeader`): Newsreader 500, 2–2.5rem, leading 1.1.
-- Marketing display: Newsreader 500, 2.75–4.75rem, leading 1.02.
-- Section heading (`Section`, `CardTitle`): Newsreader 500, 1.25rem.
-- Labels and UI: Geist 500, 0.8125–0.875rem.
-- Body: Geist 400, 0.9375–1rem. Reading copy is 1.0625rem with leading 1.7.
+The fonts are self-hosted with `@fontsource/poppins` (weights 400, 500 and 600) and `@fontsource-variable/geist-mono`, so pages make no third-party font requests. The `font-serif` utility maps to the heading role, which is also Poppins. It is kept as a semantic hook for headings so the face can change in one place.
+
+Sizes:
+
+| Element | Size and leading |
+| --- | --- |
+| Page title (`PageHeader`) | 1.75–2rem, leading 1.2 |
+| Marketing display | 2.25–3.75rem, leading 1.1 |
+| Section heading (`Section`, `CardTitle`) | 1.125rem |
+| Labels and UI | 0.8125–0.875rem, weight 500 |
+| Body | 0.9375–1rem |
+| Reading copy | 1rem, leading 1.75 |
 
 Rules:
 
-- **No italic headings.**
-- **No uppercase tracked eyebrows.** Use a plain muted line above the title, or nothing.
-- **No `font-semibold` on serif.** Newsreader carries weight at 500.
+- No italic headings.
+- No uppercase tracked eyebrows. Use a plain muted line above the title, or nothing.
+- Headings use weight 600. Never use 700+ in product UI.
 
 ## Space and shape
 
@@ -74,14 +81,14 @@ Rules:
 ## Components
 
 - **Button.** Navy fill is the default. `outline` is the secondary action. `link` is an underlined text action for "View all" style links. `gold` is ceremonial only. Height is 36px by default.
-- **Section.** A rule (`border-foreground/70`) above a serif `h2` with optional actions on the right. This is the default container on app pages.
-- **Stat.** A dark rule above a muted label and a big serif numeral. Stats are not cards.
+- **Section.** A rule (`border-foreground/70`) above an `h2` with optional actions on the right. This is the default container on app pages.
+- **Stat.** A dark rule above a muted label and a large numeral. Stats are not cards.
 - **Badge.** Soft status wash with a status ink, small radius, no ring.
 - **Table.** Paper-2 head row, hairline rows, wrapped in a focusable scroll region.
 - **Tabs and segmented filters.** Underline with gold on the active item for navigation. Use an ink-filled pill only for genuine mode switches (Day/Week/Month).
 - **Sidebar item.** The active item gets a card background, a hairline ring and a 2px gold bar on the left edge.
-- **Empty state.** Dashed rule, a round icon well, a serif title and one action.
-- **Course card.** No frame. A thumbnail, or a paper tile with a gold rule and the title initial in Newsreader. Below it, the serif title and a muted meta line (level · duration · price).
+- **Empty state.** Dashed rule, a round icon well, a title and one action.
+- **Course card.** No frame. A thumbnail, or a paper tile with a gold rule and the title initial. Below it, the title and a muted meta line (level · duration · price).
 
 ## Motion
 
@@ -110,7 +117,7 @@ Calm, capable and direct. Use practical LMS language and clear task labels. No m
 
 ## Logo
 
-A clean vector mark (the gold crest on navy, `public/athenemy-mark.svg`) beside the "Athenemy" wordmark in Newsreader 500. On paper the wordmark is navy ink; on navy it is gold. Keep the mark flat: no gradients, glow, bevels or mockups.
+A clean vector mark (the gold crest on navy, `public/athenemy-mark.svg`) beside the "Athenemy" wordmark in Poppins 600. On paper the wordmark is navy ink; on navy it is gold. Keep the mark flat: no gradients, glow, bevels or mockups.
 
 ## Anti-patterns
 
@@ -127,7 +134,7 @@ A clean vector mark (the gold crest on navy, `public/athenemy-mark.svg`) beside 
 
 ### Tailwind v4 (`resources/css/app.css` `@theme inline`)
 
-The colour tokens map to `bg-*`, `text-*` and `border-*` (`paper-2`, `navy`, `gold`, `gold-ink`, plus `success`, `warning`, `destructive` and `info` each with a `-soft` wash). `font-serif` maps to Newsreader, `font-sans` to Geist and `font-mono` to Geist Mono.
+The colour tokens map to `bg-*`, `text-*` and `border-*` (`paper-2`, `navy`, `gold`, `gold-ink`, plus `success`, `warning`, `destructive` and `info` each with a `-soft` wash). `font-serif` (the heading role) and `font-sans` both map to Poppins. `font-mono` maps to Geist Mono.
 
 ### shadcn/ui compatibility
 

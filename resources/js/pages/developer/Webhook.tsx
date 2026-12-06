@@ -90,7 +90,7 @@ export default function WebhookShow({
 
             <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
                 <section aria-labelledby="deliveries-heading" className="space-y-3">
-                    <h2 id="deliveries-heading" className="font-serif text-xl font-medium">
+                    <h2 id="deliveries-heading" className="font-serif text-lg font-semibold">
                         Delivery log
                     </h2>
                     <LogFilters

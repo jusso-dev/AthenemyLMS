@@ -188,7 +188,7 @@ export default function AutomationRun({ run, rule, event, notifications, webhook
                 </Card>
 
                 <section aria-labelledby="delivered-heading" className="space-y-3 lg:col-span-2">
-                    <h2 id="delivered-heading" className="font-serif text-xl font-medium">
+                    <h2 id="delivered-heading" className="font-serif text-lg font-semibold">
                         Delivered notifications
                     </h2>
                     {notifications.length === 0 ? (

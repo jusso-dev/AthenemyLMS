@@ -14,7 +14,7 @@ export function Logo({ className, onNavy = false }: { className?: string; onNavy
             <LogoMark />
             <span
                 className={cn(
-                    'font-serif text-[1.3125rem] leading-none font-medium tracking-[-0.01em]',
+                    'font-serif text-lg leading-none font-semibold tracking-[-0.02em]',
                     onNavy ? 'text-gold' : 'text-foreground',
                 )}
             >

@@ -33,7 +33,7 @@ export default function CompletionReport({ course, columns, rows, groups, filter
             <StructureNav course={course} />
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h1 className="font-serif text-2xl font-medium">Activity completion</h1>
+                    <h1 className="font-serif text-xl font-semibold">Activity completion</h1>
                     <p className="text-sm text-muted-foreground">
                         {rows.length} learners × {columns.length} tracked activities
                     </p>

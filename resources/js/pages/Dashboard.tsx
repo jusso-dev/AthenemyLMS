@@ -187,7 +187,7 @@ export default function Dashboard({
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Link
                                             href={`/learn/${item.slug}`}
-                                            className="truncate font-serif text-lg font-medium hover:underline hover:decoration-gold hover:underline-offset-4"
+                                            className="truncate font-serif text-base font-semibold hover:underline hover:decoration-gold hover:underline-offset-4"
                                         >
                                             {item.title}
                                         </Link>

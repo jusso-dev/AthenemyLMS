@@ -139,7 +139,7 @@ export default function Intro({ course, assessment, attempts_used, open_attempt,
 
                 {history.length ? (
                     <section aria-labelledby="history-heading" className="grid gap-3">
-                        <h2 id="history-heading" className="font-serif text-xl font-medium">
+                        <h2 id="history-heading" className="font-serif text-lg font-semibold">
                             Your attempts
                         </h2>
                         <HistoryTable course={course} assessmentId={assessment.id} history={history} />

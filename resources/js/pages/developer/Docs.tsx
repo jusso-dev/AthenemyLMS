@@ -169,7 +169,7 @@ export default function DeveloperDocs({ spec }: { spec: Spec }) {
 
                     {[...groups.entries()].map(([tag, operations]) => (
                         <section key={tag} id={`tag-${tag}`} aria-labelledby={`heading-${tag}`} className="space-y-3">
-                            <h2 id={`heading-${tag}`} className="font-serif text-xl font-medium">
+                            <h2 id={`heading-${tag}`} className="font-serif text-lg font-semibold">
                                 {tag}
                             </h2>
                             {operations.map(({ path, method, operation }) => {

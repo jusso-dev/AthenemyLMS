@@ -65,7 +65,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                                 </>
                             ) : null}
                         </p>
-                        <h1 className="mt-3 font-serif text-[2.5rem] leading-[1.05] font-medium sm:text-[3.25rem]">
+                        <h1 className="mt-3 font-serif text-[2rem] leading-[1.15] font-semibold sm:text-[2.5rem]">
                             {course.title}
                         </h1>
                         {course.subtitle ? (
@@ -119,7 +119,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                 <div className="flex flex-col gap-10">
                     {course.description ? (
                         <section aria-labelledby="about-heading">
-                            <h2 id="about-heading" className="font-serif text-2xl font-medium">
+                            <h2 id="about-heading" className="font-serif text-xl font-semibold">
                                 {t('catalog.about_course')}
                             </h2>
                             <p className="mt-3 max-w-[65ch] leading-7 whitespace-pre-line text-foreground/85">
@@ -130,7 +130,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
 
                     <section aria-labelledby="curriculum-heading">
                         <div className="flex items-end justify-between gap-4">
-                            <h2 id="curriculum-heading" className="font-serif text-2xl font-medium">
+                            <h2 id="curriculum-heading" className="font-serif text-xl font-semibold">
                                 {t('catalog.curriculum')}
                             </h2>
                             {previewCount > 0 ? (
@@ -164,7 +164,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
 
                 <aside aria-labelledby="instructor-heading">
                     <div className="border-t pt-5">
-                        <h2 id="instructor-heading" className="mb-4 font-serif text-xl font-medium">
+                        <h2 id="instructor-heading" className="mb-4 font-serif text-lg font-semibold">
                             {t('catalog.your_instructor')}
                         </h2>
                         <div className="flex flex-col gap-3">

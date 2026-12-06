@@ -51,7 +51,7 @@ export default function Success({ payment, upsell }: Props) {
                     ) : (
                         <XCircle className="h-10 w-10 text-destructive" aria-hidden="true" />
                     )}
-                    <CardTitle className="font-serif text-2xl">
+                    <CardTitle className="font-serif text-xl font-semibold">
                         {paid ? "You're enrolled!" : pending ? 'Confirming your payment…' : 'Payment not completed'}
                     </CardTitle>
                     <CardDescription aria-live="polite">
