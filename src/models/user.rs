@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
@@ -86,5 +86,14 @@ impl UserFactory {
 
     pub fn admin(self) -> Self {
         self.state(|user, _| user.role(Role::Admin))
+    }
+}
+
+pub struct AdminPolicy;
+
+#[policy]
+impl AdminPolicy {
+    pub fn administer(user: &User) -> bool {
+        user.is_admin()
     }
 }

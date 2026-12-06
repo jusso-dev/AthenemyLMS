@@ -1,0 +1,273 @@
+use laravel::mail;
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::str;
+use laravel::time::ToSpan;
+use serde::Serialize;
+use serde_json::json;
+
+use crate::actions::events::{self, NewEvent};
+use crate::actions::{audit, invitations, portal};
+use crate::mail::organizations::OrganizationInvitationMail;
+use crate::models::{
+    InvitationStatus, Organization, OrganizationInvitation, OrganizationMembership, OrganizationPrivacySettings,
+    OrganizationRole, User,
+};
+
+pub const INVITATION_DAYS: i64 = 14;
+
+#[derive(Serialize)]
+pub struct Capability {
+    pub key: &'static str,
+    pub group: &'static str,
+    pub label: &'static str,
+}
+
+const fn capability(key: &'static str, group: &'static str, label: &'static str) -> Capability {
+    Capability { key, group, label }
+}
+
+pub const CAPABILITIES: &[Capability] = &[
+    capability("organization.manage", "Organisation", "Edit organisation settings"),
+    capability("members.manage", "Organisation", "Invite, change and remove members"),
+    capability("roles.manage", "Organisation", "Create and assign custom roles"),
+    capability(
+        "privacy.manage",
+        "Organisation",
+        "Change privacy and compliance settings",
+    ),
+    capability("audit.read", "Organisation", "View and export the audit log"),
+    capability("portal.manage", "Organisation", "Edit and publish the learning portal"),
+    capability("billing.manage", "Organisation", "Manage commerce and billing"),
+    capability("developer.manage", "Organisation", "Manage API keys and webhooks"),
+    capability("courses.create", "Courses", "Create courses"),
+    capability("courses.manage", "Courses", "Edit any organisation course"),
+    capability("courses.publish", "Courses", "Publish and archive courses"),
+    capability("content.edit", "Courses", "Edit lessons and course content"),
+    capability("grades.view", "Assessment", "View learner grades"),
+    capability("grades.manage", "Assessment", "Grade submissions and override grades"),
+    capability("certificates.issue", "Assessment", "Issue and revoke certificates"),
+    capability("reports.view", "Reporting", "View analytics and reports"),
+    capability("records.export", "Reporting", "Export training records"),
+    capability("cohorts.manage", "Community", "Manage cohorts and live sessions"),
+    capability("discussions.moderate", "Community", "Moderate discussions"),
+    capability("discussions.post", "Community", "Post in discussions"),
+    capability("learning.access", "Learning", "Access assigned learning"),
+];
+
+#[derive(Serialize)]
+pub struct Preset {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub capabilities: &'static [&'static str],
+}
+
+pub const PRESETS: &[Preset] = &[
+    Preset {
+        key: "admin",
+        label: "Administrator",
+        capabilities: &[
+            "organization.manage",
+            "members.manage",
+            "roles.manage",
+            "privacy.manage",
+            "audit.read",
+            "portal.manage",
+            "developer.manage",
+            "courses.create",
+            "courses.manage",
+            "courses.publish",
+            "content.edit",
+            "grades.view",
+            "grades.manage",
+            "certificates.issue",
+            "reports.view",
+            "records.export",
+            "cohorts.manage",
+            "discussions.moderate",
+            "discussions.post",
+            "learning.access",
+        ],
+    },
+    Preset {
+        key: "instructor",
+        label: "Instructor",
+        capabilities: &[
+            "courses.create",
+            "courses.manage",
+            "courses.publish",
+            "content.edit",
+            "grades.view",
+            "grades.manage",
+            "certificates.issue",
+            "cohorts.manage",
+            "discussions.moderate",
+            "discussions.post",
+            "learning.access",
+        ],
+    },
+    Preset {
+        key: "content_editor",
+        label: "Content editor",
+        capabilities: &["courses.create", "content.edit", "discussions.post", "learning.access"],
+    },
+    Preset {
+        key: "analyst",
+        label: "Analyst / report viewer",
+        capabilities: &[
+            "grades.view",
+            "reports.view",
+            "records.export",
+            "audit.read",
+            "learning.access",
+        ],
+    },
+    Preset {
+        key: "member",
+        label: "Learner",
+        capabilities: &["learning.access", "discussions.post"],
+    },
+];
+
+pub fn is_capability(key: &str) -> bool {
+    CAPABILITIES.iter().any(|capability| capability.key == key)
+}
+
+/// Creates an organisation owned by `user`, with its privacy settings and a draft portal.
+pub async fn create(user: &User, name: &str, support_email: Option<&str>) -> laravel::Result<Organization> {
+    let slug = format!("{}-{}", name.slug(), str::random(6).to_lowercase());
+    let organization = create!(Organization {
+        name,
+        slug,
+        support_email
+    })
+    .await?;
+
+    create!(OrganizationMembership {
+        organization_id: organization.id,
+        user_id: user.id,
+        role: OrganizationRole::Owner,
+    })
+    .await?;
+    privacy_settings(organization.id).await?;
+    portal::ensure(organization.id).await?;
+    audit::log(
+        Some(organization.id),
+        Some(user.id),
+        "organization.created",
+        "organization",
+        organization.id,
+        json!({ "name": organization.name }),
+    )
+    .await?;
+
+    Ok(organization)
+}
+
+pub async fn privacy_settings(organization_id: i64) -> laravel::Result<OrganizationPrivacySettings> {
+    OrganizationPrivacySettings::first_or_create(
+        OrganizationPrivacySettings::organization_id.eq(organization_id),
+        create!(OrganizationPrivacySettings { .. }),
+    )
+    .await
+}
+
+pub async fn owner_count(organization_id: i64) -> laravel::Result<u64> {
+    OrganizationMembership::query()
+        .filter(OrganizationMembership::organization_id.eq(organization_id))
+        .filter(OrganizationMembership::role.eq(OrganizationRole::Owner))
+        .count()
+        .await
+}
+
+/// Creates a pending invitation and emails its acceptance link.
+pub async fn invite(
+    organization: &Organization,
+    inviter: &User,
+    email: &str,
+    role: OrganizationRole,
+) -> laravel::Result<OrganizationInvitation> {
+    let invitation = create!(OrganizationInvitation {
+        organization_id: organization.id,
+        email,
+        role,
+        token: str::random(40),
+        invited_by_id: inviter.id,
+        expires_at: (laravel::now() + INVITATION_DAYS.days()).timestamp(),
+    })
+    .await?;
+
+    send_invitation(organization, inviter, &invitation).await?;
+
+    Ok(invitation)
+}
+
+/// Issues a fresh token and expiry so an earlier, possibly leaked link stops working.
+pub async fn resend(
+    organization: &Organization,
+    inviter: &User,
+    mut invitation: OrganizationInvitation,
+) -> laravel::Result<OrganizationInvitation> {
+    update!(invitation {
+        token: str::random(40),
+        status: InvitationStatus::Pending,
+        expires_at: (laravel::now() + INVITATION_DAYS.days()).timestamp(),
+    })
+    .await?;
+
+    send_invitation(organization, inviter, &invitation).await?;
+
+    Ok(invitation)
+}
+
+async fn send_invitation(
+    organization: &Organization,
+    inviter: &User,
+    invitation: &OrganizationInvitation,
+) -> laravel::Result<()> {
+    let message = OrganizationInvitationMail::new(organization, inviter, invitation)?;
+
+    mail::to(invitation.email.as_str()).queue(message).await?;
+
+    Ok(())
+}
+
+pub fn invitation_is_open(invitation: &OrganizationInvitation) -> bool {
+    invitation.status == InvitationStatus::Pending && invitation.expires_at > laravel::now().timestamp()
+}
+
+/// Accepts an invitation for the signed-in user and records `member.joined` for new members.
+pub async fn accept(invitation: OrganizationInvitation, user: &User) -> laravel::Result<OrganizationMembership> {
+    let organization_id = invitation.organization_id;
+    let already_member = OrganizationMembership::find_for(organization_id, user.id)
+        .await?
+        .is_some();
+    let membership = invitations::accept(invitation, user).await?;
+
+    if !already_member {
+        events::record(NewEvent {
+            kind: "member.joined",
+            organization_id: Some(organization_id),
+            user_id: Some(user.id),
+            course_id: None,
+            payload: json!({
+                "membership_id": membership.id,
+                "role": membership.role,
+                "user": { "id": user.id, "name": user.name, "email": user.email },
+            }),
+            idempotency_key: Some(format!("member.joined:{}", membership.id)),
+        })
+        .await?;
+        audit::log(
+            Some(organization_id),
+            Some(user.id),
+            "member.joined",
+            "organization_membership",
+            membership.id,
+            json!({ "role": membership.role }),
+        )
+        .await?;
+    }
+
+    Ok(membership)
+}

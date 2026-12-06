@@ -2,6 +2,7 @@ pub mod catalog;
 mod authoring;
 
 pub use authoring::course_templates;
+pub mod organizations;
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -16,6 +17,7 @@ pub async fn database() -> laravel::Result<()> {
     create!(User::factory() { name: "Sam Student", email: "student@athenemy.test" }).await?;
     catalog::catalog().await?;
     course_templates().await?;
+    organizations::seed().await?;
     commerce::commerce().await?;
 
     Ok(())
