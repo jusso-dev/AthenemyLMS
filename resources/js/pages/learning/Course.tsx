@@ -159,6 +159,7 @@ export default function LearnCourse({
                                                 variant="link"
                                                 size="sm"
                                                 className="mt-1 h-auto"
+                                                aria-label={`${assessment.passed ? 'Review' : 'Open'} ${assessment.title}`}
                                             >
                                                 {assessment.passed ? 'Review' : 'Open'}
                                             </LinkButton>
