@@ -67,7 +67,15 @@ test.describe('developer platform and automation journeys', () => {
 });
 
 test.describe('developer platform gaps (#41, #50, #53)', () => {
-    test('webhook test event reaches a local receiver and the delivery log shows success', async ({ page }) => {
+    test('webhook test event reaches a local receiver and the delivery log shows success', async ({
+        page,
+        baseURL,
+    }) => {
+        const host = new URL(baseURL ?? 'http://127.0.0.1').hostname;
+        test.skip(
+            !['127.0.0.1', 'localhost'].includes(host),
+            'The loopback receiver is only reachable (and only allow-listed) when the app runs on this machine.',
+        );
         const received: { headers: Record<string, string | string[] | undefined>; body: string }[] = [];
         const server = createServer((request, response) => {
             const chunks: Buffer[] = [];
