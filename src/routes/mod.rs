@@ -7,6 +7,7 @@ pub mod authoring;
 pub mod automations;
 pub mod catalog;
 pub mod channels;
+pub mod collaboration;
 pub mod commerce;
 pub mod course_structure;
 pub mod developer;

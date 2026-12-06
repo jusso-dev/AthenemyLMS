@@ -152,6 +152,18 @@ pub fn document() -> Value {
     if let (Some(paths), Value::Object(extra)) = (document["paths"].as_object_mut(), organization_paths()) {
         paths.extend(extra);
     }
+    if let (Some(paths), Value::Object(extra)) = (document["paths"].as_object_mut(), collaboration_paths()) {
+        paths.extend(extra);
+    }
+    if let (Some(schemas), Value::Object(extra)) = (
+        document["components"]["schemas"].as_object_mut(),
+        collaboration_schemas(),
+    ) {
+        schemas.extend(extra);
+    }
+    if let Some(tags) = document["tags"].as_array_mut() {
+        tags.push(json!({ "name": "Activities" }));
+    }
     document
 }
 
@@ -244,6 +256,48 @@ fn organization_paths() -> Value {
             "get": op("Integrations", "listLtiTools", "LTI 1.3 tools available to the organisation (its own and site-wide)", Some("lti:read"), &[],
                 json!({ "200": data_list("LtiTool") })),
         },
+    })
+}
+
+/// Collaborative activity paths (split out to keep `json!` shallow).
+fn collaboration_paths() -> Value {
+    json!({
+        "/courses/{id}/activities": {
+            "get": op("Activities", "listCourseActivities", "A course's collaborative activities (workshop, glossary, wiki, choice, feedback, database, H5P)", Some("activities:read"),
+                &[path_id("id"), query("kind", "Filter by kind", json!({ "type": "string", "enum": ["workshop", "glossary", "wiki", "choice", "feedback", "database", "h5p"] }))],
+                json!({ "200": data_list("CollaborativeActivity"), "404": error_ref() })),
+        },
+        "/activities/{id}/glossary-entries": {
+            "get": op("Activities", "listGlossaryEntries", "Approved entries of a glossary", Some("activities:read"),
+                &[path_id("id")], json!({ "200": data_list("GlossaryEntry"), "404": error_ref() })),
+        },
+        "/activities/{id}/choice-results": {
+            "get": op("Activities", "getChoiceResults", "Answer counts per option of a choice (never names)", Some("activities:read"),
+                &[path_id("id")], json!({ "200": data_list("ChoiceResult"), "404": error_ref() })),
+        },
+    })
+}
+
+fn collaboration_schemas() -> Value {
+    let timestamp = json!({ "type": ["string", "null"], "format": "date-time" });
+    json!({
+        "CollaborativeActivity": { "type": "object", "properties": {
+            "id": int(), "course_id": int(), "section_id": { "type": ["integer", "null"] },
+            "kind": { "type": "string", "enum": ["workshop", "glossary", "wiki", "choice", "feedback", "database", "h5p"] },
+            "title": string(), "opens_at": timestamp, "closes_at": timestamp,
+            "phase": { "type": ["string", "null"], "description": "Workshop phase" },
+            "grade_item_ids": { "type": "array", "items": int(), "description": "Assessment ids of the activity's gradebook columns" },
+            "url": { "type": "string", "format": "uri" },
+        } },
+        "GlossaryEntry": { "type": "object", "properties": {
+            "id": int(), "concept": string(), "definition": string(),
+            "aliases": { "type": "array", "items": string() },
+            "categories": { "type": "array", "items": string() },
+            "created_at": { "type": "string", "format": "date-time" },
+        } },
+        "ChoiceResult": { "type": "object", "properties": {
+            "option_id": int(), "text": string(), "answers": int(), "max_answers": { "type": ["integer", "null"] },
+        } },
     })
 }
 

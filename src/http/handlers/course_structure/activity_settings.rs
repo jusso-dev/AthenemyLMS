@@ -105,6 +105,8 @@ pub struct ActivitySettings {
     pub completion_posts: Option<i64>,
     #[serde(default)]
     pub completion_attendance: bool,
+    #[validate(min_value(1), max_value(1000))]
+    pub completion_entries: Option<i64>,
     pub completion_expected_at: Option<Timestamp>,
     #[validate(max_length(20000))]
     pub restrictions: Option<String>,
@@ -150,6 +152,9 @@ pub async fn update(
         pass: input.completion_pass,
         posts: input.completion_posts.filter(|_| input.completion_mode == "automatic"),
         attendance: input.completion_attendance,
+        entries: input
+            .completion_entries
+            .filter(|_| input.completion_mode == "automatic"),
     };
     if rule.mode == Mode::Automatic {
         if rule.signals().is_empty() {
@@ -340,5 +345,6 @@ fn signal_name(signal: Signal) -> &'static str {
         Signal::Pass => "a pass",
         Signal::Posts => "discussion posts",
         Signal::Attendance => "attendance",
+        Signal::Entries => "contributions",
     }
 }

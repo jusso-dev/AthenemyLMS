@@ -134,7 +134,9 @@ test.describe('assessment and gradebook journeys', () => {
         const csv = await page.request.get(`${base}/gradebook/export`);
         expect(csv.status()).toBe(200);
         const text = await csv.text();
-        expect(text.split('\r\n')[0]).toContain('Quizzes (40%),Projects (60%),Course grade %,Letter');
+        const header = text.split('\r\n')[0];
+        expect(header).toContain('Quizzes (40%),Projects (60%),');
+        expect(header).toMatch(/,Course grade %,Letter$/);
         expect(text).not.toContain(users.instructor.email);
     });
 

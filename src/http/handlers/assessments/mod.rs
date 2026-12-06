@@ -52,6 +52,8 @@ pub(crate) async fn authorize_activity(
     course: &Course,
     assessment: &crate::models::Assessment,
 ) -> laravel::Result<crate::actions::activities::outline::Gate> {
+    let grade_items = crate::actions::collaboration::grade_item_ids(course.id).await?;
+    laravel::abort_if(grade_items.contains(&assessment.id), 404)?;
     crate::actions::activities::outline::authorize(user, course, "assessment", Some(assessment.id)).await
 }
 

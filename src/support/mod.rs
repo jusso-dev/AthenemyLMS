@@ -3,6 +3,7 @@ pub mod badges;
 pub mod certificate_pdf;
 pub mod developer;
 pub mod filters;
+pub mod h5p;
 pub mod i18n;
 pub mod jwt;
 pub mod lesson_content;

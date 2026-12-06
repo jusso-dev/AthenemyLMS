@@ -25,6 +25,10 @@ pub const SCOPES: &[(&str, &str)] = &[
     ("badges:read", "Read badge classes and learners' badge awards"),
     ("competencies:read", "Read competency frameworks and learning plans"),
     ("lti:read", "List registered LTI 1.3 external tools"),
+    (
+        "activities:read",
+        "Read collaborative activities: glossary entries, choice results, wiki pages",
+    ),
 ];
 
 /// Event types a webhook endpoint or automation rule may subscribe to.
@@ -62,6 +66,13 @@ pub const EVENT_TYPES: &[&str] = &[
     "activity.completed",
     "course_module.created",
     "group.member_added",
+    "workshop.phase_changed",
+    "glossary.entry_approved",
+    "wiki.page_updated",
+    "choice.answered",
+    "feedback.submitted",
+    "database.entry_added",
+    "h5p.completed",
 ];
 
 /// Notification categories learners can opt out of, per channel.
@@ -82,6 +93,7 @@ pub fn notification_category(event_type: &str) -> &'static str {
         "enrollment.created" | "enrollment.cancelled" | "required_course.assigned" => "enrollment",
         "lesson.completed"
         | "activity.completed"
+        | "h5p.completed"
         | "course.completed"
         | "certificate.issued"
         | "badge.awarded"

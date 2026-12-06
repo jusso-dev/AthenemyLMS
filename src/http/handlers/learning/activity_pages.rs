@@ -32,6 +32,9 @@ pub async fn show(
 
     let viewer = if learner { Viewer::Learner(&user) } else { Viewer::Staff };
     let sections = outline::for_viewer(&course, viewer).await?;
+    let html =
+        crate::actions::collaboration::glossary::link_course_html(&course, lesson_content::render_markdown(&page.body))
+            .await?;
     let module_id = gate.module.as_ref().map(|module| module.id);
     let activity = outline::activities(&sections)
         .find(|activity| Some(activity.id) == module_id)
@@ -45,7 +48,7 @@ pub async fn show(
                 "id": page.id,
                 "title": page.title,
                 "intro": page.intro,
-                "html": lesson_content::render_markdown(&page.body),
+                "html": html,
             }),
             activity,
             sections,

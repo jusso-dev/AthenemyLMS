@@ -34,6 +34,7 @@ pub struct Rule {
     pub pass: bool,
     pub posts: Option<i64>,
     pub attendance: bool,
+    pub entries: Option<i64>,
 }
 
 impl Rule {
@@ -79,6 +80,9 @@ impl Rule {
         if self.attendance {
             signals.push(Signal::Attendance);
         }
+        if self.entries.is_some() {
+            signals.push(Signal::Entries);
+        }
         signals
     }
 
@@ -109,6 +113,12 @@ impl Rule {
                 }
                 if self.attendance {
                     parts.push("attend".to_owned());
+                }
+                if let Some(entries) = self.entries {
+                    parts.push(match entries {
+                        1 => "contribute once".to_owned(),
+                        n => format!("contribute {n} times"),
+                    });
                 }
                 let mut text = parts.join(", ");
                 if let Some(first) = text.get_mut(0..1) {
@@ -196,6 +206,7 @@ pub fn evaluate(rule: &Rule, evidence: &Evidence) -> State {
                 && (!rule.pass || evidence.passed == Some(true))
                 && rule.posts.is_none_or(|needed| evidence.posts >= needed)
                 && (!rule.attendance || evidence.attended)
+                && rule.entries.is_none_or(|needed| evidence.entries >= needed)
         }
     };
 
