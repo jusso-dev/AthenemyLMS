@@ -1,4 +1,18 @@
+use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
+use crate::http::handlers::catalog::{certificates, courses, enrollments};
+
 /// Routes owned by the `catalog` slice. Registered on the `web` group in `src/app.rs`.
-pub fn routes(_route: &mut Router) {}
+pub fn routes(route: &mut Router) {
+    route.get("/courses", courses::index);
+    route.get("/courses/{course}", courses::show);
+    route.inertia("/about", "catalog/About");
+    route.inertia("/pricing", "catalog/Pricing");
+    route.get("/certificates/verify", certificates::index);
+    route.get("/certificates/{number}", certificates::show);
+
+    route.middleware(Authenticate).group(|route| {
+        route.post("/courses/{course}/enrollment", enrollments::store);
+    });
+}
