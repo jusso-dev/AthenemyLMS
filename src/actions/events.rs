@@ -1,6 +1,7 @@
 use laravel::model::create;
 use serde_json::Value;
 
+use crate::jobs::automations::DispatchLearningEvents;
 use crate::models::LearningEvent;
 
 pub struct NewEvent<'a> {
@@ -38,6 +39,8 @@ pub async fn record(event: NewEvent<'_>) -> laravel::Result<()> {
         idempotency_key: event.idempotency_key,
     })
     .await?;
+
+    DispatchLearningEvents.dispatch().await?;
 
     Ok(())
 }

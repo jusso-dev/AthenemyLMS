@@ -1,3 +1,4 @@
+use laravel::crypt::Encrypted;
 use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
 
@@ -17,6 +18,8 @@ pub struct ApiKey {
     pub expires_at: Option<Timestamp>,
     pub revoked_at: Option<Timestamp>,
     pub last_used_at: Option<Timestamp>,
+    #[default]
+    pub rate_limit_per_minute: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -38,13 +41,15 @@ pub struct WebhookEndpoint {
     pub organization_id: i64,
     pub url: String,
     #[serde(skip)]
-    pub signing_secret: String,
+    pub signing_secret: Encrypted<String>,
     #[default]
     pub event_types: serde_json::Value,
     #[default]
     pub active: bool,
     pub created_by_id: Option<i64>,
     pub last_delivery_at: Option<Timestamp>,
+    pub description: Option<String>,
+    pub secret_hint: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -75,6 +80,8 @@ pub struct WebhookDelivery {
     pub attempts: i32,
     pub duration_ms: Option<i32>,
     pub next_retry_at: Option<Timestamp>,
+    pub learning_event_id: Option<i64>,
+    pub delivered_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -90,6 +97,7 @@ pub struct WebhookDeliveryAttempt {
     pub status_code: Option<i32>,
     pub error: Option<String>,
     pub duration_ms: Option<i32>,
+    pub signed_at: Option<i64>,
     #[default]
     pub created_at: Timestamp,
 }
@@ -139,6 +147,8 @@ pub struct AutomationRun {
     pub attempts: i32,
     pub error: Option<String>,
     pub metadata: Option<serde_json::Value>,
+    pub next_retry_at: Option<Timestamp>,
+    pub finished_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

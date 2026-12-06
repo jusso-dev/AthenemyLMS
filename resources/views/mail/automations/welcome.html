@@ -1,0 +1,9 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Welcome, {{ email.learner_name }}</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>You're enrolled in <strong>{{ email.course_title }}</strong>. Your first lesson is ready whenever you are.</p>
+    {{ mail.button("Start learning", email.action_url) }}
+{% endblock %}

@@ -1,60 +1,95 @@
 # Automations
 
-Automation rules are organization-scoped and delivered by a separately supervised PostgreSQL worker. Enable or pause the four built-in recipes in `/dashboard/automations`; the page shows run attempts and notification outcomes.
+Organisation owners and admins build automation **recipes** at `/dashboard/automations`: when a
+learning event happens (optionally only for one course), perform an action. Every run is logged with
+its status, attempts, and error, and can be replayed. Learners see in-app notifications at
+`/dashboard/notifications`.
 
-## Start the worker
+## Why Laravel's queue and scheduler instead of Trigger.dev (#37, #51)
 
-Apply migrations and generate Prisma before starting the new application and worker. Supply the same `DATABASE_URL` as the application, `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM`. Webhooks additionally require `WEBHOOK_ENCRYPTION_KEY` (see [Developer Platform](DEVELOPER_PLATFORM.md)). Keep secrets in the deployment secret store, never in source control.
+The Next.js app planned to adopt Trigger.dev for background execution because a serverless request
+cannot own retries, delays, or cron. The Laravel for Rust port already has a durable, self-hostable
+job system with exactly those properties, so Trigger.dev is **not** used:
+
+| Need | Laravel for Rust |
+| --- | --- |
+| Durable background jobs with retries | Database (or Redis/SQS) queue + `queue:work` |
+| Cron-style scans | `#[schedule::tasks]` in `src/console/mod.rs`, run by `schedule:run`/`schedule:work` |
+| Retry timing and failure visibility | Stored on `automation_runs`/`webhook_deliveries` and shown in the UI |
+| Self-hosting | No extra service, account, or SDK — one binary, one database |
+
+Athenemy remains the source of truth: events, rules, runs, notification deliveries, and audit
+records live in Postgres. The `AutomationRun.triggerDevRunId` idea from #51 is unnecessary; the run
+id itself is the handle.
+
+## How it works
+
+1. **Outbox.** Domain code calls `actions::events::record(NewEvent { .. })`, which inserts a
+   `learning_events` row (deduplicated by `(organization_id, idempotency_key)`) and dispatches
+   `DispatchLearningEvents`.
+2. **Fan-out** (`DispatchLearningEvents`, also scheduled every minute). In one transaction it claims
+   undispatched events with `FOR UPDATE SKIP LOCKED`, creates one `automation_runs` row per matching
+   enabled rule (unique `(automation_rule_id, learning_event_id)`), one `webhook_deliveries` row per
+   subscribed active endpoint (unique `(webhook_endpoint_id, event_key)`), and marks the events
+   dispatched. It then queues `RunAutomation` and `DeliverWebhook` jobs. Concurrent workers never
+   double-dispatch, and a failure rolls back so the next sweep retries.
+3. **Execution** (`RunAutomation`). The run is claimed atomically (`pending`/`retrying` → `running`),
+   the action executes, and the run ends `succeeded`, `skipped` (rule paused/deleted, no learner), or
+   `failed`. Transient failures (mail provider, database) become `retrying` with backoff of 30 s, 2 m,
+   8 m, 32 m, up to 5 attempts; configuration errors (unknown course/cohort/endpoint) fail at once.
+4. **Retries.** `RetryDueWork` runs every minute and queues runs and deliveries whose
+   `next_retry_at` has passed, plus any left `running`/`sending` for over five minutes by a crashed
+   worker.
+
+## Triggers, actions, and templates
+
+Triggers: `enrollment.created`, `lesson.completed`, `course.completed`, `assessment.submitted`,
+`assessment.graded`, `certificate.issued`, `payment.succeeded`, `payment.refunded`, `member.joined`,
+and the scan events `learner.inactive` and `enrollment.due_soon`. Any rule may add a course condition.
+
+| Action | Config | Effect |
+| --- | --- | --- |
+| Send an email | template, optional subject (`{course}`, `{due}`) and intro line | Sends a lifecycle email; logs a `notification_deliveries` row (`email`) |
+| In-app notification | optional title (`{course}`) | Inserts a `notification_deliveries` row (`in_app`, `user_id`); feeds the unread badge |
+| Enrol in a course | course in the organisation | `actions::enrollments::enroll` (idempotent) |
+| Add to a cohort | cohort in the organisation | Inserts `cohort_memberships` (idempotent) |
+| Webhook | endpoint in the organisation | Queues a signed delivery to that endpoint |
+
+Email templates (#52), in `resources/views/mail/automations/`: welcome / enrolment confirmation,
+course completion congratulations, certificate issued, inactivity reminder, due-date reminder, and
+assessment graded. All render HTML plus an auto-generated text part and escape every value.
+
+## Scheduled scans (#48)
+
+| Job | Schedule | Emits |
+| --- | --- | --- |
+| `ScanInactivity` | daily 02:00 UTC | `learner.inactive` per rule and active enrolment whose latest activity (lesson progress, last access, or enrolment) is older than the rule's `inactive_days` (default 7) |
+| `DueDateReminders` | daily 07:00 UTC | `enrollment.due_soon` per rule and active enrolment due within the rule's `within_days` (default 3) |
+
+Scan events target only the rule that found them. Each carries an episode key (rule, enrolment, and
+the activity or due timestamp) used as both the event's idempotency key and the
+`notification_deliveries.idempotency_key`, so a learner is nudged **once per inactivity episode**
+and once per due date, however often the scan runs. New activity starts a new episode.
+
+## Replay and auditing (#53)
+
+**Replay** on a run re-queues it for the same event and rule. A `succeeded` run is only replayed when
+the admin ticks *Force*; without it, replays reuse the existing notification (idempotent default).
+Forced replays use a fresh idempotency key and may send again. Rule create/update/enable/disable/
+delete and replays are written to `audit_logs`. All mutations check organisation ownership on the
+server and return `404` across organisations.
+
+## Running it
 
 ```sh
-npm run worker
-# A single polling batch, useful for a scheduler or smoke check:
-npm run worker -- --once
+laravel queue:work --concurrency=4
+laravel schedule:work          # or cron: * * * * * /srv/app/athenemy schedule:run
 ```
 
-The command uses `tsx`, which must be installed in the worker runtime. It reads environment variables supplied by the process supervisor; it does not automatically load Next.js `.env.local`. Run it as a continuously supervised process with restart-on-failure and alerts for repeated batch errors. SIGTERM/SIGINT finish the current batch before disconnecting. It polls every two seconds, in batches of 25; multiple workers are supported. Trigger.dev credentials do not change execution mode.
+Set `QUEUE_CONNECTION=database` (or `redis`) and `CACHE_STORE=database`/`redis` so rate limits and
+schedule overlap locks are shared. Configure a real mailer (`MAIL_MAILER`, see Laravel's `mail.md`);
+with `MAIL_MAILER=log`, emails are written to the log and marked sent. In tests the queue is `sync`,
+so fan-out and execution happen inline.
 
-## Transactional outbox
-
-Persist a learning event in the **same database transaction** as its business mutation. This commits the mutation and its outbox event together; an outage cannot silently discard the event between those writes.
-
-```ts
-await prisma.$transaction(async (tx) => {
-  // Perform the authorized business mutation using tx.
-  await recordLearningEvent({
-    organizationId, userId, courseId,
-    type: "user.enrolled",
-    payload: { email, userName, courseTitle },
-    idempotencyKey: `enrollment:${userId}:${courseId}`,
-  }, tx);
-});
-```
-
-`recordLearningEvent` sends nothing. The worker atomically marks each event dispatched and creates matching runs plus subscribed webhook deliveries. A rollback leaves the event undispatched. Database uniqueness prevents duplicate rule/event runs and endpoint/event deliveries. Organization-less events use a stable hash-derived ID when an idempotency key is supplied; they are retained but do not fan out to organization rules.
-
-Only enable a rule once you intend new events to trigger it. Historic events from before the worker migration are marked dispatched; they are not bulk replayed. Existing pending runs remain eligible, and interrupted legacy inline runs receive a recoverable lease. Legacy sent notifications receive deduplication keys so recovery does not resend them.
-
-## Delivery and retries
-
-Each run is claimed with an atomic conditional update, a unique lease token, and a 60-second lease. Email requests have a 15-second timeout. Only the lease owner can finish a run. Expired claims become eligible again; an expired final claim becomes visibly failed. Provider failures retry up to five attempts with delays of 30, 60, 120, and 240 seconds. The worker does not treat `FAILED` as perpetually retryable.
-
-Each run has one notification row and sends a stable `automation:<run ID>` provider idempotency key. A persisted `SENT` result is never resent by recovery. Delivery is **at least once** across process crashes; provider idempotency retention is finite (Resend currently 24 hours). A crash after provider acceptance but before recording success can produce an uncertain outcome after that retention period. Inspect provider records before manually recovering very old attempts; this is not an unconditional exactly-once guarantee.
-
-Provider errors are stored as fixed diagnostics, not raw response bodies. Stub email is marked `SKIPPED`, never `SENT`; production requires a real provider. Pausing or deleting a rule skips queued runs that have not started executing.
-
-## Built-in recipes
-
-| Recipe | Event | Delivery |
-| --- | --- | --- |
-| Enrollment welcome | `user.enrolled` | Enrollment confirmation |
-| Course completion | `course.completed` | Completion congratulations |
-| Certificate issued | `certificate.issued` | Certificate availability notice |
-| Learner inactivity | `learner.inactive` | Reminder to resume learning |
-
-All four have actual text and escaped HTML templates. Every hour, including worker startup, the inactivity scanner pages through active enrollments in published organization courses. It uses the latest lesson activity, falling back to enrollment time, and the rule's `inactiveDays` (default 7; allowed 1–365). It queues one nudge per inactivity episode and rule; new activity permits a future nudge after another inactivity period. Completed/refunded/cancelled enrollments are excluded. The scanner and fanout are idempotent across concurrent workers. Template editing and scheduling preferences are not yet exposed in the UI.
-
-## Verification
-
-Focused unit tests exercise all recipes, deduplication, retry scheduling, stub honesty and destination policy. `tests/integration/durable-workers.test.ts` uses a disposable PostgreSQL database ending in `_verify` and mocked external transports to verify transaction rollback, race-safe fanout and claims, stale lease recovery, retries, signatures, attempt records, and organization-scoped replay. No test sends real email or outbound webhooks.
-
-Monitor pending event age, pending/run retry age, repeated `FAILED` outcomes, and the supervisor's process health. The UI reports persisted delivery state; it does not claim that a worker process is alive merely because configuration is present.
+Seed data: `database/seeders/developer.rs` adds an *enrollment.created → welcome email* rule for the
+`academy` organisation when it exists.

@@ -1,0 +1,11 @@
+meta {
+  name: Verify certificate
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/certificates/ATH-0001/verify
+  body: none
+  auth: inherit
+}
