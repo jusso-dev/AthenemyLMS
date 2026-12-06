@@ -16,6 +16,9 @@ pub async fn database() -> laravel::Result<()> {
     create!(User::factory() { name: "Sam Student", email: "student@athenemy.test" }).await?;
     catalog::catalog().await?;
     course_templates().await?;
+    commerce::commerce().await?;
 
     Ok(())
 }
+
+pub mod commerce;

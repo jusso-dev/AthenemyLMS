@@ -277,6 +277,8 @@ name = "athenemy"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "hex",
+ "hmac",
  "laravel-rust",
  "lettre",
  "mimalloc",
@@ -284,6 +286,7 @@ dependencies = [
  "pulldown-cmark",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
  "tokio",
  "tracing",
