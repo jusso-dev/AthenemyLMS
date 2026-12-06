@@ -1,4 +1,5 @@
 pub mod api;
+pub mod api_achievements;
 pub mod api_keys;
 pub mod api_logs;
 pub mod api_resources;

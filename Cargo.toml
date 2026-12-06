@@ -44,6 +44,7 @@ getrandom = "0.3"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rust_xlsxwriter = { version = "0.95", default-features = false }
 lopdf = { version = "0.35", default-features = false, features = ["nom_parser"] }
+crc32fast = "1.5"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

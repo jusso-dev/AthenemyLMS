@@ -1,3 +1,4 @@
+mod achievements;
 mod assessments;
 mod authoring;
 pub mod catalog;
@@ -26,6 +27,7 @@ pub async fn database() -> laravel::Result<()> {
     commerce::commerce().await?;
     community().await?;
     assessments::assessments().await?;
+    achievements::achievements().await?;
 
     developer::developer().await?;
 

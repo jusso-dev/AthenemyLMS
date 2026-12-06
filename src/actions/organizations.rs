@@ -60,6 +60,12 @@ pub const CAPABILITIES: &[Capability] = &[
         "Release marks to learners and reveal blind-marked identities",
     ),
     capability("grades.allocate", "Assessment", "Allocate markers to submissions"),
+    capability("badges.manage", "Recognition", "Create, award and revoke badges"),
+    capability(
+        "competencies.manage",
+        "Recognition",
+        "Manage competency frameworks and learning plans",
+    ),
 ];
 
 #[derive(Serialize)]
@@ -97,6 +103,8 @@ pub const PRESETS: &[Preset] = &[
             "learning.access",
             "grades.release",
             "grades.allocate",
+            "badges.manage",
+            "competencies.manage",
         ],
     },
     Preset {

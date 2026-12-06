@@ -277,6 +277,7 @@ name = "athenemy"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "crc32fast",
  "getrandom 0.3.4",
  "hex",
  "hmac",

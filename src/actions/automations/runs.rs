@@ -642,6 +642,8 @@ fn default_in_app_title(event_type: &str, course_title: &str) -> String {
         "assessment.graded" => format!("Your assessment in {course_title} was graded"),
         "submission.released" => format!("Your feedback in {course_title} is ready"),
         "grade.overridden" => format!("Your grade in {course_title} was updated"),
+        "badge.awarded" => "You earned a new badge".to_owned(),
+        "learning_plan.completed" => "You completed a learning plan".to_owned(),
         _ => format!("Update about {course_title}"),
     }
 }

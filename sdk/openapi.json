@@ -110,6 +110,86 @@
           }
         ]
       },
+      "BadgeAward": {
+        "properties": {
+          "assertion_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "badge": {
+            "properties": {
+              "course_id": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "image_url": {
+                "format": "uri",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "scope": {
+                "enum": [
+                  "site",
+                  "organization",
+                  "course"
+                ],
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issued_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "revoked_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "valid",
+              "expired",
+              "revoked"
+            ],
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Category": {
         "properties": {
           "description": {
@@ -234,6 +314,86 @@
           },
           "status": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CompetencyFramework": {
+        "properties": {
+          "competencies": {
+            "items": {
+              "properties": {
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "id_number": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "short_name": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "id_number": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scale": {
+            "properties": {
+              "default_rating": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "levels": {
+                "items": {
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "proficient": {
+                      "type": "boolean"
+                    },
+                    "value": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
           }
         },
         "type": "object"
@@ -579,6 +739,66 @@
         "required": [
           "email"
         ],
+        "type": "object"
+      },
+      "LearningPlan": {
+        "properties": {
+          "competency_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "progress": {
+            "properties": {
+              "proficient": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "active",
+              "complete"
+            ],
+            "type": "string"
+          },
+          "template_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "LiveSession": {
@@ -1033,7 +1253,9 @@
                 "course.overdue",
                 "subscription.payment_failed",
                 "submission.released",
-                "grade.overridden"
+                "grade.overridden",
+                "badge.awarded",
+                "learning_plan.completed"
               ],
               "type": "string"
             },
@@ -1095,7 +1317,9 @@
                 "course.overdue",
                 "subscription.payment_failed",
                 "submission.released",
-                "grade.overridden"
+                "grade.overridden",
+                "badge.awarded",
+                "learning_plan.completed"
               ],
               "type": "string"
             },
@@ -1169,7 +1393,9 @@
               "course.overdue",
               "subscription.payment_failed",
               "submission.released",
-              "grade.overridden"
+              "grade.overridden",
+              "badge.awarded",
+              "learning_plan.completed"
             ],
             "type": "string"
           }
@@ -1180,7 +1406,7 @@
     "securitySchemes": {
       "bearerAuth": {
         "bearerFormat": "ath_live_…",
-        "description": "Organisation API key. Scopes: courses:read, enrollments:read, enrollments:write, progress:read, certificates:read, members:read, members:write, assessments:read, analytics:read, cohorts:read, live_sessions:read, webhooks:write, portal:read",
+        "description": "Organisation API key. Scopes: courses:read, enrollments:read, enrollments:write, progress:read, certificates:read, members:read, members:write, assessments:read, analytics:read, cohorts:read, live_sessions:read, webhooks:write, portal:read, badges:read, competencies:read",
         "scheme": "bearer",
         "type": "http"
       }
@@ -1983,6 +2209,73 @@
         ]
       }
     },
+    "/competency-frameworks": {
+      "get": {
+        "operationId": "listCompetencyFrameworks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/CompetencyFramework"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "competencies:read"
+            ]
+          }
+        ],
+        "summary": "Competency frameworks with their scale and competencies",
+        "tags": [
+          "Recognition"
+        ]
+      }
+    },
     "/courses": {
       "get": {
         "operationId": "listCourses",
@@ -2627,6 +2920,96 @@
         ]
       }
     },
+    "/learning-plans": {
+      "get": {
+        "operationId": "listLearningPlans",
+        "parameters": [
+          {
+            "description": "Filter by learner",
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by status",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "draft",
+                "in_review",
+                "active",
+                "complete"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LearningPlan"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "competencies:read"
+            ]
+          }
+        ],
+        "summary": "Learning plans with competency progress",
+        "tags": [
+          "Recognition"
+        ]
+      }
+    },
     "/live-sessions": {
       "get": {
         "operationId": "listLiveSessions",
@@ -3183,6 +3566,92 @@
         ]
       }
     },
+    "/users/{id}/badges": {
+      "get": {
+        "operationId": "listUserBadges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/BadgeAward"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "badges:read"
+            ]
+          }
+        ],
+        "summary": "A member's badge awards, including revoked and expired ones",
+        "tags": [
+          "Recognition"
+        ]
+      }
+    },
     "/webhook-endpoints": {
       "get": {
         "operationId": "listWebhookEndpoints",
@@ -3589,6 +4058,9 @@
     },
     {
       "name": "Webhooks"
+    },
+    {
+      "name": "Recognition"
     }
   ],
   "webhooks": {
@@ -3633,7 +4105,9 @@
                 "course.overdue",
                 "subscription.payment_failed",
                 "submission.released",
-                "grade.overridden"
+                "grade.overridden",
+                "badge.awarded",
+                "learning_plan.completed"
               ],
               "type": "string"
             }
@@ -3688,13 +4162,17 @@
     "course.overdue",
     "subscription.payment_failed",
     "submission.released",
-    "grade.overridden"
+    "grade.overridden",
+    "badge.awarded",
+    "learning_plan.completed"
   ],
   "x-scopes": {
     "analytics:read": "Read organisation and course analytics summaries",
     "assessments:read": "Read assessments, submissions, and grades",
+    "badges:read": "Read badge classes and learners' badge awards",
     "certificates:read": "List and verify certificates",
     "cohorts:read": "List cohorts and their members",
+    "competencies:read": "Read competency frameworks and learning plans",
     "courses:read": "List and read courses and categories",
     "enrollments:read": "List enrolments",
     "enrollments:write": "Create and cancel enrolments",

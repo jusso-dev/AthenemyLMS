@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ListTree, Settings, Users } from 'lucide-react';
+import { Award, ListTree, Network, Settings, Users } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,8 @@ export function CourseNav({ course }: { course: { slug: string; title: string; s
         { href: `${base}/edit`, label: 'Settings', icon: Settings, match: '/edit' },
         { href: `${base}/curriculum`, label: 'Curriculum', icon: ListTree, match: ['/curriculum', '/lessons/'] },
         { href: `${base}/participants`, label: 'Participants', icon: Users, match: '/participants' },
+        { href: `${base}/badges`, label: 'Badges', icon: Award, match: '/badges' },
+        { href: `${base}/competencies`, label: 'Competencies', icon: Network, match: '/competencies' },
     ];
     const path = url.split('?')[0];
 

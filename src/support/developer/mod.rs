@@ -22,6 +22,8 @@ pub const SCOPES: &[(&str, &str)] = &[
     ("live_sessions:read", "List scheduled live sessions"),
     ("webhooks:write", "Manage webhook endpoints"),
     ("portal:read", "Read the published portal"),
+    ("badges:read", "Read badge classes and learners' badge awards"),
+    ("competencies:read", "Read competency frameworks and learning plans"),
 ];
 
 /// Event types a webhook endpoint or automation rule may subscribe to.
@@ -49,6 +51,8 @@ pub const EVENT_TYPES: &[&str] = &[
     "subscription.payment_failed",
     "submission.released",
     "grade.overridden",
+    "badge.awarded",
+    "learning_plan.completed",
 ];
 
 /// Notification categories learners can opt out of, per channel.
@@ -66,7 +70,11 @@ pub const NOTIFICATION_CATEGORIES: &[(&str, &str)] = &[
 pub fn notification_category(event_type: &str) -> &'static str {
     match event_type {
         "enrollment.created" | "enrollment.cancelled" | "required_course.assigned" => "enrollment",
-        "lesson.completed" | "course.completed" | "certificate.issued" => "progress",
+        "lesson.completed"
+        | "course.completed"
+        | "certificate.issued"
+        | "badge.awarded"
+        | "learning_plan.completed" => "progress",
         "assessment.submitted" | "assessment.graded" | "submission.released" | "grade.overridden" => "assessments",
         "learner.inactive" | "enrollment.due_soon" | "course.overdue" => "reminders",
         "discussion.replied" | "live_session.scheduled" => "community",

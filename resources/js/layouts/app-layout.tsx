@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    Award,
     BarChart3,
     Bell,
     BookOpen,
@@ -14,9 +15,11 @@ import {
     LibraryBig,
     LogOut,
     Menu,
+    Network,
     Settings,
     ShieldCheck,
     Store,
+    Target,
     Workflow,
     X,
     type LucideIcon,
@@ -64,6 +67,8 @@ const groups: NavGroup[] = [
             { href: '/dashboard/my-courses', label: 'My courses', icon: GraduationCap },
             { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
             { href: '/dashboard/grades', label: 'Grades', icon: ClipboardCheck },
+            { href: '/dashboard/my-badges', label: 'My badges', icon: Award },
+            { href: '/dashboard/learning-plans', label: 'Learning plans', icon: Target, exact: true },
             { href: '/dashboard/notifications', label: 'Notifications', icon: Bell },
         ],
     },
@@ -95,6 +100,13 @@ const groups: NavGroup[] = [
                 label: 'Automations',
                 icon: Workflow,
                 show: (c) => c.can('automations.manage'),
+            },
+            { href: '/dashboard/badges', label: 'Badges', icon: Award, show: (c) => c.can('badges.manage') },
+            {
+                href: '/dashboard/competencies',
+                label: 'Competencies',
+                icon: Network,
+                show: (c) => c.can('competencies.manage'),
             },
             { href: '/dashboard/commerce', label: 'Commerce', icon: Store, show: (c) => c.can('billing.manage') },
             {
