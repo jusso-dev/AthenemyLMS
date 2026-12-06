@@ -1,5 +1,5 @@
-pub mod catalog;
 mod authoring;
+pub mod catalog;
 
 pub use authoring::course_templates;
 pub mod organizations;

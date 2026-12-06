@@ -1,9 +1,7 @@
 use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
-use crate::http::handlers::admin::{
-    accounts, billing, dashboard, organizations, passwords, profile, user_suspensions, users,
-};
+use crate::http::handlers::admin::{accounts, dashboard, organizations, passwords, profile, user_suspensions, users};
 
 /// Routes owned by the `admin` slice. Registered on the `web` group in `src/app.rs`.
 pub fn routes(route: &mut Router) {
@@ -19,7 +17,5 @@ pub fn routes(route: &mut Router) {
         route.post("/dashboard/settings/profile", profile::update);
         route.put("/dashboard/settings/password", passwords::update);
         route.delete("/dashboard/settings/account", accounts::destroy);
-
-        route.get("/dashboard/billing", billing::show);
     });
 }

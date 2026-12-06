@@ -1,5 +1,4 @@
 pub mod accounts;
-pub mod billing;
 pub mod dashboard;
 pub mod organizations;
 pub mod passwords;

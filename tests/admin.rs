@@ -1,4 +1,4 @@
-use app::models::{AuditLog, Organization, OrganizationMembership, OrganizationRole, Payment, Role, User};
+use app::models::{AuditLog, Organization, OrganizationMembership, OrganizationRole, Role, User};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -270,32 +270,6 @@ async fn sole_owners_must_transfer_before_deleting_their_account(app: Applicatio
         .assert_redirect_back()
         .assert_invalid_in("delete_account", &["confirmation"]);
     assert!(User::find(user.id).await?.is_some());
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn billing_lists_only_the_users_own_payments(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-    let other = User::factory().create().await?;
-    create!(Payment {
-        user_id: user.id,
-        amount_cents: 4900
-    })
-    .await?;
-    create!(Payment {
-        user_id: other.id,
-        amount_cents: 9900
-    })
-    .await?;
-
-    app.get("/dashboard/billing")
-        .acting_as(&user)
-        .await
-        .assert_inertia()
-        .component("admin/Billing")
-        .has_count("payments", 1)
-        .equals("payments.0.amount_cents", 4900);
 
     Ok(())
 }
