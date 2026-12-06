@@ -63,49 +63,49 @@ export function BlockEditor({ block, isFirst, isLast }: { block: PortalBlock; is
         router.put(`/dashboard/site/blocks/${block.id}/position`, { direction }, { preserveScroll: true });
 
     return (
-        <details className="group rounded-lg border bg-card">
-            <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
+        <details className="group relative rounded-lg border bg-card">
+            <summary className="flex cursor-pointer items-center gap-3 py-3 pr-32 pl-4">
                 <span className="font-medium">
                     {blockLabels[block.type]}
                     {config.heading ? (
                         <span className="ml-2 text-sm font-normal text-muted-foreground">— {config.heading}</span>
                     ) : null}
                 </span>
-                <span className="flex items-center gap-1" onClick={(event) => event.preventDefault()}>
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8"
-                        disabled={isFirst}
-                        onClick={() => move('up')}
-                        aria-label={`Move ${blockLabels[block.type]} up`}
-                    >
-                        <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8"
-                        disabled={isLast}
-                        onClick={() => move('down')}
-                        aria-label={`Move ${blockLabels[block.type]} down`}
-                    >
-                        <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8"
-                        aria-label={`Remove ${blockLabels[block.type]}`}
-                        onClick={() => {
-                            if (confirm('Remove this block from the draft?'))
-                                router.delete(`/dashboard/site/blocks/${block.id}`, { preserveScroll: true });
-                        }}
-                    >
-                        <Trash2 className="h-4 w-4" />
-                    </Button>
-                </span>
             </summary>
+            <span className="absolute top-2 right-3 flex items-center gap-1">
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    disabled={isFirst}
+                    onClick={() => move('up')}
+                    aria-label={`Move ${blockLabels[block.type]} up`}
+                >
+                    <ArrowUp className="h-4 w-4" />
+                </Button>
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    disabled={isLast}
+                    onClick={() => move('down')}
+                    aria-label={`Move ${blockLabels[block.type]} down`}
+                >
+                    <ArrowDown className="h-4 w-4" />
+                </Button>
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    aria-label={`Remove ${blockLabels[block.type]}`}
+                    onClick={() => {
+                        if (confirm('Remove this block from the draft?'))
+                            router.delete(`/dashboard/site/blocks/${block.id}`, { preserveScroll: true });
+                    }}
+                >
+                    <Trash2 className="h-4 w-4" />
+                </Button>
+            </span>
             <div className="border-t p-4">
                 <div className="mb-4 flex gap-2 text-sm" role="tablist" aria-label="Editor mode">
                     <Button

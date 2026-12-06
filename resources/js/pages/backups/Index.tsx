@@ -1,4 +1,4 @@
-import { Form, usePoll } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { Archive, Download } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/form';
 import { EmptyState, PageHeader, Table, Td, Th } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
+import { usePollWhile } from '@/lib/use-poll-while';
 import { formatDateTime } from '@/lib/utils';
 
 export interface CourseBackup {
@@ -40,10 +41,10 @@ function size(bytes: number | null) {
 }
 
 export default function BackupsIndex({ course, backups, format }: Props) {
-    usePoll(
+    usePollWhile(
+        backups.some((backup) => backup.status === 'pending' || backup.status === 'running'),
         2000,
         { only: ['backups'] },
-        { autoStart: backups.some((backup) => backup.status === 'pending' || backup.status === 'running') },
     );
 
     return (

@@ -3,7 +3,7 @@
 
 export const API_VERSION = '1.0.0';
 
-export type Scope = 'analytics:read' | 'assessments:read' | 'certificates:read' | 'cohorts:read' | 'courses:read' | 'enrollments:read' | 'enrollments:write' | 'live_sessions:read' | 'members:read' | 'members:write' | 'portal:read' | 'progress:read' | 'webhooks:write';
+export type Scope = 'analytics:read' | 'assessments:read' | 'certificates:read' | 'cohorts:read' | 'courses:read' | 'enrollments:read' | 'enrollments:write' | 'live_sessions:read' | 'lti:read' | 'members:read' | 'members:write' | 'portal:read' | 'progress:read' | 'webhooks:write';
 
 export type EventType =
     | 'user.registered'
@@ -26,7 +26,12 @@ export type EventType =
     | 'learner.inactive'
     | 'enrollment.due_soon'
     | 'course.overdue'
-    | 'subscription.payment_failed';
+    | 'subscription.payment_failed'
+    | 'message.sent'
+    | 'lti.score_received'
+    | 'bulk_import.completed'
+    | 'course.backup_created'
+    | 'course.restored';
 
 export interface AnalyticsTotals {
     active_30d: number;
@@ -197,6 +202,17 @@ export interface LiveSession {
     title: string;
 }
 
+export interface LtiTool {
+    client_id: string;
+    deployment_id: string;
+    id: number;
+    issuer: string;
+    launch_url: string;
+    name: string;
+    services: ('ags' | 'nrps' | 'deep_linking')[];
+    site_wide: boolean;
+}
+
 export interface Me {
     api_key: {
         id: number;
@@ -301,7 +317,7 @@ export interface WebhookEndpoint {
     created_at: string | null;
     description: string | null;
     /** Empty means every event. */
-    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored')[];
     id: number;
     last_delivery_at: string | null;
     secret_hint: string | null;
@@ -311,7 +327,7 @@ export interface WebhookEndpoint {
 export interface WebhookEndpointInput {
     active?: boolean;
     description?: string;
-    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored')[];
     /** Public HTTPS URL on port 443. */
     url: string;
 }
@@ -327,7 +343,7 @@ export interface WebhookEvent {
     data: Record<string, unknown>;
     id: string;
     organization_id: number;
-    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed';
+    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'message.sent' | 'lti.score_received' | 'bulk_import.completed' | 'course.backup_created' | 'course.restored';
 }
 
 /** Every documented operation, for tooling and tests. */
@@ -353,6 +369,7 @@ export const OPERATIONS = {
     listEnrollments: { method: 'GET', path: '/enrollments', scope: 'enrollments:read' },
     listInvitations: { method: 'GET', path: '/invitations', scope: 'members:read' },
     listLiveSessions: { method: 'GET', path: '/live-sessions', scope: 'live_sessions:read' },
+    listLtiTools: { method: 'GET', path: '/lti-tools', scope: 'lti:read' },
     listMembers: { method: 'GET', path: '/members', scope: 'members:read' },
     listSubmissions: { method: 'GET', path: '/assessments/{id}/submissions', scope: 'assessments:read' },
     listWebhookEndpoints: { method: 'GET', path: '/webhook-endpoints', scope: 'webhooks:write' },

@@ -1,7 +1,8 @@
-import { router, usePage, usePoll } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { configureEcho, echo, echoIsConfigured } from '@laravel/echo-react';
 import { useEffect } from 'react';
 
+import { usePollWhile } from '@/lib/use-poll-while';
 import type { SharedProps } from '@/types';
 
 const SHARED = ['unread_messages', 'conversations', 'messages'];
@@ -33,7 +34,8 @@ export function MessageRealtime({ poll = false }: { poll?: boolean }) {
         };
     }, [realtime, userId]);
 
-    usePoll(poll ? 4000 : 30000, { only: SHARED }, { autoStart: !realtime && Boolean(userId), keepAlive: false });
+    usePollWhile(!realtime && Boolean(userId) && poll, 4000, { only: SHARED }, true);
+    usePollWhile(!realtime && Boolean(userId) && !poll, 30000, { only: SHARED });
 
     return null;
 }

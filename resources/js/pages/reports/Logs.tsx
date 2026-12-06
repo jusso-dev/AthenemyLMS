@@ -1,4 +1,4 @@
-import { router, usePoll } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -6,6 +6,7 @@ import { Button, LinkButton } from '@/components/ui/button';
 import { Checkbox, Field, Input, Select } from '@/components/ui/form';
 import { EmptyState, PageHeader, Table, Td, Th } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
+import { usePollWhile } from '@/lib/use-poll-while';
 import { formatDateTime } from '@/lib/utils';
 
 interface Entry {
@@ -48,7 +49,7 @@ export default function SiteLogs({ entries, filters, pagination }: Props) {
         to: filters.to ?? '',
         live: filters.live,
     });
-    usePoll(5000, { only: ['entries', 'pagination'] }, { autoStart: filters.live });
+    usePollWhile(filters.live, 5000, { only: ['entries', 'pagination'] });
 
     function query(page = 1) {
         const values: Record<string, string> = {};

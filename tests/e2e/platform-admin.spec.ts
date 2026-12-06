@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { login, logout, unique, users } from './helpers';
 
@@ -92,38 +92,37 @@ test.describe('M5 platform and admin features', () => {
 
     test('a learner switches the interface to Spanish and back', async ({ page }) => {
         await login(page, users.student);
-        await page.goto('/dashboard/settings');
-        await page.getByLabel('Language', { exact: true }).selectOption('es');
-        await page.getByRole('button', { name: 'Save language' }).click();
+        try {
+            await chooseLanguage(page, 'es');
+            await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
+            await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 
-        await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
-        await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-        await page.goto('/dashboard');
-        await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Mis cursos' })).toBeVisible();
-
-        await page.goto('/dashboard/settings');
-        await page.getByLabel('Idioma', { exact: true }).selectOption('en');
-        await page.getByRole('button', { name: 'Guardar idioma' }).click();
+            await page.goto('/dashboard');
+            await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'Mis cursos', exact: true })).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Cronología' })).toBeVisible();
+        } finally {
+            await chooseLanguage(page, 'en');
+        }
         await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     });
 
     test('the RTL pseudo-locale flips document direction without breaking the layout', async ({ page }) => {
         await login(page, users.student);
-        await page.goto('/dashboard/settings');
-        await page.getByLabel('Language', { exact: true }).selectOption('ar');
-        await page.getByRole('button', { name: 'Save language' }).click();
-        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        try {
+            await chooseLanguage(page, 'ar');
+            await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
-        await page.goto('/dashboard');
-        const overflow = await page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(overflow).toBeLessThanOrEqual(1);
-
-        await page.goto('/dashboard/settings');
-        await page.locator('#locale').selectOption('en');
-        await page.locator('#language button[type=submit]').click();
+            for (const path of ['/dashboard', '/dashboard/messages', '/courses']) {
+                await page.goto(path);
+                const overflow = await page.evaluate(
+                    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                );
+                expect(overflow, `${path} has no horizontal overflow in RTL`).toBeLessThanOrEqual(1);
+            }
+        } finally {
+            await chooseLanguage(page, 'en');
+        }
         await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     });
 
@@ -154,3 +153,11 @@ test.describe('M5 platform and admin features', () => {
         expect((await page.request.get('/dashboard/admin/health')).status()).toBe(403);
     });
 });
+
+/** Picks a language by its code so it works whatever language the page is currently in. */
+async function chooseLanguage(page: Page, code: string) {
+    await page.goto('/dashboard/settings');
+    await page.locator('#locale').selectOption(code);
+    await page.locator('#language button[type=submit]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', code);
+}

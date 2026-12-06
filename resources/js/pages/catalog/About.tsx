@@ -22,7 +22,7 @@ export default function About() {
     return (
         <PublicLayout title="About — Athenemy">
             <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-                <p className="text-sm font-medium tracking-wide text-gold uppercase">About</p>
+                <p className="text-sm font-medium tracking-wide text-gold-ink uppercase">About</p>
                 <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight">About Athenemy</h1>
                 <div className="mt-6 flex flex-col gap-5 text-lg leading-8 text-muted-foreground">
                     <p>

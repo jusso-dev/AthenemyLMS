@@ -44,7 +44,7 @@ function Heading({ eyebrow, heading, body }: { eyebrow?: string; heading?: strin
     return (
         <div className="mb-8 max-w-2xl">
             {eyebrow ? (
-                <div className="mb-2 text-xs font-semibold tracking-widest text-[var(--portal-accent)] uppercase">
+                <div className="mb-2 text-xs font-semibold tracking-widest text-[var(--portal-primary)] uppercase">
                     {eyebrow}
                 </div>
             ) : null}

@@ -1,17 +1,16 @@
-import { usePoll } from '@inertiajs/react';
-
 import { Badge } from '@/components/ui/badge';
 import { LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader, Progress, Stat } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
+import { usePollWhile } from '@/lib/use-poll-while';
 import { formatDateTime, percent } from '@/lib/utils';
 
 import { type BulkImport, statusVariant } from './Index';
 
 export default function BulkShow({ import: bulk }: { import: BulkImport }) {
     const running = bulk.status === 'queued' || bulk.status === 'running';
-    usePoll(1500, { only: ['import'] }, { autoStart: running });
+    usePollWhile(running, 1500, { only: ['import'] });
     const done = percent(bulk.processed_rows, Math.max(bulk.total_rows, 1));
 
     return (

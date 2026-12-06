@@ -40,7 +40,7 @@ export default function Pricing() {
     return (
         <PublicLayout title="Pricing — Athenemy">
             <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-                <p className="text-sm font-medium tracking-wide text-gold uppercase">Pricing</p>
+                <p className="text-sm font-medium tracking-wide text-gold-ink uppercase">Pricing</p>
                 <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight">Simple, honest pricing</h1>
                 <p className="mt-3 max-w-2xl text-muted-foreground">
                     Athenemy is free to self-host. Hosted plans cover running it for you. Course prices set by

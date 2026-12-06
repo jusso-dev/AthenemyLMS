@@ -1,10 +1,9 @@
-import { usePoll } from '@inertiajs/react';
-
 import { Badge } from '@/components/ui/badge';
 import { LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader, Stat } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
+import { usePollWhile } from '@/lib/use-poll-while';
 
 import { type CourseBackup, backupStatus } from './Index';
 
@@ -27,7 +26,7 @@ interface Props {
 
 export default function RestoreStatus({ restore, course }: Props) {
     const running = restore.status === 'pending' || restore.status === 'running';
-    usePoll(1500, { only: ['restore', 'course'] }, { autoStart: running });
+    usePollWhile(running, 1500, { only: ['restore', 'course'] });
     const report = restore.report;
 
     return (
