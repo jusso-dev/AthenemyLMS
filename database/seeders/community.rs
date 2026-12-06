@@ -65,6 +65,7 @@ pub async fn community() -> laravel::Result<()> {
         "How do I resume the SCORM activity?",
         "I closed the tab halfway through. Will my **progress** be kept?",
         Some(lesson.id),
+        None,
     )
     .await?;
     social::reply(

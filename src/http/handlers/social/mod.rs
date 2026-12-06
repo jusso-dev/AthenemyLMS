@@ -1,14 +1,18 @@
 // Handlers for the `social` slice.
 pub mod calendar;
+pub mod calendar_feed_tokens;
 pub mod calendar_feeds;
 pub mod cohort_members;
 pub mod cohorts;
 pub mod discussion_answers;
 pub mod discussion_moderation;
 pub mod discussion_posts;
+pub mod discussion_subscriptions;
 pub mod discussions;
 pub mod learner_live_sessions;
+pub mod live_session_attendances;
 pub mod live_session_ics;
+pub mod live_session_joins;
 pub mod live_sessions;
 
 use laravel::prelude::*;

@@ -315,3 +315,36 @@ async fn course_reports_export_csv_safely(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn at_risk_learners_page_and_the_csv_streams_everyone(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    for _ in 0..30 {
+        let user = learner(&fixture.course, EnrollmentStatus::Active, &[]).await?;
+        laravel::model::update!(Enrollment::query().filter(Enrollment::user_id.eq(user.id)) {
+            due_at: laravel::now().minus(1.days()),
+        })
+        .await?;
+    }
+    let report = format!("/dashboard/courses/{}/reports", fixture.course.slug);
+
+    let page = app.get(format!("{report}?risk=1")).acting_as(&fixture.teacher).await;
+    let page = page.assert_inertia();
+    page.equals("risk_only", true)
+        .has_count("learners.data", 25)
+        .has_count("at_risk", 10);
+    let total = page.prop("at_risk_total").and_then(Value::as_i64).unwrap();
+    assert_eq!(total, 30);
+    page.equals("learners.total", total);
+
+    let csv = app
+        .get(format!("{report}/export"))
+        .acting_as(&fixture.teacher)
+        .await
+        .assert_ok()
+        .text();
+    assert_eq!(csv.lines().count(), 31);
+    assert!(csv.starts_with("Learner,Email,"));
+
+    Ok(())
+}

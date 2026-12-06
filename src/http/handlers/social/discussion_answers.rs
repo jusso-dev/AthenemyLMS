@@ -31,6 +31,10 @@ async fn mark(
 ) -> laravel::Result<Redirect> {
     let membership = participant(&user, &course).await?;
     thread_in(&thread, &course)?;
+    laravel::abort_unless(
+        crate::actions::community::can_see(&thread, &user, membership).await?,
+        404,
+    )?;
     laravel::abort_unless(post.discussion_thread_id == thread.id, 404)?;
     laravel::abort_unless(social::can_mark_answer(&thread, &user, membership), 403)?;
     laravel::abort_if(post.status != social::POST_VISIBLE, 422)?;

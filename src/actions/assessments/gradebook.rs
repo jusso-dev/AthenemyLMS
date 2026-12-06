@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 
 use super::scoring;
 use crate::models::{
-    Assessment, AssessmentSubmission, AssessmentType, Course, Enrollment, EnrollmentStatus, SubmissionStatus,
+    Assessment, AssessmentSubmission, AssessmentType, Course, Enrollment, GradeCategory, GradeLetter, SubmissionStatus,
 };
-use crate::support::progress;
+
+/// The letter scale a course uses until its teacher sets one.
+pub const DEFAULT_LETTERS: &[(&str, i32)] = &[("A", 90), ("B", 80), ("C", 70), ("D", 60), ("F", 0)];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -16,6 +18,14 @@ pub enum Weighting {
     #[default]
     Equal,
     Points,
+}
+
+/// Which learners to build rows for.
+#[derive(Clone, Copy, Debug)]
+pub enum Learners {
+    All,
+    Only(i64),
+    Page { offset: u64, limit: u64 },
 }
 
 #[derive(Serialize)]
@@ -26,6 +36,20 @@ pub struct Column {
     pub points: i64,
     pub passing_score: i32,
     pub required: bool,
+    pub category_id: Option<i64>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct Category {
+    pub id: Option<i64>,
+    pub name: String,
+    pub weight: i32,
+}
+
+#[derive(Clone, Serialize)]
+pub struct Letter {
+    pub letter: String,
+    pub min_score: i32,
 }
 
 #[derive(Clone, Serialize)]
@@ -43,32 +67,40 @@ pub struct Row {
     pub email: String,
     pub completion: u8,
     pub cells: Vec<Cell>,
+    pub categories: Vec<Option<i32>>,
     pub overall: Option<i32>,
+    pub letter: Option<String>,
 }
 
 #[derive(Serialize)]
 pub struct Gradebook {
     pub columns: Vec<Column>,
+    pub categories: Vec<Category>,
+    pub letters: Vec<Letter>,
     pub rows: Vec<Row>,
+    pub total: u64,
 }
 
-/// Learners × graded assessments with each learner's effective grade and overall course grade.
-pub async fn for_course(course: &Course, weighting: Weighting, only_user: Option<i64>) -> laravel::Result<Gradebook> {
+/// Learners × graded assessments with each learner's effective grade, weighted category
+/// subtotals, and overall course grade with its letter.
+pub async fn for_course(course: &Course, weighting: Weighting, learners: Learners) -> laravel::Result<Gradebook> {
     let assessments = graded_assessments(course.id).await?;
     let points = assessment_points(&assessments).await?;
+    let categories = categories(course.id, &assessments).await?;
+    let letters = letters(course.id).await?;
 
+    let (user_ids, total) = learner_ids(course.id, learners).await?;
     let mut enrollments = Enrollment::query()
-        .filter(Enrollment::course_id.eq(course.id))
-        .filter(Enrollment::status.is_in([EnrollmentStatus::Active, EnrollmentStatus::Completed]))
-        .filter(Enrollment::role.eq("student"));
-    if let Some(user_id) = only_user {
-        enrollments = enrollments.filter(Enrollment::user_id.eq(user_id));
-    }
-    let enrollments = enrollments.with(Enrollment::user).get().await?;
+        .filter(Enrollment::course_id.eq(course.id) & Enrollment::user_id.is_in(user_ids.clone()))
+        .with(Enrollment::user)
+        .get()
+        .await?;
+    enrollments.sort_by_key(|enrollment| user_ids.iter().position(|id| *id == enrollment.user_id));
 
     let submissions = AssessmentSubmission::query()
         .filter(AssessmentSubmission::assessment_id.is_in(assessments.keys()))
-        .filter(AssessmentSubmission::user_id.is_in(enrollments.iter().map(|e| e.user_id).collect::<Vec<_>>()))
+        .filter(AssessmentSubmission::user_id.is_in(user_ids.clone()))
+        .filter(AssessmentSubmission::is_preview.eq(false))
         .order_by(AssessmentSubmission::attempt_number.asc())
         .get()
         .await?;
@@ -79,6 +111,7 @@ pub async fn for_course(course: &Course, weighting: Weighting, only_user: Option
             .or_default()
             .push(submission);
     }
+    let completion = completion(course.id, &user_ids).await?;
 
     let columns: Vec<Column> = assessments
         .iter()
@@ -89,46 +122,113 @@ pub async fn for_course(course: &Course, weighting: Weighting, only_user: Option
             points: points.get(&assessment.id).copied().unwrap_or(0),
             passing_score: assessment.passing_score,
             required: assessment.required_for_completion,
+            category_id: assessment
+                .grade_category_id
+                .filter(|id| categories.iter().any(|category| category.id == Some(*id))),
         })
         .collect();
 
-    let mut rows = Vec::with_capacity(enrollments.len());
-    for enrollment in &enrollments {
-        let cells: Vec<Cell> = assessments
-            .iter()
-            .map(|assessment| {
-                let attempts = by_learner
-                    .get(&(enrollment.user_id, assessment.id))
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
-                cell(assessment, attempts)
-            })
-            .collect();
+    let rows = enrollments
+        .iter()
+        .map(|enrollment| {
+            let cells: Vec<Cell> = assessments
+                .iter()
+                .map(|assessment| {
+                    let attempts = by_learner
+                        .get(&(enrollment.user_id, assessment.id))
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[]);
+                    cell(assessment, attempts)
+                })
+                .collect();
+            let subtotals: Vec<Option<i32>> = categories
+                .iter()
+                .map(|category| {
+                    let (columns, cells) = in_category(&columns, &cells, category.id);
+                    average(&columns, &cells, weighting)
+                })
+                .collect();
+            let overall = overall(&columns, &cells, &categories, &subtotals, weighting);
 
-        rows.push(Row {
-            user_id: enrollment.user_id,
-            name: enrollment.user.name.clone(),
-            email: enrollment.user.email.clone(),
-            completion: progress::percent_complete(enrollment.user_id, course.id).await?,
-            overall: overall(&columns, &cells, weighting),
-            cells,
-        });
-    }
-    rows.sort_by_key(|row| row.name.to_lowercase());
+            Row {
+                user_id: enrollment.user_id,
+                name: enrollment.user.name.clone(),
+                email: enrollment.user.email.clone(),
+                completion: completion.get(&enrollment.user_id).copied().unwrap_or(0),
+                letter: overall.map(|score| letter_for(&letters, score)),
+                categories: subtotals,
+                overall,
+                cells,
+            }
+        })
+        .collect();
 
-    Ok(Gradebook { columns, rows })
+    Ok(Gradebook {
+        columns,
+        categories,
+        letters,
+        rows,
+        total,
+    })
 }
 
-pub fn to_csv(gradebook: &Gradebook) -> String {
+pub fn letter_for(letters: &[Letter], score: i32) -> String {
+    letters
+        .iter()
+        .find(|letter| score >= letter.min_score)
+        .or(letters.last())
+        .map(|letter| letter.letter.clone())
+        .unwrap_or_default()
+}
+
+/// The course's letter scale, highest boundary first.
+pub async fn letters(course_id: i64) -> laravel::Result<Vec<Letter>> {
+    let custom = GradeLetter::query()
+        .filter(GradeLetter::course_id.eq(course_id))
+        .order_by(GradeLetter::min_score.desc())
+        .get()
+        .await?;
+
+    Ok(if custom.is_empty() {
+        DEFAULT_LETTERS
+            .iter()
+            .map(|(letter, min_score)| Letter {
+                letter: (*letter).to_owned(),
+                min_score: *min_score,
+            })
+            .collect()
+    } else {
+        custom
+            .into_iter()
+            .map(|letter| Letter {
+                letter: letter.letter,
+                min_score: letter.min_score,
+            })
+            .collect()
+    })
+}
+
+pub fn csv_header(gradebook: &Gradebook) -> String {
     let mut header = vec![
         "Learner".to_owned(),
         "Email".to_owned(),
         "Lesson completion %".to_owned(),
     ];
     header.extend(gradebook.columns.iter().map(|column| column.title.clone()));
+    header.extend(
+        gradebook
+            .categories
+            .iter()
+            .map(|category| format!("{} ({}%)", category.name, category.weight)),
+    );
     header.push("Course grade %".to_owned());
+    header.push("Letter".to_owned());
 
-    let mut lines = vec![csv_line(&header)];
+    csv_line(&header) + "\r\n"
+}
+
+pub fn csv_rows(gradebook: &Gradebook) -> String {
+    let mut out = String::new();
     for row in &gradebook.rows {
         let mut fields = vec![row.name.clone(), row.email.clone(), row.completion.to_string()];
         fields.extend(row.cells.iter().map(|cell| match (cell.score, cell.pending) {
@@ -136,11 +236,22 @@ pub fn to_csv(gradebook: &Gradebook) -> String {
             (None, true) => "pending".to_owned(),
             (None, false) => String::new(),
         }));
+        fields.extend(
+            row.categories
+                .iter()
+                .map(|score| score.map(|score| score.to_string()).unwrap_or_default()),
+        );
         fields.push(row.overall.map(|grade| grade.to_string()).unwrap_or_default());
-        lines.push(csv_line(&fields));
+        fields.push(row.letter.clone().unwrap_or_default());
+        out.push_str(&csv_line(&fields));
+        out.push_str("\r\n");
     }
 
-    lines.join("\r\n") + "\r\n"
+    out
+}
+
+pub fn to_csv(gradebook: &Gradebook) -> String {
+    csv_header(gradebook) + &csv_rows(gradebook)
 }
 
 fn cell(assessment: &Assessment, attempts: &[&AssessmentSubmission]) -> Cell {
@@ -162,9 +273,21 @@ fn cell(assessment: &Assessment, attempts: &[&AssessmentSubmission]) -> Cell {
     }
 }
 
+fn in_category<'a>(
+    columns: &'a [Column],
+    cells: &'a [Cell],
+    category: Option<i64>,
+) -> (Vec<&'a Column>, Vec<&'a Cell>) {
+    columns
+        .iter()
+        .zip(cells)
+        .filter(|(column, _)| column.category_id == category)
+        .unzip()
+}
+
 /// Missing grades count as zero so the overall grade reflects the whole course, not just the
 /// work handed in so far...
-fn overall(columns: &[Column], cells: &[Cell], weighting: Weighting) -> Option<i32> {
+fn average(columns: &[&Column], cells: &[&Cell], weighting: Weighting) -> Option<i32> {
     if columns.is_empty() || cells.iter().all(|cell| cell.score.is_none()) {
         return None;
     }
@@ -180,6 +303,141 @@ fn overall(columns: &[Column], cells: &[Cell], weighting: Weighting) -> Option<i
     }
 
     Some(((earned + weight / 2) / weight) as i32)
+}
+
+/// Without categories every item counts directly. With categories, each one contributes its
+/// subtotal times its weight, and categories with no items drop out of the denominator...
+fn overall(
+    columns: &[Column],
+    cells: &[Cell],
+    categories: &[Category],
+    subtotals: &[Option<i32>],
+    weighting: Weighting,
+) -> Option<i32> {
+    if categories.is_empty() {
+        let columns: Vec<&Column> = columns.iter().collect();
+        let cells: Vec<&Cell> = cells.iter().collect();
+        return average(&columns, &cells, weighting);
+    }
+    if cells.iter().all(|cell| cell.score.is_none()) {
+        return None;
+    }
+
+    let (mut earned, mut weight) = (0_i64, 0_i64);
+    for (category, subtotal) in categories.iter().zip(subtotals) {
+        let has_items = columns.iter().any(|column| column.category_id == category.id);
+        if !has_items || category.weight <= 0 {
+            continue;
+        }
+        earned += i64::from(subtotal.unwrap_or(0)) * i64::from(category.weight);
+        weight += i64::from(category.weight);
+    }
+
+    (weight > 0).then(|| ((earned + weight / 2) / weight) as i32)
+}
+
+/// The course's categories, plus an implicit "Uncategorised" bucket holding the remaining weight
+/// when any graded item isn't in a category.
+async fn categories(course_id: i64, assessments: &[Assessment]) -> laravel::Result<Vec<Category>> {
+    let defined = GradeCategory::query()
+        .filter(GradeCategory::course_id.eq(course_id))
+        .order_by(GradeCategory::position.asc())
+        .order_by(GradeCategory::id.asc())
+        .get()
+        .await?;
+    if defined.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut categories: Vec<Category> = defined
+        .iter()
+        .map(|category| Category {
+            id: Some(category.id),
+            name: category.name.clone(),
+            weight: category.weight,
+        })
+        .collect();
+    let uncategorised = assessments.iter().any(|assessment| {
+        assessment
+            .grade_category_id
+            .is_none_or(|id| !defined.iter().any(|category| category.id == id))
+    });
+    if uncategorised {
+        let used: i32 = defined.iter().map(|category| category.weight.max(0)).sum();
+        categories.push(Category {
+            id: None,
+            name: "Uncategorised".to_owned(),
+            weight: (100 - used).max(0),
+        });
+    }
+
+    Ok(categories)
+}
+
+/// One page (or all) of the course's active learners, ordered by name, and how many there are.
+async fn learner_ids(course_id: i64, learners: Learners) -> laravel::Result<(Vec<i64>, u64)> {
+    if let Learners::Only(user_id) = learners {
+        let enrolled = Enrollment::query()
+            .filter(Enrollment::course_id.eq(course_id) & Enrollment::user_id.eq(user_id))
+            .filter(Enrollment::role.eq("student"))
+            .exists()
+            .await?;
+        return Ok(if enrolled { (vec![user_id], 1) } else { (Vec::new(), 0) });
+    }
+
+    let (offset, limit) = match learners {
+        Learners::Page { offset, limit } => (offset as i64, limit as i64),
+        _ => (0, i64::MAX),
+    };
+    let ids = db::query!(
+        "SELECT e.user_id FROM enrollments e JOIN users u ON u.id = e.user_id
+         WHERE e.course_id = {course_id} AND e.status IN ('active', 'completed') AND e.role = 'student'
+         ORDER BY lower(u.name), u.id
+         LIMIT {limit} OFFSET {offset}"
+    )
+    .select_as::<i64>()
+    .await?;
+    let total = db::query!(
+        "SELECT COUNT(*) FROM enrollments e
+         WHERE e.course_id = {course_id} AND e.status IN ('active', 'completed') AND e.role = 'student'"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+
+    Ok((ids, total.max(0) as u64))
+}
+
+/// Lesson completion percentage for every learner on the page in one query.
+async fn completion(course_id: i64, user_ids: &[i64]) -> laravel::Result<HashMap<i64, u8>> {
+    let mut percent = HashMap::new();
+    if user_ids.is_empty() {
+        return Ok(percent);
+    }
+
+    for row in db::query!(
+        "WITH visible AS (
+             SELECT l.id FROM lessons l JOIN course_sections s ON s.id = l.section_id
+             WHERE s.course_id = {course_id} AND l.visible AND s.visible
+         )
+         SELECT lp.user_id, COUNT(*) AS done, (SELECT COUNT(*) FROM visible) AS total
+         FROM lesson_progress lp
+         WHERE lp.lesson_id IN (SELECT id FROM visible) AND lp.completed_at IS NOT NULL
+           AND lp.user_id IN ({...user_ids})
+         GROUP BY lp.user_id"
+    )
+    .select()
+    .await?
+    {
+        let user_id: i64 = row.try_get("user_id")?;
+        let done: i64 = row.try_get("done")?;
+        let total: i64 = row.try_get("total")?;
+        if total > 0 {
+            percent.insert(user_id, ((done * 100) / total).min(100) as u8);
+        }
+    }
+
+    Ok(percent)
 }
 
 async fn graded_assessments(course_id: i64) -> laravel::Result<Vec<Assessment>> {
@@ -232,4 +490,69 @@ fn csv_line(fields: &[String]) -> String {
         })
         .collect::<Vec<_>>()
         .join(",")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn column(id: i64, category_id: Option<i64>) -> Column {
+        Column {
+            id,
+            title: format!("Item {id}"),
+            kind: AssessmentType::Quiz,
+            points: 10,
+            passing_score: 50,
+            required: false,
+            category_id,
+        }
+    }
+
+    fn graded(score: i32) -> Cell {
+        Cell {
+            score: Some(score),
+            passed: true,
+            pending: false,
+            attempts: 1,
+        }
+    }
+
+    #[test]
+    fn weighted_categories_drive_the_course_total() {
+        let columns = vec![column(1, Some(1)), column(2, Some(2)), column(3, Some(2))];
+        let cells = vec![graded(100), graded(50), graded(70)];
+        let categories = vec![
+            Category {
+                id: Some(1),
+                name: "Quizzes".into(),
+                weight: 25,
+            },
+            Category {
+                id: Some(2),
+                name: "Assignments".into(),
+                weight: 75,
+            },
+        ];
+        let subtotals = vec![Some(100), Some(60)];
+
+        assert_eq!(
+            overall(&columns, &cells, &categories, &subtotals, Weighting::Equal),
+            Some(70)
+        );
+    }
+
+    #[test]
+    fn letters_pick_the_highest_boundary_reached() {
+        let letters: Vec<Letter> = DEFAULT_LETTERS
+            .iter()
+            .map(|(letter, min_score)| Letter {
+                letter: (*letter).into(),
+                min_score: *min_score,
+            })
+            .collect();
+
+        assert_eq!(letter_for(&letters, 95), "A");
+        assert_eq!(letter_for(&letters, 80), "B");
+        assert_eq!(letter_for(&letters, 12), "F");
+    }
 }

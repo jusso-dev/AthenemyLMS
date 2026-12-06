@@ -301,7 +301,17 @@ impl LearnerProgress {
     }
 }
 
-pub async fn learner_progress(course_id: i64, limit: i64, offset: i64) -> laravel::Result<Vec<LearnerProgress>> {
+/// One page of a course's learners with their progress. `at_risk_only` keeps the learners
+/// [`LearnerProgress::risk`] flags, filtered in SQL so the page and count agree...
+pub async fn learner_progress(
+    course_id: i64,
+    at_risk_only: bool,
+    now: Timestamp,
+    limit: i64,
+    offset: i64,
+) -> laravel::Result<Vec<LearnerProgress>> {
+    let cutoff = now.minus(INACTIVE_DAYS.days());
+
     db::query!(
         "WITH lesson_totals AS (
              SELECT COUNT(l.id) AS total
@@ -321,7 +331,7 @@ pub async fn learner_progress(course_id: i64, limit: i64, offset: i64) -> larave
              FROM (
                  SELECT sub.user_id, sub.assessment_id, MAX(sub.score) AS score
                  FROM assessment_submissions sub JOIN assessments a ON a.id = sub.assessment_id
-                 WHERE a.course_id = {course_id}
+                 WHERE a.course_id = {course_id} AND NOT sub.is_preview
                  GROUP BY sub.user_id, sub.assessment_id
              ) best
              GROUP BY best.user_id
@@ -337,6 +347,9 @@ pub async fn learner_progress(course_id: i64, limit: i64, offset: i64) -> larave
          LEFT JOIN done d ON d.user_id = e.user_id
          LEFT JOIN scores sc ON sc.user_id = e.user_id
          WHERE e.course_id = {course_id} AND e.status <> 'cancelled'
+           AND (NOT {at_risk_only} OR (e.status = 'active' AND (
+                e.due_at < {now}
+                OR COALESCE(GREATEST(e.last_accessed_at, d.last_seen), e.created_at) < {cutoff})))
          ORDER BY u.name, u.id
          LIMIT {limit} OFFSET {offset}"
     )
@@ -344,13 +357,27 @@ pub async fn learner_progress(course_id: i64, limit: i64, offset: i64) -> larave
     .await
 }
 
-pub async fn learner_count(course_id: i64) -> laravel::Result<i64> {
-    Ok(
-        db::query!("SELECT COUNT(*) FROM enrollments WHERE course_id = {course_id} AND status <> 'cancelled'")
-            .scalar::<i64>()
-            .await?
-            .unwrap_or(0),
+pub async fn learner_count(course_id: i64, at_risk_only: bool, now: Timestamp) -> laravel::Result<i64> {
+    let cutoff = now.minus(INACTIVE_DAYS.days());
+
+    Ok(db::query!(
+        "SELECT COUNT(*) FROM enrollments e
+         LEFT JOIN (
+             SELECT lp.user_id, MAX(lp.last_seen_at) AS last_seen
+             FROM lesson_progress lp
+             JOIN lessons l ON l.id = lp.lesson_id
+             JOIN course_sections s ON s.id = l.section_id
+             WHERE s.course_id = {course_id} AND l.visible AND s.visible
+             GROUP BY lp.user_id
+         ) d ON d.user_id = e.user_id
+         WHERE e.course_id = {course_id} AND e.status <> 'cancelled'
+           AND (NOT {at_risk_only} OR (e.status = 'active' AND (
+                e.due_at < {now}
+                OR COALESCE(GREATEST(e.last_accessed_at, d.last_seen), e.created_at) < {cutoff})))"
     )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0))
 }
 
 #[derive(Debug, Serialize, db::FromRow)]
@@ -397,7 +424,9 @@ pub fn csv(headers: &[&str], rows: &[Vec<String>]) -> String {
     let mut out = String::new();
     let line = |cells: Vec<String>| cells.join(",") + "\r\n";
 
-    out.push_str(&line(headers.iter().map(|header| csv_cell(header)).collect()));
+    if !headers.is_empty() {
+        out.push_str(&line(headers.iter().map(|header| csv_cell(header)).collect()));
+    }
     for row in rows {
         out.push_str(&line(row.iter().map(|cell| csv_cell(cell)).collect()));
     }

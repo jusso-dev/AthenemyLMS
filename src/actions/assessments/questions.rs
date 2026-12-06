@@ -1,7 +1,51 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::models::{AssessmentQuestion, QuestionType};
+use crate::models::{AssessmentQuestion, QuestionBankQuestion, QuestionType};
+
+/// A question as an attempt saw it. Attempts keep a snapshot of these so editing the assessment
+/// or its linked bank never changes an attempt that has already started...
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Question {
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub kind: QuestionType,
+    pub prompt: String,
+    pub options: Value,
+    pub correct_answers: Value,
+    pub explanation: Option<String>,
+    pub points: i32,
+}
+
+impl From<&AssessmentQuestion> for Question {
+    fn from(question: &AssessmentQuestion) -> Self {
+        Self {
+            id: question.id,
+            kind: question.kind,
+            prompt: question.prompt.clone(),
+            options: question.options.clone(),
+            correct_answers: question.correct_answers.clone(),
+            explanation: question.explanation.clone(),
+            points: question.points,
+        }
+    }
+}
+
+impl From<&QuestionBankQuestion> for Question {
+    /// Bank questions take negated ids so they never collide with the assessment's own questions
+    /// in an attempt's answers...
+    fn from(question: &QuestionBankQuestion) -> Self {
+        Self {
+            id: -question.id,
+            kind: question.kind,
+            prompt: question.prompt.clone(),
+            options: question.options.clone(),
+            correct_answers: question.correct_answers.clone(),
+            explanation: question.explanation.clone(),
+            points: question.points,
+        }
+    }
+}
 
 /// The options and correct answers to store for a question, from the editor's raw fields.
 pub struct Normalized {
@@ -83,7 +127,7 @@ pub fn normalize(
 }
 
 /// Keeps only answers to the attempt's own questions, in each question type's shape.
-pub fn sanitize_answers(questions: &[AssessmentQuestion], answers: &Value) -> Value {
+pub fn sanitize_answers(questions: &[Question], answers: &Value) -> Value {
     let mut clean = Map::new();
 
     for question in questions {
@@ -125,8 +169,8 @@ pub struct LearnerQuestion {
     pub points: i32,
 }
 
-impl From<&AssessmentQuestion> for LearnerQuestion {
-    fn from(question: &AssessmentQuestion) -> Self {
+impl From<&Question> for LearnerQuestion {
+    fn from(question: &Question) -> Self {
         Self {
             id: question.id,
             kind: question.kind,

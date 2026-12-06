@@ -18,6 +18,7 @@ export interface Assessment {
     course_id: number;
     section_id: number | null;
     question_bank_id: number | null;
+    grade_category_id: number | null;
     title: string;
     description: string | null;
     type: AssessmentType;

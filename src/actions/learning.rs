@@ -51,7 +51,7 @@ pub async fn completion(user_id: i64, course_id: i64) -> laravel::Result<Complet
          WHERE a.course_id = {course_id} AND a.required_for_completion
            AND NOT EXISTS (
                SELECT 1 FROM assessment_submissions s
-               WHERE s.assessment_id = a.id AND s.user_id = {user_id} AND s.passed
+               WHERE s.assessment_id = a.id AND s.user_id = {user_id} AND s.passed AND NOT s.is_preview
            )
          ORDER BY a.position, a.id"
     )

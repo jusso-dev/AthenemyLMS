@@ -19,12 +19,33 @@ struct LearnerRow {
     completed_lessons: Vec<i64>,
 }
 
-pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> laravel::Result<Page> {
+const AT_RISK_PREVIEW: i64 = 10;
+
+#[laravel::query]
+#[derive(Serialize)]
+pub struct ReportFilters {
+    #[serde(default)]
+    pub risk: bool,
+}
+
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    course: Course,
+    Query(filters): Query<ReportFilters>,
+) -> laravel::Result<Page> {
     authorize_manage(&user, &course).await?;
 
+    let now = laravel::now().timestamp();
     let page = pagination::current_page();
-    let total = analytics::learner_count(course.id).await?;
-    let learners = analytics::learner_progress(course.id, PER_PAGE as i64, ((page - 1) * PER_PAGE) as i64).await?;
+    let total = analytics::learner_count(course.id, filters.risk, now).await?;
+    let learners = analytics::learner_progress(
+        course.id,
+        filters.risk,
+        now,
+        PER_PAGE as i64,
+        ((page - 1) * PER_PAGE) as i64,
+    )
+    .await?;
     let user_ids: Vec<i64> = learners.iter().map(|learner| learner.user_id).collect();
     let mut completed: HashMap<i64, HashSet<i64>> = HashMap::new();
 
@@ -33,7 +54,6 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
     }
 
     let lessons = analytics::lesson_columns(course.id).await?;
-    let now = laravel::now().timestamp();
     let rows: Vec<LearnerRow> = learners
         .into_iter()
         .map(|progress| {
@@ -51,6 +71,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
         .collect();
 
     let at_risk = at_risk(course.id, now).await?;
+    let at_risk_total = analytics::learner_count(course.id, true, now).await?;
     let revenue = analytics::revenue(&[course.id]).await?;
 
     Ok(inertia::render(
@@ -60,17 +81,19 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
             totals => analytics::totals(&[course.id]).await?,
             revenue => analytics::revenue_by_currency(&revenue),
             lessons,
-            learners => Paginator::new(rows, total as u64, PER_PAGE, page),
+            learners => Paginator::new(rows, total as u64, PER_PAGE, page).appends(&filters),
             at_risk,
+            at_risk_total,
+            risk_only => filters.risk,
         },
     ))
 }
 
-/// Every at-risk learner in the course, independent of the current page.
+/// The first few at-risk learners for the summary card; the full list is the `?risk=1` filter.
 async fn at_risk(course_id: i64, now: laravel::time::Timestamp) -> laravel::Result<Vec<serde_json::Value>> {
-    let everyone = analytics::learner_progress(course_id, 5000, 0).await?;
+    let flagged = analytics::learner_progress(course_id, true, now, AT_RISK_PREVIEW, 0).await?;
 
-    Ok(everyone
+    Ok(flagged
         .into_iter()
         .filter_map(|learner| match learner.risk(now) {
             Risk::OnTrack => None,

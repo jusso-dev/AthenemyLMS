@@ -1,13 +1,17 @@
 use laravel::prelude::*;
 use laravel::time::{Dates, ToSpan};
 
+use crate::actions::calendar_feeds;
 use crate::actions::social::{self, CalendarItem};
-use crate::models::User;
 use crate::support::social::{CalendarEvent, ics};
 
-/// A subscribable iCalendar feed. Calendar apps can't sign in, so the route requires a signed URL
-/// that names the user.
-pub async fn show(user: User) -> laravel::Result<Response> {
+/// A subscribable iCalendar feed. Calendar apps can't sign in, so the URL carries a secret token
+/// the user can rotate from their calendar page; only its hash is stored.
+pub async fn show(Params(token): Params<String>) -> laravel::Result<Response> {
+    let token = token.strip_suffix(".ics").unwrap_or(&token);
+    let user = calendar_feeds::owner(token).await?.or_abort(404)?;
+    laravel::abort_if(user.suspended_at.is_some(), 404)?;
+
     let now = laravel::now();
     let items = social::calendar(
         user.id,

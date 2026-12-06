@@ -97,6 +97,47 @@ test.describe('assessment and gradebook journeys', () => {
         expect(assessmentUrl).toContain('/assessments/');
     });
 
+    test('teacher previews stay out of the gradebook; linked banks draw live; categories weight the total', async ({
+        page,
+    }) => {
+        test.setTimeout(120_000);
+        const base = '/dashboard/courses/learning-design-foundations';
+
+        // Instructor previews the seeded bank-linked quiz: the attempt draws 4 questions live.
+        await login(page, users.instructor);
+        await page.goto(`${base}/assessments`);
+        await page.getByRole('link', { name: 'Foundations check' }).first().click();
+        await page.getByRole('link', { name: 'Preview' }).click();
+        await expect(page.getByRole('note').filter({ hasText: 'Preview mode' })).toBeVisible();
+        await page
+            .getByRole('button', { name: 'Start preview' })
+            .or(page.getByRole('link', { name: 'Resume preview' }))
+            .click();
+        await expect(page.getByText('0 of 4 answered')).toBeVisible();
+        await expect(page.getByRole('note').filter({ hasText: 'Preview mode' })).toBeVisible();
+        page.once('dialog', (dialog) => void dialog.accept());
+        await page.getByRole('button', { name: 'Submit' }).click();
+        await expect(page).toHaveURL(/\/results\/\d+/);
+
+        // Gradebook: only the seeded student, weighted 40/60 across Quizzes and Projects.
+        await page.goto(`${base}/gradebook`);
+        await expect(page.getByRole('columnheader', { name: /Quizzes/ })).toBeVisible();
+        await expect(page.getByRole('columnheader', { name: /Projects/ })).toBeVisible();
+        const rows = page.locator('tbody tr');
+        await expect(rows.filter({ hasText: users.instructor.name })).toHaveCount(0);
+        const student = rows.filter({ hasText: users.student.name });
+        await expect(student).toHaveCount(1);
+        // 100% quiz × 40% + 80% project × 60% = 88% → B.
+        await expect(student.getByTestId('course-grade')).toHaveText('88%');
+        await expect(student.getByTestId('course-letter')).toHaveText('B');
+
+        const csv = await page.request.get(`${base}/gradebook/export`);
+        expect(csv.status()).toBe(200);
+        const text = await csv.text();
+        expect(text.split('\r\n')[0]).toContain('Quizzes (40%),Projects (60%),Course grade %,Letter');
+        expect(text).not.toContain(users.instructor.email);
+    });
+
     test('non-enrolled learners cannot open an assessment', async ({ page }) => {
         await login(page, users.student);
         const res = await page.request.get('/learn/data-literacy-for-managers/assessments/1');

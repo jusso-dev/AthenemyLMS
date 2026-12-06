@@ -17,10 +17,12 @@ pub async fn show(
 
     attempts::finalize_expired(&course, &assessment, &user).await?;
 
+    let preview = attempts::is_preview_for(&user, &course).await?;
     let used = attempts::attempts_used(assessment.id, user.id).await?;
     let open = attempts::open_attempt(assessment.id, user.id).await?;
     let blocked = match open {
         Some(_) => None,
+        None if preview => None,
         None => attempts::blocked_from_starting(&assessment, used).map(|blocked| blocked.message()),
     };
 
@@ -58,6 +60,7 @@ pub async fn show(
             })),
             blocked,
             history,
+            preview,
         },
     ))
 }

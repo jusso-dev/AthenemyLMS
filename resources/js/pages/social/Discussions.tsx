@@ -1,5 +1,5 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { CheckCircle2, Lock, MessagesSquare, Pin } from 'lucide-react';
+import { Bell, CheckCircle2, Lock, MessagesSquare, Pin, Search, Users } from 'lucide-react';
 
 import { CourseLearnTabs, CourseManageTabs, type CourseRef } from '@/components/social/course-tabs';
 import { Badge } from '@/components/ui/badge';
@@ -17,9 +17,13 @@ interface ThreadRow {
     locked: boolean;
     lesson_id: number | null;
     lesson_title: string | null;
+    cohort_id: number | null;
+    cohort_name: string | null;
     author_name: string;
     replies: number;
     answered: boolean;
+    unread: number;
+    following: boolean;
     last_post_at: string | null;
     created_at: string;
 }
@@ -28,12 +32,28 @@ interface Props {
     course: CourseRef;
     threads: ThreadRow[];
     lessons: { id: number; title: string; section_title: string }[];
+    cohorts: { id: number; name: string }[];
     lesson_filter: number | null;
+    cohort_filter: number | null;
+    search: string;
     membership: { learner: boolean; manager: boolean };
 }
 
-export default function Discussions({ course, threads, lessons, lesson_filter, membership }: Props) {
+export default function Discussions({
+    course,
+    threads,
+    lessons,
+    cohorts,
+    lesson_filter,
+    cohort_filter,
+    search,
+    membership,
+}: Props) {
     const base = `/learn/${course.slug}/discussions`;
+    const filters = (next: Record<string, string | number | null>) => {
+        const query = { lesson: lesson_filter, cohort: cohort_filter, q: search || null, ...next };
+        return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== null && value !== ''));
+    };
 
     return (
         <AppLayout title={`${course.title} · Discussions`}>
@@ -50,13 +70,60 @@ export default function Discussions({ course, threads, lessons, lesson_filter, m
                         <h2 id="threads-heading" className="text-lg font-semibold">
                             Threads
                         </h2>
+                        <form
+                            role="search"
+                            className="grid gap-1"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                const q = new FormData(event.currentTarget).get('q');
+                                router.get(base, filters({ q: typeof q === 'string' ? q : null }), {
+                                    preserveScroll: true,
+                                });
+                            }}
+                        >
+                            <Label htmlFor="forum-search">Search this forum</Label>
+                            <div className="flex gap-2">
+                                <Input
+                                    id="forum-search"
+                                    name="q"
+                                    type="search"
+                                    defaultValue={search}
+                                    className="w-56"
+                                />
+                                <Button type="submit" variant="outline" aria-label="Search">
+                                    <Search className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </form>
+                        {cohorts.length ? (
+                            <div className="grid gap-1">
+                                <Label htmlFor="cohort-filter">Cohort</Label>
+                                <Select
+                                    id="cohort-filter"
+                                    value={cohort_filter ?? ''}
+                                    onChange={(event) =>
+                                        router.get(base, filters({ cohort: event.target.value || null }), {
+                                            preserveScroll: true,
+                                        })
+                                    }
+                                    className="w-48"
+                                >
+                                    <option value="">All discussions</option>
+                                    {cohorts.map((cohort) => (
+                                        <option key={cohort.id} value={cohort.id}>
+                                            {cohort.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </div>
+                        ) : null}
                         <div className="grid gap-1">
                             <Label htmlFor="lesson-filter">Filter by lesson</Label>
                             <Select
                                 id="lesson-filter"
                                 value={lesson_filter ?? ''}
                                 onChange={(event) =>
-                                    router.get(base, event.target.value ? { lesson: event.target.value } : {}, {
+                                    router.get(base, filters({ lesson: event.target.value || null }), {
                                         preserveScroll: true,
                                     })
                                 }
@@ -75,20 +142,43 @@ export default function Discussions({ course, threads, lessons, lesson_filter, m
                     {threads.length === 0 ? (
                         <EmptyState
                             icon={<MessagesSquare className="h-8 w-8" />}
-                            title="No threads yet"
-                            description="Start the first conversation."
+                            title={search ? 'No matching threads' : 'No threads yet'}
+                            description={search ? 'Try a different search.' : 'Start the first conversation.'}
                         />
                     ) : (
                         <ul className="divide-y rounded-lg border bg-card">
                             {threads.map((thread) => (
                                 <li key={thread.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
                                     <div className="min-w-0">
-                                        <Link href={`${base}/${thread.id}`} className="font-medium hover:underline">
+                                        <Link
+                                            href={`${base}/${thread.id}`}
+                                            className={
+                                                thread.unread > 0
+                                                    ? 'font-semibold hover:underline'
+                                                    : 'font-medium hover:underline'
+                                            }
+                                        >
                                             {thread.title}
                                         </Link>
+                                        {thread.unread > 0 ? (
+                                            <Badge variant="gold" className="ml-2" data-testid="unread-badge">
+                                                {thread.unread} new<span className="sr-only"> unread posts</span>
+                                            </Badge>
+                                        ) : null}
                                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                             <span>by {thread.author_name}</span>
                                             {thread.lesson_title ? <span>· {thread.lesson_title}</span> : null}
+                                            {thread.cohort_name ? (
+                                                <span className="inline-flex items-center gap-1">
+                                                    · <Users className="h-3 w-3" aria-hidden="true" />{' '}
+                                                    {thread.cohort_name} only
+                                                </span>
+                                            ) : null}
+                                            {thread.following ? (
+                                                <span className="inline-flex items-center gap-1">
+                                                    · <Bell className="h-3 w-3" aria-hidden="true" /> Following
+                                                </span>
+                                            ) : null}
                                             <span>
                                                 · last activity{' '}
                                                 {formatDateTime(thread.last_post_at ?? thread.created_at)}
@@ -142,11 +232,27 @@ export default function Discussions({ course, threads, lessons, lesson_filter, m
                                             ))}
                                         </Select>
                                     </Field>
+                                    {cohorts.length ? (
+                                        <Field
+                                            label="Visible to"
+                                            htmlFor="cohort_id"
+                                            error={(errors as Record<string, string | undefined>).cohort_id}
+                                        >
+                                            <Select id="cohort_id" name="cohort_id" defaultValue={cohort_filter ?? ''}>
+                                                <option value="">Everyone in the course</option>
+                                                {cohorts.map((cohort) => (
+                                                    <option key={cohort.id} value={cohort.id}>
+                                                        {cohort.name} only
+                                                    </option>
+                                                ))}
+                                            </Select>
+                                        </Field>
+                                    ) : null}
                                     <Field
                                         label="Message"
                                         htmlFor="body"
                                         error={errors.body}
-                                        hint="Markdown supported."
+                                        hint="Markdown supported. Mention someone with @name."
                                     >
                                         <Textarea id="body" name="body" rows={6} required />
                                     </Field>

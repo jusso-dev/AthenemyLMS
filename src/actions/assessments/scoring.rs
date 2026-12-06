@@ -2,10 +2,11 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
-use crate::models::{AssessmentQuestion, FeedbackMode, GradingMethod, QuestionType};
+use super::questions::Question;
+use crate::models::{FeedbackMode, GradingMethod, QuestionType};
 
 /// Points earned on one question, or `None` when it waits for a teacher.
-pub fn score_question(question: &AssessmentQuestion, answer: Option<&Value>) -> Option<i32> {
+pub fn score_question(question: &Question, answer: Option<&Value>) -> Option<i32> {
     if !question.kind.is_auto_graded() {
         return None;
     }
@@ -40,7 +41,7 @@ pub fn score_question(question: &AssessmentQuestion, answer: Option<&Value>) -> 
 }
 
 /// Scores every auto-graded question and returns per-question points keyed by question id.
-pub fn score_answers(questions: &[AssessmentQuestion], answers: &Value) -> Map<String, Value> {
+pub fn score_answers(questions: &[Question], answers: &Value) -> Map<String, Value> {
     questions
         .iter()
         .map(|question| {
@@ -51,7 +52,7 @@ pub fn score_answers(questions: &[AssessmentQuestion], answers: &Value) -> Map<S
 }
 
 /// Percentage of available points earned, treating ungraded questions as zero.
-pub fn percentage(questions: &[AssessmentQuestion], scores: &Value) -> i32 {
+pub fn percentage(questions: &[Question], scores: &Value) -> i32 {
     let available: i64 = questions.iter().map(|question| i64::from(question.points.max(0))).sum();
     if available == 0 {
         return 0;
@@ -66,7 +67,7 @@ pub fn percentage(questions: &[AssessmentQuestion], scores: &Value) -> i32 {
 }
 
 /// Whether any question in the set needs a teacher to grade it.
-pub fn needs_manual_grading(questions: &[AssessmentQuestion]) -> bool {
+pub fn needs_manual_grading(questions: &[Question]) -> bool {
     questions.iter().any(|question| !question.kind.is_auto_graded())
 }
 

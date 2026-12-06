@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Inbox } from 'lucide-react';
 
+import { Pagination, type Paginator } from '@/components/analytics/pagination';
 import { CourseTabs } from '@/components/assessments/course-tabs';
 import {
     assessmentTypeLabels,
@@ -32,7 +33,7 @@ export default function GradingQueue({
     showing_all,
 }: {
     course: CourseRef;
-    submissions: Row[];
+    submissions: Paginator<Row>;
     showing_all: boolean;
 }) {
     return (
@@ -49,7 +50,7 @@ export default function GradingQueue({
             />
             <CourseTabs course={course} active="grading" />
 
-            {submissions.length === 0 ? (
+            {submissions.data.length === 0 ? (
                 <EmptyState
                     icon={<Inbox className="h-8 w-8" />}
                     title="All caught up"
@@ -67,7 +68,7 @@ export default function GradingQueue({
                         </tr>
                     </thead>
                     <tbody>
-                        {submissions.map((row) => (
+                        {submissions.data.map((row) => (
                             <tr key={row.id}>
                                 <Td>
                                     <div className="font-medium">{row.learner.name}</div>
@@ -101,6 +102,7 @@ export default function GradingQueue({
                     </tbody>
                 </Table>
             )}
+            <Pagination links={submissions.links} label="Submission pages" />
         </AppLayout>
     );
 }

@@ -24,6 +24,7 @@ interface Props {
     assessment: Assessment | null;
     sections: { id: number; title: string }[];
     banks: BankRef[];
+    grade_categories: { id: number; name: string; weight: number }[];
 }
 
 /** `<input type="datetime-local">` works in local time; the server wants RFC 3339 with an offset. */
@@ -38,7 +39,7 @@ function toIso(value: string) {
     return value ? new Date(value).toISOString() : null;
 }
 
-export default function Form({ course, assessment, sections, banks }: Props) {
+export default function Form({ course, assessment, sections, banks, grade_categories }: Props) {
     const form = useForm({
         title: assessment?.title ?? '',
         description: assessment?.description ?? '',
@@ -55,6 +56,7 @@ export default function Form({ course, assessment, sections, banks }: Props) {
         closes_at: toLocalInput(assessment?.closes_at ?? null),
         section_id: assessment?.section_id?.toString() ?? '',
         question_bank_id: assessment?.question_bank_id?.toString() ?? '',
+        grade_category_id: assessment?.grade_category_id?.toString() ?? '',
         position: assessment?.position ?? 0,
     });
     const { data, setData, errors, processing } = form;
@@ -70,6 +72,7 @@ export default function Form({ course, assessment, sections, banks }: Props) {
             random_question_count: values.random_question_count || null,
             section_id: values.section_id || null,
             question_bank_id: values.question_bank_id || null,
+            grade_category_id: values.grade_category_id || null,
         }));
         if (assessment) form.put(manageUrl(course, `/assessments/${assessment.id}`));
         else form.post(manageUrl(course, '/assessments'));
@@ -262,7 +265,7 @@ export default function Form({ course, assessment, sections, banks }: Props) {
                                 label="Questions per attempt"
                                 htmlFor="random_question_count"
                                 error={errors.random_question_count}
-                                hint="Draw this many at random. Leave blank to use every question."
+                                hint="Draw this many at random from this assessment's questions and the linked bank. Leave blank to use every question."
                             >
                                 <Input
                                     id="random_question_count"
@@ -276,6 +279,7 @@ export default function Form({ course, assessment, sections, banks }: Props) {
                                 label="Linked question bank"
                                 htmlFor="question_bank_id"
                                 error={errors.question_bank_id}
+                                hint="Each attempt draws from the bank's current questions when it starts."
                             >
                                 <Select
                                     id="question_bank_id"
@@ -287,6 +291,24 @@ export default function Form({ course, assessment, sections, banks }: Props) {
                                         <option key={bank.id} value={bank.id}>
                                             {bank.title}
                                             {bank.shared ? ' (shared)' : ''}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Field
+                                label="Grade category"
+                                htmlFor="grade_category_id"
+                                error={(errors as Record<string, string | undefined>).grade_category_id}
+                            >
+                                <Select
+                                    id="grade_category_id"
+                                    value={data.grade_category_id}
+                                    onChange={(e) => setData('grade_category_id', e.target.value)}
+                                >
+                                    <option value="">Uncategorised</option>
+                                    {grade_categories.map((category) => (
+                                        <option key={category.id} value={category.id}>
+                                            {category.name} ({category.weight}%)
                                         </option>
                                     ))}
                                 </Select>

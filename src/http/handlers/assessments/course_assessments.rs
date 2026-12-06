@@ -9,7 +9,7 @@ use super::{authorize_manage, bank_is_available, ensure, invalid};
 use crate::actions::assessments::questions::AuthoredQuestion;
 use crate::models::{
     Assessment, AssessmentQuestion, AssessmentSubmission, AssessmentType, Course, CourseSection, FeedbackMode,
-    GradingMethod, QuestionBank, RubricCriterion, SubmissionStatus, User,
+    GradeCategory, GradingMethod, QuestionBank, RubricCriterion, SubmissionStatus, User,
 };
 
 #[laravel::input(fills = Assessment)]
@@ -41,6 +41,7 @@ pub struct AssessmentForm {
     pub closes_at: Option<Timestamp>,
     pub section_id: Option<i64>,
     pub question_bank_id: Option<i64>,
+    pub grade_category_id: Option<i64>,
     #[validate(min_value(0))]
     #[serde(default)]
     pub position: i32,
@@ -98,6 +99,7 @@ pub async fn create(Authenticated(user): Authenticated<User>, course: Course) ->
             assessment => None::<Assessment>,
             sections => sections(&course).await?,
             banks => banks(&course).await?,
+            grade_categories => grade_categories(&course).await?,
         },
     ))
 }
@@ -177,6 +179,7 @@ pub async fn edit(
             assessment,
             sections => sections(&course).await?,
             banks => banks(&course).await?,
+            grade_categories => grade_categories(&course).await?,
         },
     ))
 }
@@ -233,6 +236,15 @@ async fn check_references(course: &Course, form: &AssessmentForm) -> laravel::Re
             return Err(invalid("section_id", "Choose a section from this course."));
         }
     }
+    if let Some(category_id) = form.grade_category_id {
+        let category = GradeCategory::find(category_id).await?;
+        if category.is_none_or(|category| category.course_id != course.id) {
+            return Err(invalid(
+                "grade_category_id",
+                "Choose a grade category from this course.",
+            ));
+        }
+    }
     if let Some(bank_id) = form.question_bank_id {
         let bank = QuestionBank::find(bank_id).await?;
         if bank.is_none_or(|bank| !bank_is_available(&bank, course)) {
@@ -254,6 +266,18 @@ async fn sections(course: &Course) -> laravel::Result<Vec<serde_json::Value>> {
         .await?
         .into_iter()
         .map(|section| json!({ "id": section.id, "title": section.title }))
+        .collect())
+}
+
+async fn grade_categories(course: &Course) -> laravel::Result<Vec<serde_json::Value>> {
+    Ok(GradeCategory::query()
+        .filter(GradeCategory::course_id.eq(course.id))
+        .order_by(GradeCategory::position.asc())
+        .order_by(GradeCategory::id.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|category| json!({ "id": category.id, "name": category.name, "weight": category.weight }))
         .collect())
 }
 
