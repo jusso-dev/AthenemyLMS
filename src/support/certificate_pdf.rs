@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use printpdf::{
-    BuiltinFont, Color, Line, LinePoint, Op, PaintMode, ParsedFont, PdfDocument, PdfPage, PdfSaveOptions, Point,
-    Polygon, PolygonRing, Pt, Rgb, TextItem, WindingOrder,
+    BuiltinFont, Color, FontId, Line, LinePoint, Op, PaintMode, ParsedFont, PdfDocument, PdfPage, PdfSaveOptions,
+    Point, Polygon, PolygonRing, Pt, Rgb, TextItem, WindingOrder,
 };
 
 pub struct CertificateDocument<'a> {
@@ -19,9 +19,15 @@ const WIDTH: f32 = 842.0;
 const HEIGHT: f32 = 595.0;
 const MARGIN: f32 = 40.0;
 
-/// Renders an A4 landscape certificate with the PDF base-14 fonts, so no font files ship with
-/// the app.
+/// Noto Sans covers Latin, Greek, and Cyrillic; Noto Sans SC (subset) covers common CJK.
+static NOTO_SANS: &[u8] = include_bytes!("../../resources/fonts/NotoSans-Bold.ttf");
+static NOTO_SANS_SC: &[u8] = include_bytes!("../../resources/fonts/NotoSansSC-Bold-subset.ttf");
+
+/// Renders an A4 landscape certificate. Fixed labels use the PDF base-14 fonts; names and titles
+/// use embedded Noto fonts so any script a learner's name is written in renders.
 pub fn render(certificate: &CertificateDocument<'_>) -> Vec<u8> {
+    let mut document = PdfDocument::new(&format!("Certificate {}", certificate.number));
+    let fonts = EmbeddedFonts::load(&mut document);
     let navy = rgb(7, 26, 61);
     let gold = rgb(212, 175, 55);
     let muted = rgb(92, 106, 132);
@@ -70,14 +76,7 @@ pub fn render(certificate: &CertificateDocument<'_>) -> Vec<u8> {
         395.0,
         &muted,
     );
-    centered(
-        &mut ops,
-        certificate.recipient,
-        BuiltinFont::TimesBold,
-        30.0,
-        350.0,
-        &navy,
-    );
+    fonts.centered(&mut ops, certificate.recipient, 30.0, WIDTH / 2.0, 350.0, &navy);
     ops.push(Op::SetOutlineColor { col: gold.clone() });
     ops.push(Op::SetOutlineThickness { pt: Pt(1.0) });
     ops.push(line(WIDTH / 2.0 - 160.0, 338.0, WIDTH / 2.0 + 160.0, 338.0));
@@ -95,14 +94,7 @@ pub fn render(certificate: &CertificateDocument<'_>) -> Vec<u8> {
     } else {
         24.0
     };
-    centered(
-        &mut ops,
-        certificate.course,
-        BuiltinFont::TimesBold,
-        course_size,
-        268.0,
-        &navy,
-    );
+    fonts.centered(&mut ops, certificate.course, course_size, WIDTH / 2.0, 268.0, &navy);
 
     let left = 170.0;
     let right = WIDTH - 170.0;
@@ -126,15 +118,7 @@ pub fn render(certificate: &CertificateDocument<'_>) -> Vec<u8> {
         145.0,
         &muted,
     );
-    centered_at(
-        &mut ops,
-        certificate.issuer,
-        BuiltinFont::HelveticaBold,
-        12.0,
-        right,
-        168.0,
-        &navy,
-    );
+    fonts.centered(&mut ops, certificate.issuer, 12.0, right, 168.0, &navy);
     centered_at(
         &mut ops,
         "Instructor",
@@ -165,9 +149,96 @@ pub fn render(certificate: &CertificateDocument<'_>) -> Vec<u8> {
     let page = PdfPage::new(Pt(WIDTH).into(), Pt(HEIGHT).into(), ops);
     let mut warnings = Vec::new();
 
-    PdfDocument::new(&format!("Certificate {}", certificate.number))
+    document
         .with_pages(vec![page])
         .save(&PdfSaveOptions::default(), &mut warnings)
+}
+
+struct EmbeddedFont {
+    id: FontId,
+    parsed: ParsedFont,
+}
+
+/// The embedded fonts in fallback order; text is split into runs by the first font with a glyph.
+struct EmbeddedFonts(Vec<EmbeddedFont>);
+
+impl EmbeddedFonts {
+    fn load(document: &mut PdfDocument) -> Self {
+        Self(
+            [NOTO_SANS, NOTO_SANS_SC]
+                .into_iter()
+                .filter_map(|bytes| ParsedFont::from_bytes(bytes, 0, &mut Vec::new()))
+                .map(|parsed| EmbeddedFont {
+                    id: document.add_font(&parsed),
+                    parsed,
+                })
+                .collect(),
+        )
+    }
+
+    fn centered(&self, ops: &mut Vec<Op>, text: &str, size: f32, center: f32, y: f32, color: &Color) {
+        let runs = self.runs(text);
+        let width: f32 = runs.iter().map(|(font, run)| run_width(&font.parsed, run, size)).sum();
+        let mut x = center - width / 2.0;
+
+        for (font, run) in runs {
+            ops.extend([
+                Op::StartTextSection,
+                Op::SetFillColor { col: color.clone() },
+                Op::SetFontSize {
+                    size: Pt(size),
+                    font: font.id.clone(),
+                },
+                Op::SetTextCursor {
+                    pos: Point { x: Pt(x), y: Pt(y) },
+                },
+                Op::WriteText {
+                    items: vec![TextItem::Text(run.clone())],
+                    font: font.id.clone(),
+                },
+                Op::EndTextSection,
+            ]);
+            x += run_width(&font.parsed, &run, size);
+        }
+    }
+
+    fn runs(&self, text: &str) -> Vec<(&EmbeddedFont, String)> {
+        let mut runs: Vec<(&EmbeddedFont, String)> = Vec::new();
+
+        for c in text.chars().filter(|c| !c.is_control()) {
+            let font = self
+                .0
+                .iter()
+                .find(|font| font.parsed.lookup_glyph_index(c as u32).is_some())
+                .unwrap_or(&self.0[0]);
+
+            match runs.last_mut() {
+                Some((current, run)) if std::ptr::eq(*current, font) => run.push(c),
+                _ => runs.push((font, c.to_string())),
+            }
+        }
+
+        runs
+    }
+}
+
+fn run_width(font: &ParsedFont, run: &str, size: f32) -> f32 {
+    let units_per_em = f32::from(font.font_metrics.units_per_em.max(1));
+    let units: f32 = run
+        .chars()
+        .map(|c| {
+            match font
+                .lookup_glyph_index(c as u32)
+                .map(|glyph| font.get_horizontal_advance(glyph))
+            {
+                Some(advance) if advance > 0 => f32::from(advance),
+                _ if c.is_whitespace() => font.get_space_width().map_or(units_per_em / 4.0, |width| width as f32),
+                _ => units_per_em / 2.0,
+            }
+        })
+        .sum();
+
+    units / units_per_em * size
 }
 
 fn centered(ops: &mut Vec<Op>, text: &str, font: BuiltinFont, size: f32, y: f32, color: &Color) {
@@ -323,5 +394,48 @@ mod tests {
 
         assert!(bytes.starts_with(b"%PDF"));
         assert!(text_width("Athenemy", BuiltinFont::Helvetica, 12.0) > 20.0);
+    }
+
+    #[test]
+    fn non_latin_names_have_glyphs_in_the_embedded_fonts() {
+        let mut document = PdfDocument::new("test");
+        let fonts = EmbeddedFonts::load(&mut document);
+        assert_eq!(fonts.0.len(), 2);
+
+        for c in "Zoë Łukasz 王小明 Ελένη Дмитрий".chars().filter(|c| !c.is_whitespace()) {
+            assert!(
+                fonts
+                    .0
+                    .iter()
+                    .any(|font| font.parsed.lookup_glyph_index(c as u32).is_some()),
+                "no glyph for {c}"
+            );
+        }
+
+        let runs = fonts.runs("Zoë Łukasz 王小明");
+        assert_eq!(runs.len(), 2);
+        assert_eq!(runs[0].1, "Zoë Łukasz ");
+        assert_eq!(runs[1].1, "王小明");
+    }
+
+    #[test]
+    fn unicode_names_are_embedded_rather_than_replaced() {
+        let bytes = render(&CertificateDocument {
+            number: "ATH-2026-ABCDEFGHJK",
+            recipient: "Zoë Łukasz 王小明",
+            course: "Foundations of Learning Design",
+            issuer: "Iris Instructor",
+            issued_on: "December 6, 2026",
+            verify_url: "http://localhost/certificates/ATH-2026-ABCDEFGHJK",
+        });
+        let pdf = String::from_utf8_lossy(&bytes);
+
+        assert!(bytes.starts_with(b"%PDF"));
+        assert!(pdf.contains("FontFile2"), "expected an embedded TrueType font");
+        assert!(
+            bytes.len() < 1_500_000,
+            "fonts should be subset, got {} bytes",
+            bytes.len()
+        );
     }
 }

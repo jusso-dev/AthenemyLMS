@@ -3,6 +3,7 @@ use laravel::storage::{self, FileResponse};
 
 use super::{authorize_manage, ensure};
 use crate::models::{Assessment, AssessmentSubmission, Course, User};
+use crate::support::storage as private_storage;
 
 /// Streams an assignment upload to its author or to course staff.
 pub async fn show(
@@ -25,5 +26,5 @@ pub async fn show(
         path.rsplit('.').next().unwrap_or("bin")
     );
 
-    Ok(storage::download(&path)?.name(name))
+    Ok(storage::disk(&private_storage::private())?.download(&path)?.name(name))
 }

@@ -153,9 +153,16 @@ pub async fn index(
             updated_at: course.updated_at,
         });
 
+    let can_manage_categories = user.is_admin()
+        || OrganizationMembership::query()
+            .filter(OrganizationMembership::user_id.eq(user.id))
+            .filter(OrganizationMembership::role.is_in([OrganizationRole::Owner, OrganizationRole::Admin]))
+            .exists()
+            .await?;
+
     Ok(inertia::render(
         "authoring/Courses/Index",
-        props! { courses, filters, counts },
+        props! { courses, filters, counts, can_manage_categories },
     ))
 }
 

@@ -547,7 +547,7 @@ async fn the_outline_reorders_and_moves_lessons_between_sections(app: Applicatio
 
 #[laravel::test]
 async fn lesson_videos_accept_known_providers_and_uploads(app: Application) -> laravel::Result<()> {
-    let disk = storage::fake("public")?;
+    let disk = storage::fake("local")?;
     let owner = instructor().await?;
     let course = course_for(&owner).await?;
     let (_, lessons) = outline(&course, 1).await?;
@@ -590,7 +590,7 @@ async fn lesson_videos_accept_known_providers_and_uploads(app: Application) -> l
 
 #[laravel::test]
 async fn lesson_resources_accept_links_and_files(app: Application) -> laravel::Result<()> {
-    let disk = storage::fake("public")?;
+    let disk = storage::fake("local")?;
     let owner = instructor().await?;
     let course = course_for(&owner).await?;
     let (_, lessons) = outline(&course, 1).await?;

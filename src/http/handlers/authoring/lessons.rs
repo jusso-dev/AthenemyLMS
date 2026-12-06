@@ -83,9 +83,19 @@ pub async fn edit(Authenticated(user): Authenticated<User>, course: Course, less
         .get()
         .await?;
 
+    let video_src = match lesson.video_asset_key {
+        Some(_) => Some(route!(
+            crate::http::handlers::learning::lesson_media::video,
+            &course,
+            lesson.id
+        )?),
+        None => lesson.video_url.clone(),
+    };
+    let direct_video_upload = media::supports_direct_upload();
+
     Ok(inertia::render(
         "authoring/Lessons/Edit",
-        props! { course, section, lesson, resources, sections },
+        props! { course, section, lesson, resources, sections, video_src, direct_video_upload },
     ))
 }
 

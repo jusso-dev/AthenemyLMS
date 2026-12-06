@@ -5,11 +5,14 @@ pub mod course_imports;
 pub mod course_publications;
 pub mod courses;
 pub mod curriculum;
+pub mod lesson_previews;
 pub mod lesson_resources;
+pub mod lesson_video_uploads;
 pub mod lesson_videos;
 pub mod lessons;
 pub mod library;
 pub mod participants;
+pub mod presentation_imports;
 pub mod sections;
 pub mod template_adoptions;
 

@@ -1,5 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
-import { BookOpen, FileUp, LibraryBig, Plus, Search } from 'lucide-react';
+import { BookOpen, FileUp, FolderTree, LibraryBig, Plus, Search } from 'lucide-react';
 
 import { StatusBadge } from '@/components/authoring/course-nav';
 import { Pagination } from '@/components/authoring/pagination';
@@ -30,6 +30,7 @@ interface Props {
     courses: Page<CourseRow>;
     filters: { status: CourseStatus | null; q: string };
     counts: { all: number; draft: number; published: number; archived: number };
+    can_manage_categories: boolean;
 }
 
 const tabs: { status: CourseStatus | null; label: string; key: keyof Props['counts'] }[] = [
@@ -39,7 +40,7 @@ const tabs: { status: CourseStatus | null; label: string; key: keyof Props['coun
     { status: 'archived', label: 'Archived', key: 'archived' },
 ];
 
-export default function CoursesIndex({ courses, filters, counts }: Props) {
+export default function CoursesIndex({ courses, filters, counts, can_manage_categories }: Props) {
     const query = (status: CourseStatus | null) => {
         const params = new URLSearchParams();
         if (status) params.set('status', status);
@@ -59,6 +60,11 @@ export default function CoursesIndex({ courses, filters, counts }: Props) {
                         <LinkButton href="/dashboard/library" variant="outline">
                             <LibraryBig className="h-4 w-4" aria-hidden="true" /> Course library
                         </LinkButton>
+                        {can_manage_categories ? (
+                            <LinkButton href="/dashboard/courses/categories" variant="outline">
+                                <FolderTree className="h-4 w-4" aria-hidden="true" /> Categories
+                            </LinkButton>
+                        ) : null}
                         <LinkButton href="/dashboard/courses/import" variant="outline">
                             <FileUp className="h-4 w-4" aria-hidden="true" /> Import
                         </LinkButton>

@@ -3,6 +3,7 @@ pub mod assessments;
 pub mod audit;
 pub mod authoring;
 pub mod automations;
+pub mod catalog_categories;
 pub mod commerce;
 pub mod completion_hook;
 pub mod developer;

@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::actions::catalog_categories;
 use crate::http::handlers::learning::outline::{self, OutlineSection};
 use crate::models::{Course, CourseCategory, Enrollment, EnrollmentStatus, User};
 
@@ -46,6 +47,7 @@ struct InstructorSummary {
 struct CategoryOption {
     name: String,
     slug: String,
+    depth: usize,
 }
 
 pub async fn index(auth: Auth<User>, Query(filters): Query<CourseFilters>) -> laravel::Result<Page> {
@@ -54,15 +56,14 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<CourseFilters>) -> la
         None => Vec::new(),
     };
 
-    let category_ids = match &filters.category {
-        Some(slug) => Some(
-            CourseCategory::query()
-                .filter(CourseCategory::slug.eq(slug.as_str()))
-                .pluck(CourseCategory::id)
-                .await?,
-        ),
-        None => None,
-    };
+    let visible_categories = visible_categories(&organization_ids).await?;
+    let category_ids = filters.category.as_ref().map(|slug| {
+        visible_categories
+            .iter()
+            .filter(|category| &category.slug == slug)
+            .flat_map(|category| catalog_categories::descendant_ids(category.id, &visible_categories))
+            .collect::<Vec<i64>>()
+    });
 
     let courses = Course::query()
         .filter(Course::listed_for(&organization_ids))
@@ -101,7 +102,7 @@ pub async fn index(auth: Auth<User>, Query(filters): Query<CourseFilters>) -> la
             duration_minutes: course.duration_minutes,
         });
 
-    let categories = categories_in_use(&organization_ids).await?;
+    let categories = categories_in_use(&organization_ids, visible_categories).await?;
 
     Ok(inertia::render(
         "catalog/Index",
@@ -184,24 +185,63 @@ pub async fn show(auth: Auth<User>, course: Course) -> laravel::Result<Page> {
     ))
 }
 
-async fn categories_in_use(organization_ids: &[i64]) -> laravel::Result<Vec<CategoryOption>> {
-    let listed = Course::query()
+/// Categories that hold a listed course, plus their ancestors, as a tree so the filter can show
+/// the hierarchy. Choosing a parent also matches courses in its subcategories.
+async fn categories_in_use(
+    organization_ids: &[i64],
+    visible: Vec<CourseCategory>,
+) -> laravel::Result<Vec<CategoryOption>> {
+    let used: Vec<i64> = Course::query()
         .filter(Course::listed_for(organization_ids))
-        .select_column(Course::category_id);
+        .filter(Course::category_id.is_not_null())
+        .pluck(Course::category_id)
+        .await?
+        .into_iter()
+        .flatten()
+        .collect();
 
+    let mut keep: Vec<i64> = Vec::new();
+    for id in used {
+        let mut current = visible.iter().find(|category| category.id == id);
+        while let Some(category) = current {
+            if keep.contains(&category.id) {
+                break;
+            }
+            keep.push(category.id);
+            current = category
+                .parent_id
+                .and_then(|parent| visible.iter().find(|candidate| candidate.id == parent));
+        }
+    }
+
+    let mut seen_slugs = Vec::new();
+    Ok(catalog_categories::tree(
+        visible
+            .into_iter()
+            .filter(|category| keep.contains(&category.id))
+            .collect(),
+    )
+    .into_iter()
+    .filter(|node| {
+        let fresh = !seen_slugs.contains(&node.slug);
+        seen_slugs.push(node.slug.clone());
+        fresh
+    })
+    .map(|node| CategoryOption {
+        name: node.name,
+        slug: node.slug,
+        depth: node.depth,
+    })
+    .collect())
+}
+
+/// Global categories and those of the viewer's organisations.
+async fn visible_categories(organization_ids: &[i64]) -> laravel::Result<Vec<CourseCategory>> {
     CourseCategory::query()
-        .filter(CourseCategory::id.is_in(listed))
-        .order_by(CourseCategory::name)
-        .order_by(CourseCategory::slug)
+        .filter(
+            CourseCategory::organization_id.is_null()
+                | CourseCategory::organization_id.is_in(organization_ids.to_vec()),
+        )
         .get()
         .await
-        .map(|categories| {
-            categories
-                .into_iter()
-                .map(|category| CategoryOption {
-                    name: category.name,
-                    slug: category.slug,
-                })
-                .collect()
-        })
 }

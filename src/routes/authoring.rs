@@ -4,7 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::authoring::{
     course_archives, course_duplicates, course_exports, course_imports, course_publications, courses, curriculum,
-    lesson_resources, lesson_videos, lessons, library, participants, sections, template_adoptions,
+    lesson_previews, lesson_resources, lesson_video_uploads, lesson_videos, lessons, library, participants,
+    presentation_imports, sections, template_adoptions,
 };
 
 /// Routes owned by the `authoring` slice. Registered on the `web` group in `src/app.rs`.
@@ -18,6 +19,11 @@ pub fn routes(route: &mut Router) {
         route.post("/courses", courses::store);
         route.get("/courses/import", course_imports::create);
         route.post("/courses/import", course_imports::store);
+        route
+            .post("/courses/import/presentation", presentation_imports::store)
+            .middleware(LimitUploads::megabytes(
+                presentation_imports::MAX_PRESENTATION_MEGABYTES + 1,
+            ));
         route.get("/courses/{course}/edit", courses::edit);
         route.put("/courses/{course}", courses::update);
         route.delete("/courses/{course}", courses::destroy);
@@ -43,6 +49,11 @@ pub fn routes(route: &mut Router) {
             .post("/courses/{course}/lessons/{lesson}/video", lesson_videos::update)
             .middleware(LimitUploads::megabytes(lesson_videos::MAX_VIDEO_MEGABYTES + 1));
         route.delete("/courses/{course}/lessons/{lesson}/video", lesson_videos::destroy);
+        route.post(
+            "/courses/{course}/lessons/{lesson}/video/uploads",
+            lesson_video_uploads::store,
+        );
+        route.post("/courses/{course}/lesson-previews", lesson_previews::store);
         route
             .post("/courses/{course}/lessons/{lesson}/resources", lesson_resources::store)
             .middleware(LimitUploads::megabytes(51));

@@ -533,3 +533,32 @@ async fn instructors_can_preview_any_lesson_without_tracking(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn certificates_render_non_latin_names_with_embedded_fonts(app: Application) -> laravel::Result<()> {
+    let fixture = course_with_lessons("unicode", 1).await?;
+    let user = create!(User::factory() { name: "Zoë Łukasz 王小明" }).await?;
+    enrol(&user, &fixture.course).await?;
+
+    app.post(completion_url(&fixture, 0))
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+
+    app.get("/learn/unicode/certificate")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("certificate.recipient", "Zoë Łukasz 王小明");
+
+    let pdf = app.get("/learn/unicode/certificate/pdf").acting_as(&user).await;
+    pdf.assert_ok().assert_header("content-type", "application/pdf");
+    let text = pdf.text();
+    assert!(text.starts_with("%PDF"));
+    assert!(
+        text.matches("FontFile2").count() >= 2,
+        "expected Noto Sans and Noto Sans SC embedded"
+    );
+
+    Ok(())
+}

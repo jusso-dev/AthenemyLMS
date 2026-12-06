@@ -48,14 +48,11 @@ pub async fn community() -> laravel::Result<()> {
     })
     .await?;
 
-    let sample = tokio::fs::read(
-        laravel::config()
-            .app
-            .base_path
-            .join("database/fixtures/scorm/sample.zip"),
-    )
-    .await?;
-    if let Err(message) = scorm::import(&course, &teacher, None, Some(lesson.id), sample).await? {
+    let sample = laravel::config()
+        .app
+        .base_path
+        .join("database/fixtures/scorm/sample.zip");
+    if let Err(message) = scorm::import(&course, &teacher, None, Some(lesson.id), &sample).await? {
         tracing::warn!(%message, "sample SCORM package was not imported");
     }
 

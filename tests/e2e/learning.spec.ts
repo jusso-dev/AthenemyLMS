@@ -106,4 +106,42 @@ test.describe('catalogue and learning journeys', () => {
             .click();
         await expect(page).toHaveURL(/\/learn\//);
     });
+
+    test('a learner with a non-Latin name gets a certificate PDF with embedded fonts', async ({ page }) => {
+        test.setTimeout(120_000);
+        const name = 'Zoë Łukasz 王小明';
+        await register(page, name, `${unique('unicode')}@example.test`);
+
+        await page.goto('/courses/writing-for-the-web');
+        await page.getByRole('button', { name: 'Enrol for free' }).click();
+        await expect(page).toHaveURL(/\/learn\/writing-for-the-web/);
+        await page.getByRole('link', { name: /Start course/ }).click();
+        for (let i = 0; i < 10; i++) {
+            await expect(page).toHaveURL(/\/lessons\//);
+            const complete = page.getByRole('button', { name: 'Mark lesson complete' });
+            if (await complete.isVisible()) {
+                await Promise.all([
+                    page.waitForResponse((r) => r.url().includes('/completion') && r.request().method() === 'POST'),
+                    complete.click(),
+                ]);
+                await expect(complete).toBeHidden();
+                await page.waitForLoadState('networkidle');
+            }
+            const next = page
+                .getByRole('navigation', { name: 'Lesson navigation' })
+                .getByRole('link', { name: /Next/ });
+            if ((await next.count()) === 0) break;
+            const current = page.url();
+            await next.click();
+            await expect(page).not.toHaveURL(current);
+        }
+
+        await page.goto('/learn/writing-for-the-web/certificate');
+        await expect(page.getByText(name).first()).toBeVisible();
+        const pdf = await page.request.get('/learn/writing-for-the-web/certificate/pdf');
+        expect(pdf.status()).toBe(200);
+        const body = (await pdf.body()).toString('latin1');
+        expect(body.startsWith('%PDF')).toBe(true);
+        expect(body.match(/FontFile2/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    });
 });

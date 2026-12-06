@@ -1,12 +1,13 @@
 use laravel::http::UploadedFile;
 use laravel::inertia;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::ValidatesRequest;
 
 use super::sections::authorize_course;
 use super::{ensure_lesson_in, lessons};
 use crate::actions::authoring::media;
+use crate::http::handlers::learning::lesson_media;
 use crate::models::{Course, CourseAuthoringPolicy, Lesson, LessonResource, User};
 
 #[laravel::input]
@@ -36,15 +37,17 @@ pub async fn store(course: Course, lesson: Lesson, Valid(input): Valid<NewResour
 
     if let Some(file) = input.file {
         let stored = media::store(&file, &format!("courses/{}/resources", course.id)).await?;
-        create!(LessonResource {
+        let mut resource = create!(LessonResource {
             lesson_id: lesson.id,
             title: input.title.trim(),
-            file_url: stored.url,
+            file_url: "",
             file_key: stored.key,
             file_type: stored.mime_type,
             file_size: stored.size,
         })
         .await?;
+        let file_url = route!(lesson_media::resource, &course, &lesson, &resource)?;
+        update!(resource { file_url }).await?;
     } else if let Some(url) = input.url {
         create!(LessonResource {
             lesson_id: lesson.id,

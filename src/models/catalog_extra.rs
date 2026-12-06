@@ -1,4 +1,4 @@
-use laravel::auth::Authorizable;
+use laravel::auth::{Access, Authorizable, policy};
 use laravel::db::Condition;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -17,6 +17,34 @@ pub struct CourseCategory {
     pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+/// Site admins manage global categories; organisation owners and admins manage their own.
+pub struct CourseCategoryPolicy;
+
+#[policy]
+impl CourseCategoryPolicy {
+    pub async fn manage(user: &User, category: &CourseCategory) -> laravel::Result<Access> {
+        CourseCategoryPolicy::manage_scope(user, category.organization_id).await
+    }
+}
+
+impl CourseCategoryPolicy {
+    /// Whether the user may manage categories scoped to `organization_id` (`None` = global).
+    pub async fn manage_scope(user: &User, organization_id: Option<i64>) -> laravel::Result<Access> {
+        if user.is_admin() {
+            return Ok(Access::allow());
+        }
+
+        Ok(match organization_id {
+            Some(organization_id)
+                if OrganizationMembership::can_manage_organization(organization_id, user.id).await? =>
+            {
+                Access::allow()
+            }
+            _ => Access::deny_as_not_found(),
+        })
+    }
 }
 
 #[factory(CourseCategory)]

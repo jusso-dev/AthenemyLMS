@@ -94,8 +94,7 @@ pub async fn store(
         ensure_lesson(course.id, lesson_id).await?;
     }
 
-    let bytes = form.package.bytes().await?;
-    let package = match scorm::import(&course, &user, form.title, form.lesson_id, bytes).await? {
+    let package = match scorm::import(&course, &user, form.title, form.lesson_id, form.package.path()).await? {
         Ok(package) => package,
         Err(message) => invalid!(package => message),
     };
