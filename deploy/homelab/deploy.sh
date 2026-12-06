@@ -17,7 +17,7 @@ rsync -az --delete \
   "$ROOT/" "$HOST:$REMOTE_DIR/src/"
 rsync -az "$ROOT/deploy/homelab/compose.yaml" "$HOST:$REMOTE_DIR/compose.yaml"
 
-ssh "$HOST" bash -s -- "$REMOTE_DIR" "$TAG" "${1:-}" <<'REMOTE'
+ssh "$HOST" bash -s -- "$REMOTE_DIR" "$TAG" "${1:-none}" <<'REMOTE'
 set -euo pipefail
 dir=$1; tag=$2; seed=$3
 cd "$dir"
