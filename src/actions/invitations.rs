@@ -1,6 +1,8 @@
 use laravel::model::{create, update};
+use serde_json::json;
 
-use crate::actions::enrollments;
+use crate::actions::events::{self, NewEvent};
+use crate::actions::{audit, enrollments};
 use crate::models::{Course, InvitationStatus, OrganizationInvitation, OrganizationMembership, User};
 
 /// Accepts every pending, unexpired invitation addressed to the user's email.
@@ -19,16 +21,19 @@ pub async fn accept_pending_for(user: &User) -> laravel::Result<()> {
     Ok(())
 }
 
+/// Accepts an invitation for the user, records `member.joined` and audits it for new members.
 pub async fn accept(mut invitation: OrganizationInvitation, user: &User) -> laravel::Result<OrganizationMembership> {
-    let membership = match OrganizationMembership::find_for(invitation.organization_id, user.id).await? {
-        Some(existing) => existing,
+    let organization_id = invitation.organization_id;
+    let (membership, joined) = match OrganizationMembership::find_for(organization_id, user.id).await? {
+        Some(existing) => (existing, false),
         None => {
-            create!(OrganizationMembership {
-                organization_id: invitation.organization_id,
+            let membership = create!(OrganizationMembership {
+                organization_id,
                 user_id: user.id,
                 role: invitation.role,
             })
-            .await?
+            .await?;
+            (membership, true)
         }
     };
 
@@ -37,9 +42,40 @@ pub async fn accept(mut invitation: OrganizationInvitation, user: &User) -> lara
         accepted_at: laravel::now()
     })
     .await?;
-    auto_enroll(invitation.organization_id, user).await?;
+    auto_enroll(organization_id, user).await?;
+
+    if joined {
+        record_joined(&membership, user).await?;
+    }
 
     Ok(membership)
+}
+
+async fn record_joined(membership: &OrganizationMembership, user: &User) -> laravel::Result<()> {
+    events::record(NewEvent {
+        kind: "member.joined",
+        organization_id: Some(membership.organization_id),
+        user_id: Some(user.id),
+        course_id: None,
+        payload: json!({
+            "membership_id": membership.id,
+            "role": membership.role,
+            "user": { "id": user.id, "name": user.name, "email": user.email },
+        }),
+        idempotency_key: Some(format!("member.joined:{}", membership.id)),
+    })
+    .await?;
+    audit::log(
+        Some(membership.organization_id),
+        Some(user.id),
+        "member.joined",
+        "organization_membership",
+        membership.id,
+        json!({ "role": membership.role }),
+    )
+    .await?;
+
+    Ok(())
 }
 
 pub async fn auto_enroll(organization_id: i64, user: &User) -> laravel::Result<()> {

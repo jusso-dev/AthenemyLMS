@@ -29,7 +29,7 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<AuditFilters>,
 ) -> laravel::Result<Page> {
-    let organization = managed(&user, filters.organization).await?;
+    let organization = managed(&user, filters.organization, "audit.read").await?;
     let logs = filtered(&organization, &filters)?
         .with(AuditLog::actor)
         .latest(AuditLog::created_at)

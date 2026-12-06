@@ -42,7 +42,7 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<StoreEndpoint>,
 ) -> laravel::Result<Redirect> {
-    organizations::ensure_manages(&user, input.organization_id).await?;
+    organizations::ensure_manages(&user, input.organization_id, organizations::DEVELOPER).await?;
     check(&input.url, &input.event_types)?;
 
     let (_, secret) = webhooks::create_endpoint(
@@ -221,7 +221,7 @@ pub async fn test(Authenticated(user): Authenticated<User>, Params(id): Params<i
 
 async fn owned(user: &User, id: i64) -> laravel::Result<WebhookEndpoint> {
     let endpoint = WebhookEndpoint::find(id).await?.or_abort(404)?;
-    organizations::ensure_manages(user, endpoint.organization_id).await?;
+    organizations::ensure_manages(user, endpoint.organization_id, organizations::DEVELOPER).await?;
     Ok(endpoint)
 }
 

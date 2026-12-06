@@ -27,7 +27,7 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<StoreApiKey>,
 ) -> laravel::Result<Redirect> {
-    organizations::ensure_manages(&user, input.organization_id).await?;
+    organizations::ensure_manages(&user, input.organization_id, organizations::DEVELOPER).await?;
     if input.scopes.iter().any(|scope| !is_scope(scope)) {
         laravel::validation::invalid!(scopes => "Choose scopes from the list.");
     }
@@ -60,7 +60,7 @@ pub async fn store(
 
 pub async fn destroy(Authenticated(user): Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
     let mut key = ApiKey::find(id).await?.or_abort(404)?;
-    organizations::ensure_manages(&user, key.organization_id).await?;
+    organizations::ensure_manages(&user, key.organization_id, organizations::DEVELOPER).await?;
 
     developer::revoke_api_key(&user, &mut key).await?;
     inertia::flash("toast", "API key revoked.")?;

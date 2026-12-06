@@ -2,6 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::actions::organizations;
 use crate::models::{NotificationDelivery, Organization, OrganizationMembership, OrganizationRole, User};
 
 pub struct HandleInertiaRequests;
@@ -12,6 +13,7 @@ struct OrganizationSummary {
     name: String,
     slug: String,
     role: OrganizationRole,
+    capabilities: Vec<&'static str>,
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -47,18 +49,19 @@ async fn organizations_for(user_id: i64) -> laravel::Result<Vec<OrganizationSumm
         .get()
         .await?;
 
-    Ok(memberships
-        .into_iter()
-        .map(|membership| {
-            let organization: &Organization = &membership.organization;
-            OrganizationSummary {
-                id: organization.id,
-                name: organization.name.clone(),
-                slug: organization.slug.clone(),
-                role: membership.role,
-            }
-        })
-        .collect())
+    let mut summaries = Vec::with_capacity(memberships.len());
+    for membership in memberships {
+        let organization: &Organization = &membership.organization;
+        summaries.push(OrganizationSummary {
+            id: organization.id,
+            name: organization.name.clone(),
+            slug: organization.slug.clone(),
+            role: membership.role,
+            capabilities: organizations::capabilities_of(&membership).await?,
+        });
+    }
+
+    Ok(summaries)
 }
 
 async fn unread_count(user_id: i64) -> laravel::Result<u64> {

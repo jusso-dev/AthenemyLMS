@@ -9,7 +9,7 @@ pub async fn store(
     invitation: OrganizationInvitation,
 ) -> laravel::Result<Redirect> {
     let organization = Organization::find_or_fail(invitation.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "members.manage").await?;
 
     if matches!(
         invitation.status,

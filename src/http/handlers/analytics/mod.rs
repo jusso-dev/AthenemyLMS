@@ -5,8 +5,19 @@ pub mod overview;
 
 use laravel::prelude::*;
 
-use crate::models::{Course, CoursePolicy, User};
+use crate::models::{Course, CoursePolicy, OrganizationMembership, User};
 
+/// Course managers, plus organisation members whose role grants `reports.view`.
 async fn authorize_manage(user: &User, course: &Course) -> laravel::Result<()> {
-    laravel::abort_unless(user.can(CoursePolicy::manage, course).await?, 404)
+    if user.can(CoursePolicy::manage, course).await? {
+        return Ok(());
+    }
+    let can_view_reports = match course.organization_id {
+        Some(organization_id) => {
+            OrganizationMembership::has_capability(organization_id, user.id, "reports.view").await?
+        }
+        None => false,
+    };
+
+    laravel::abort_unless(can_view_reports, 404)
 }

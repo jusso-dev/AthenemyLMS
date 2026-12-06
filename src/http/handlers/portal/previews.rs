@@ -29,7 +29,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, page: PortalPage) ->
         seo_description: page.seo_description,
         blocks,
     };
-    let courses = portal::courses(organization.id, 48).await?;
+    let courses = portal::courses(&portal, 48).await?;
     let theme = serde_json::to_value(portal::draft_theme(&portal)).unwrap_or(Value::Null);
     let organization = summary(&organization);
 

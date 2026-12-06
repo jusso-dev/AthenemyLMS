@@ -12,7 +12,7 @@ use serde::Serialize;
 use crate::actions::commerce::checkout;
 use crate::models::{
     CommerceCoupon, CommercePolicy, Course, CourseBundle, CourseBundleItem, Organization, OrganizationMembership,
-    OrganizationRole, Payment, PaymentStatus, User,
+    Payment, PaymentStatus, User,
 };
 
 #[laravel::query]
@@ -150,13 +150,7 @@ async fn manageable_organizations(user: &User) -> laravel::Result<Vec<Organizati
         return Organization::query().order_by(Organization::name.asc()).get().await;
     }
 
-    let ids = OrganizationMembership::query()
-        .filter(
-            OrganizationMembership::user_id.eq(user.id)
-                & OrganizationMembership::role.is_in([OrganizationRole::Owner, OrganizationRole::Admin]),
-        )
-        .pluck(OrganizationMembership::organization_id)
-        .await?;
+    let ids = OrganizationMembership::organization_ids_with(user.id, "billing.manage").await?;
 
     Organization::query()
         .filter(Organization::id.is_in(ids))

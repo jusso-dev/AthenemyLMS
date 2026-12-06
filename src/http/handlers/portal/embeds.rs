@@ -14,12 +14,12 @@ pub struct EmbedOptions {
     pub layout: Option<String>,
 }
 
-/// An iframe-friendly course list; only this route drops the same-origin framing guard.
+/// An iframe-friendly course list; its route skips `SecurityHeaders` so other sites may frame it.
 pub async fn show(organization: Organization, Query(options): Query<EmbedOptions>) -> laravel::Result<Page> {
     let portal = published_portal(&organization).await?;
     laravel::abort_unless(catalog_visible(&organization, None).await?, 404)?;
 
-    let courses = portal::courses(organization.id, options.limit).await?;
+    let courses = portal::courses(&portal, options.limit).await?;
     let theme = portal::published_theme(&portal);
     let layout = options.layout.unwrap_or_else(|| "grid".into());
     let base_url = laravel::config().app.url.trim_end_matches('/').to_owned();
@@ -31,6 +31,6 @@ pub async fn show(organization: Organization, Query(options): Query<EmbedOptions
     )
     .with_headers([
         ("content-security-policy", "frame-ancestors *"),
-        ("x-frame-options", "ALLOWALL"),
+        ("x-content-type-options", "nosniff"),
     ]))
 }

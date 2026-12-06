@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{ValidRequest, invalid};
 
+use crate::http::handlers::auth::two_factor_challenges;
 use crate::http::handlers::dashboard;
 use crate::models::User;
 
@@ -41,6 +42,15 @@ pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     }
 
     rate_limit::clear(&key).await?;
+
+    if user.has_two_factor() {
+        let session = login.request().session()?;
+        session.regenerate()?;
+        session.put(two_factor_challenges::PENDING_USER, user.id);
+        session.put(two_factor_challenges::PENDING_REMEMBER, login.remember);
+        return Ok(redirect!(two_factor_challenges::create));
+    }
+
     auth.login(&user).remember(login.remember).await?;
 
     Ok(Redirect::intended(dashboard::show, ()))

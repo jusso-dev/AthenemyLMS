@@ -8,15 +8,13 @@ pub mod public;
 pub mod publications;
 pub mod theme;
 
-use laravel::prelude::*;
-
 use crate::models::{Organization, OrganizationPolicy, OrganizationPortal, PortalBlock, PortalPage, User};
 
 /// Loads a page's portal and organisation, then checks the user may manage it.
 pub async fn authorize_page(user: &User, page: &PortalPage) -> laravel::Result<(Organization, OrganizationPortal)> {
     let portal = OrganizationPortal::find_or_fail(page.portal_id).await?;
     let organization = Organization::find_or_fail(portal.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(user, &organization, "portal.manage").await?;
 
     Ok((organization, portal))
 }

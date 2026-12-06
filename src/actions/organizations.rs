@@ -6,8 +6,7 @@ use laravel::time::ToSpan;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::actions::events::{self, NewEvent};
-use crate::actions::{audit, invitations, portal};
+use crate::actions::{audit, portal};
 use crate::mail::organizations::OrganizationInvitationMail;
 use crate::models::{
     InvitationStatus, Organization, OrganizationInvitation, OrganizationMembership, OrganizationPrivacySettings,
@@ -40,6 +39,7 @@ pub const CAPABILITIES: &[Capability] = &[
     capability("portal.manage", "Organisation", "Edit and publish the learning portal"),
     capability("billing.manage", "Organisation", "Manage commerce and billing"),
     capability("developer.manage", "Organisation", "Manage API keys and webhooks"),
+    capability("automations.manage", "Organisation", "Manage automation rules and runs"),
     capability("courses.create", "Courses", "Create courses"),
     capability("courses.manage", "Courses", "Edit any organisation course"),
     capability("courses.publish", "Courses", "Publish and archive courses"),
@@ -74,6 +74,7 @@ pub const PRESETS: &[Preset] = &[
             "audit.read",
             "portal.manage",
             "developer.manage",
+            "automations.manage",
             "courses.create",
             "courses.manage",
             "courses.publish",
@@ -131,6 +132,17 @@ pub const PRESETS: &[Preset] = &[
 
 pub fn is_capability(key: &str) -> bool {
     CAPABILITIES.iter().any(|capability| capability.key == key)
+}
+
+/// Every capability the membership holds, for UI guards; the server still checks each action.
+pub async fn capabilities_of(membership: &OrganizationMembership) -> laravel::Result<Vec<&'static str>> {
+    let custom_role = membership.custom_role().await?;
+
+    Ok(CAPABILITIES
+        .iter()
+        .map(|capability| capability.key)
+        .filter(|key| membership.role.grants(key) || custom_role.as_ref().is_some_and(|role| role.grants(key)))
+        .collect())
 }
 
 /// Creates an organisation owned by `user`, with its privacy settings and a draft portal.
@@ -234,40 +246,4 @@ async fn send_invitation(
 
 pub fn invitation_is_open(invitation: &OrganizationInvitation) -> bool {
     invitation.status == InvitationStatus::Pending && invitation.expires_at > laravel::now().timestamp()
-}
-
-/// Accepts an invitation for the signed-in user and records `member.joined` for new members.
-pub async fn accept(invitation: OrganizationInvitation, user: &User) -> laravel::Result<OrganizationMembership> {
-    let organization_id = invitation.organization_id;
-    let already_member = OrganizationMembership::find_for(organization_id, user.id)
-        .await?
-        .is_some();
-    let membership = invitations::accept(invitation, user).await?;
-
-    if !already_member {
-        events::record(NewEvent {
-            kind: "member.joined",
-            organization_id: Some(organization_id),
-            user_id: Some(user.id),
-            course_id: None,
-            payload: json!({
-                "membership_id": membership.id,
-                "role": membership.role,
-                "user": { "id": user.id, "name": user.name, "email": user.email },
-            }),
-            idempotency_key: Some(format!("member.joined:{}", membership.id)),
-        })
-        .await?;
-        audit::log(
-            Some(organization_id),
-            Some(user.id),
-            "member.joined",
-            "organization_membership",
-            membership.id,
-            json!({ "role": membership.role }),
-        )
-        .await?;
-    }
-
-    Ok(membership)
 }

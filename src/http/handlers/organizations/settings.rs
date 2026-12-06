@@ -24,7 +24,7 @@ pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(scope): Query<OrganizationScope>,
 ) -> laravel::Result<Page> {
-    let organization = managed(&user, scope.organization).await?;
+    let organization = managed(&user, scope.organization, "organization.manage").await?;
     let viewer_role = members::viewer_role(&user, &organization).await?;
 
     Ok(inertia::render(
@@ -38,7 +38,7 @@ pub async fn update(
     mut organization: Organization,
     Valid(form): Valid<OrganizationForm>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "organization.manage").await?;
     let before =
         json!({ "name": organization.name, "slug": organization.slug, "support_email": organization.support_email });
 

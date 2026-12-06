@@ -13,7 +13,7 @@ pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<AuditFilters>,
 ) -> laravel::Result<Download> {
-    let organization = managed(&user, filters.organization).await?;
+    let organization = managed(&user, filters.organization, "audit.read").await?;
     let logs = filtered(&organization, &filters)?
         .with(AuditLog::actor)
         .latest(AuditLog::created_at)

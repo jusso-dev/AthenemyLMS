@@ -47,7 +47,8 @@ pub async fn show(
     Authenticated(user): Authenticated<User>,
     laravel::http::Query(query): laravel::http::Query<OrganizationQuery>,
 ) -> laravel::Result<Page> {
-    let (organization, organizations) = organizations::current(&user, query.organization).await?;
+    let (organization, organizations) =
+        organizations::current(&user, query.organization, organizations::DEVELOPER).await?;
 
     let keys: Vec<KeyRow> = ApiKey::query()
         .filter(ApiKey::organization_id.eq(organization.id))

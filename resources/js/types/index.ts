@@ -14,6 +14,7 @@ export interface OrganizationSummary {
     name: string;
     slug: string;
     role: 'owner' | 'admin' | 'instructor' | 'member';
+    capabilities: string[];
 }
 
 export interface SharedProps {

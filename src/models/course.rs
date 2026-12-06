@@ -133,6 +133,6 @@ impl CoursePolicy {
             return Ok(false);
         };
 
-        crate::models::OrganizationMembership::can_manage_courses(organization_id, user.id).await
+        crate::models::OrganizationMembership::has_capability(organization_id, user.id, "courses.manage").await
     }
 }

@@ -133,7 +133,7 @@ async fn shareable_organization(user: &User, course: &Course) -> laravel::Result
     let Some(organization_id) = course.organization_id else {
         return Err(invalid("shared", "Only organization courses can share question banks."));
     };
-    if !user.is_admin() && !OrganizationMembership::can_manage_courses(organization_id, user.id).await? {
+    if !user.is_admin() && !OrganizationMembership::has_capability(organization_id, user.id, "courses.manage").await? {
         return Err(invalid("shared", "Only organization staff can share question banks."));
     }
 

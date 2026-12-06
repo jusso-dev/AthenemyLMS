@@ -24,7 +24,7 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(scope): Query<OrganizationScope>,
 ) -> laravel::Result<Page> {
-    let organization = managed(&user, scope.organization).await?;
+    let organization = managed(&user, scope.organization, "members.manage").await?;
     let invitations = OrganizationInvitation::query()
         .filter(OrganizationInvitation::organization_id.eq(organization.id))
         .latest(OrganizationInvitation::created_at)
@@ -46,13 +46,16 @@ pub async fn store(
     organization: Organization,
     Valid(form): Valid<NewInvitation>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "members.manage").await?;
 
     if form.role == OrganizationRole::Owner
         && !user.is_admin()
         && members::viewer_role(&user, &organization).await? != Some(OrganizationRole::Owner)
     {
         invalid!(role => "Only an owner can invite another owner.");
+    }
+    if form.role == OrganizationRole::Admin && !members::acts_as_admin(&user, &organization).await? {
+        invalid!(role => "Only owners and admins can invite an admin.");
     }
     if is_member(&organization, &form.email).await? {
         invalid!(email => "That person is already a member of this organisation.");
@@ -80,7 +83,7 @@ pub async fn destroy(
     mut invitation: OrganizationInvitation,
 ) -> laravel::Result<Redirect> {
     let organization = Organization::find_or_fail(invitation.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "members.manage").await?;
 
     if invitation.status != InvitationStatus::Pending {
         return Ok(Redirect::back().with("status", "Only pending invitations can be revoked."));

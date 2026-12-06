@@ -1,5 +1,6 @@
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::middleware::SecurityHeaders;
 use laravel::{Application, inertia, model};
 
 use crate::http::middleware::HandleInertiaRequests;
@@ -48,9 +49,16 @@ pub fn configure() -> ApplicationBuilder {
                 .health("/up");
         })
         .with_middleware(|middleware, _| {
-            middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests));
-            });
+            // Moved off the global stack so the embeddable course widget can opt out of framing guards...
+            middleware
+                .remove::<SecurityHeaders>()
+                .web(|web| {
+                    web.prepend(SecurityHeaders);
+                    web.append(inertia::middleware(HandleInertiaRequests));
+                })
+                .api(|api| {
+                    api.prepend(SecurityHeaders);
+                });
         })
 }
 

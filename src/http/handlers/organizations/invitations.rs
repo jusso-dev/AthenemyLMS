@@ -3,7 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::actions::organizations;
+use crate::actions::{invitations, organizations};
 use crate::http::handlers::dashboard;
 use crate::models::{Organization, OrganizationInvitation, OrganizationRole, User};
 
@@ -52,7 +52,7 @@ pub async fn store(
         laravel::abort!(403, "This invitation was sent to a different email address.");
     }
 
-    organizations::accept(invitation, &user).await?;
+    invitations::accept(invitation, &user).await?;
 
     Ok(redirect!(dashboard::show).with("status", "Welcome aboard! You've joined the organisation."))
 }

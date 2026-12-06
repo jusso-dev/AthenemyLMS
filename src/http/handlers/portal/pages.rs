@@ -33,7 +33,7 @@ pub async fn store(
     organization: Organization,
     Valid(form): Valid<NewPage>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "portal.manage").await?;
     let portal = portal::ensure(organization.id).await?;
 
     if PortalPage::query()

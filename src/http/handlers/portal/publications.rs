@@ -5,7 +5,7 @@ use crate::actions::{audit, portal};
 use crate::models::{Organization, OrganizationPolicy, User};
 
 pub async fn store(Authenticated(user): Authenticated<User>, organization: Organization) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "portal.manage").await?;
 
     let portal = portal::publish(portal::ensure(organization.id).await?).await?;
     audit::log(
@@ -25,7 +25,7 @@ pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     organization: Organization,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "portal.manage").await?;
 
     let portal = portal::unpublish(portal::ensure(organization.id).await?).await?;
     audit::log(

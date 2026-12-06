@@ -12,5 +12,7 @@ pub mod invitations;
 pub mod learning;
 pub mod organizations;
 pub mod portal;
+pub mod retention;
 pub mod scorm;
 pub mod social;
+pub mod two_factor;

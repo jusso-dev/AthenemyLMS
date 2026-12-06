@@ -358,6 +358,7 @@ async fn the_embed_widget_can_be_framed_by_other_sites(app: Application) -> lara
     app.get(format!("/embed/{}/courses?limit=3&layout=list", organization.slug))
         .await
         .assert_header("content-security-policy", "frame-ancestors *")
+        .assert_header_missing("x-frame-options")
         .assert_inertia()
         .component("portal/Embed")
         .equals("layout", "list")
