@@ -35,7 +35,9 @@ pub async fn store(
         ));
     };
 
-    let mut query = QuestionBankQuestion::query().filter(QuestionBankQuestion::question_bank_id.eq(bank.id));
+    let mut query = QuestionBankQuestion::query()
+        .filter(QuestionBankQuestion::question_bank_id.eq(bank.id))
+        .filter(QuestionBankQuestion::superseded_at.is_null());
     if !form.question_ids.is_empty() {
         query = query.filter(QuestionBankQuestion::id.is_in(form.question_ids.clone()));
     }

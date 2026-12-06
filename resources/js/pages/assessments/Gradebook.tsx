@@ -1,11 +1,18 @@
-import { Form, router, useForm } from '@inertiajs/react';
-import { Download, Plus, Trash2, Users } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { Form, Link, router, useForm } from '@inertiajs/react';
+import { Download, History, Lock, Pencil, Plus, Trash2, Upload, Users } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 
 import { Pagination, type Paginator } from '@/components/analytics/pagination';
 
 import { CourseTabs } from '@/components/assessments/course-tabs';
-import { assessmentTypeLabels, manageUrl, type AssessmentType, type CourseRef } from '@/components/assessments/types';
+import {
+    aggregationLabels,
+    assessmentTypeLabels,
+    manageUrl,
+    type Aggregation,
+    type AssessmentType,
+    type CourseRef,
+} from '@/components/assessments/types';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonClass } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,12 +31,15 @@ interface Column {
     passing_score: number;
     required: boolean;
     category_id: number | null;
+    scale: string[] | null;
+    workflow: boolean;
 }
 
 interface Category {
     id: number | null;
     name: string;
     weight: number;
+    aggregation: Aggregation;
 }
 
 interface Letter {
@@ -42,6 +52,10 @@ interface Cell {
     passed: boolean;
     pending: boolean;
     attempts: number;
+    unreleased: boolean;
+    overridden: boolean;
+    locked: boolean;
+    scale_label: string | null;
 }
 
 interface Row {
@@ -53,6 +67,17 @@ interface Row {
     categories: (number | null)[];
     overall: number | null;
     letter: string | null;
+    overall_overridden: boolean;
+}
+
+interface Editing {
+    userId: number;
+    assessmentId: number | null;
+    name: string;
+    item: string;
+    score: number | null;
+    locked: boolean;
+    scale: string[] | null;
 }
 
 export default function Gradebook({
@@ -63,15 +88,19 @@ export default function Gradebook({
     letters,
     defined_categories,
     rows,
+    history_count,
 }: {
     course: CourseRef;
     weighting: Weighting;
     columns: Column[];
     categories: Category[];
     letters: Letter[];
-    defined_categories: { id: number; name: string; weight: number }[];
+    defined_categories: { id: number; name: string; weight: number; aggregation: Aggregation }[];
     rows: Paginator<Row>;
+    history_count: number;
 }) {
+    const [editing, setEditing] = useState<Editing | null>(null);
+
     return (
         <AppLayout title={`Gradebook · ${course.title}`} wide>
             <PageHeader
@@ -103,6 +132,15 @@ export default function Gradebook({
                         >
                             <Download className="h-4 w-4" /> Export CSV
                         </a>
+                        <a
+                            href={manageUrl(course, `/gradebook/export.xlsx?weighting=${weighting}`)}
+                            className={buttonClass('outline')}
+                        >
+                            <Download className="h-4 w-4" /> Excel
+                        </a>
+                        <Link href={manageUrl(course, '/gradebook/history')} className={buttonClass('ghost')}>
+                            <History className="h-4 w-4" /> History ({history_count})
+                        </Link>
                     </>
                 }
             />
@@ -143,13 +181,38 @@ export default function Gradebook({
                         {rows.data.map((row) => (
                             <tr key={row.user_id}>
                                 <Td className="sticky left-0 bg-card">
-                                    <div className="font-medium">{row.name}</div>
+                                    <Link
+                                        href={manageUrl(course, `/gradebook/learners/${row.user_id}`)}
+                                        className="font-medium hover:underline"
+                                    >
+                                        {row.name}
+                                    </Link>
                                     <div className="text-xs text-muted-foreground">{row.email}</div>
                                 </Td>
                                 <Td className="text-right tabular-nums">{row.completion}%</Td>
                                 {row.cells.map((cell, i) => (
-                                    <Td key={columns[i].id} className="text-right">
-                                        <GradeCell cell={cell} passingScore={columns[i].passing_score} />
+                                    <Td key={columns[i].id} className="group text-right">
+                                        <div className="flex items-start justify-end gap-1">
+                                            <GradeCell cell={cell} passingScore={columns[i].passing_score} />
+                                            <button
+                                                type="button"
+                                                aria-label={`Edit ${row.name}'s grade for ${columns[i].title}`}
+                                                className="rounded p-1 text-muted-foreground opacity-60 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                onClick={() =>
+                                                    setEditing({
+                                                        userId: row.user_id,
+                                                        assessmentId: columns[i].id,
+                                                        name: row.name,
+                                                        item: columns[i].title,
+                                                        score: cell.score,
+                                                        locked: cell.locked,
+                                                        scale: columns[i].scale,
+                                                    })
+                                                }
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
                                     </Td>
                                 ))}
                                 {row.categories.map((score, i) => (
@@ -158,7 +221,27 @@ export default function Gradebook({
                                     </Td>
                                 ))}
                                 <Td className="text-right font-semibold tabular-nums" data-testid="course-grade">
-                                    {row.overall === null ? '—' : `${row.overall}%`}
+                                    <button
+                                        type="button"
+                                        className="rounded px-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        aria-label={`Override ${row.name}'s course grade`}
+                                        onClick={() =>
+                                            setEditing({
+                                                userId: row.user_id,
+                                                assessmentId: null,
+                                                name: row.name,
+                                                item: 'Course grade',
+                                                score: row.overall,
+                                                locked: false,
+                                                scale: null,
+                                            })
+                                        }
+                                    >
+                                        {row.overall === null ? '—' : `${row.overall}%`}
+                                        {row.overall_overridden ? (
+                                            <span className="ml-1 text-xs text-gold">●</span>
+                                        ) : null}
+                                    </button>
                                 </Td>
                                 <Td className="text-right font-semibold" data-testid="course-letter">
                                     {row.letter ?? '—'}
@@ -170,9 +253,12 @@ export default function Gradebook({
             )}
             <Pagination links={rows.links} label="Learner pages" />
 
+            {editing ? <OverrideDialog course={course} editing={editing} onClose={() => setEditing(null)} /> : null}
+
             <div className="mt-8 grid gap-6 lg:grid-cols-2">
                 <CategoriesCard course={course} categories={defined_categories} />
                 <LettersCard course={course} letters={letters} />
+                <ImportCard course={course} />
             </div>
         </AppLayout>
     );
@@ -180,7 +266,9 @@ export default function Gradebook({
 
 function GradeCell({ cell, passingScore }: { cell: Cell; passingScore: number }) {
     if (cell.score === null) {
-        return cell.pending ? (
+        return cell.unreleased ? (
+            <Badge variant="secondary">Not released</Badge>
+        ) : cell.pending ? (
             <Badge variant="warning">To grade</Badge>
         ) : (
             <span className="text-muted-foreground">—</span>
@@ -191,7 +279,14 @@ function GradeCell({ cell, passingScore }: { cell: Cell; passingScore: number })
     return (
         <span className="inline-flex flex-col items-end">
             <span className={cn('tabular-nums', passed ? 'text-foreground' : 'text-red-700 dark:text-red-300')}>
-                {cell.score}%<span className="sr-only">{passed ? ' (passing)' : ' (below pass mark)'}</span>
+                {cell.locked ? <Lock className="mr-1 inline h-3 w-3" aria-label="Locked" /> : null}
+                {cell.scale_label ?? `${cell.score}%`}
+                {cell.overridden ? (
+                    <span className="ml-1 text-xs text-gold" aria-label="Overridden">
+                        ●
+                    </span>
+                ) : null}
+                <span className="sr-only">{passed ? ' (passing)' : ' (below pass mark)'}</span>
             </span>
             <span className="text-xs text-muted-foreground">
                 {cell.attempts} {cell.attempts === 1 ? 'attempt' : 'attempts'}
@@ -201,12 +296,139 @@ function GradeCell({ cell, passingScore }: { cell: Cell; passingScore: number })
     );
 }
 
+function OverrideDialog({ course, editing, onClose }: { course: CourseRef; editing: Editing; onClose: () => void }) {
+    const form = useForm({
+        score: editing.score === null ? '' : String(editing.score),
+        locked: editing.locked,
+    });
+
+    function send(extra: Record<string, unknown>) {
+        form.transform((data) => ({
+            user_id: editing.userId,
+            assessment_id: editing.assessmentId,
+            score: data.score === '' ? null : Number(data.score),
+            locked: data.locked,
+            ...extra,
+        }));
+        form.post(manageUrl(course, '/grade-overrides'), { preserveScroll: true, onSuccess: onClose });
+    }
+
+    return (
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="override-title"
+            className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
+        >
+            <Card className="w-full max-w-sm">
+                <CardHeader>
+                    <CardTitle id="override-title">
+                        {editing.name} · {editing.item}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-3">
+                    {editing.scale ? (
+                        <Field label="Grade" htmlFor="override-score">
+                            <Select
+                                id="override-score"
+                                value={form.data.score}
+                                onChange={(e) => form.setData('score', e.target.value)}
+                            >
+                                <option value="">—</option>
+                                {editing.scale.map((label, i, all) => (
+                                    <option key={i} value={Math.round((i * 100) / Math.max(1, all.length - 1))}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    ) : (
+                        <Field label="Grade (%)" htmlFor="override-score" error={form.errors.score}>
+                            <Input
+                                id="override-score"
+                                type="number"
+                                min={0}
+                                max={100}
+                                autoFocus
+                                value={form.data.score}
+                                onChange={(e) => form.setData('score', e.target.value)}
+                            />
+                        </Field>
+                    )}
+                    {editing.assessmentId !== null ? (
+                        <label className="flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                className="h-4 w-4 accent-[var(--primary)]"
+                                checked={form.data.locked}
+                                onChange={(e) => form.setData('locked', e.target.checked)}
+                            />
+                            Lock so regrading can't change it
+                        </label>
+                    ) : null}
+                    <InputError message={(form.errors as Record<string, string | undefined>).user_id} />
+                    <div className="flex flex-wrap gap-2">
+                        <Button disabled={form.processing} onClick={() => send({})}>
+                            Save override
+                        </Button>
+                        <Button variant="outline" disabled={form.processing} onClick={() => send({ clear: true })}>
+                            Clear override
+                        </Button>
+                        <Button variant="ghost" onClick={onClose}>
+                            Cancel
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+function ImportCard({ course }: { course: CourseRef }) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Import grades</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                    Upload a CSV with an Email column and columns titled like the items above (or "Course grade %").
+                    Numbers become overrides; blank cells are left alone.
+                </p>
+            </CardHeader>
+            <CardContent>
+                <Form
+                    action={manageUrl(course, '/gradebook/import')}
+                    method="post"
+                    resetOnSuccess
+                    options={{ preserveScroll: true }}
+                    className="flex flex-wrap items-center gap-2"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <input
+                                type="file"
+                                name="file"
+                                accept=".csv,.txt"
+                                aria-label="Grades CSV"
+                                className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:py-1.5 file:text-sm"
+                            />
+                            <Button type="submit" variant="outline" disabled={processing}>
+                                <Upload className="h-4 w-4" /> Import
+                            </Button>
+                            <InputError message={errors.file} className="w-full" />
+                        </>
+                    )}
+                </Form>
+            </CardContent>
+        </Card>
+    );
+}
+
 function CategoriesCard({
     course,
     categories,
 }: {
     course: CourseRef;
-    categories: { id: number; name: string; weight: number }[];
+    categories: { id: number; name: string; weight: number; aggregation: Aggregation }[];
 }) {
     const used = categories.reduce((sum, category) => sum + category.weight, 0);
 
@@ -251,6 +473,20 @@ function CategoriesCard({
                                                     defaultValue={category.weight}
                                                     required
                                                 />
+                                            </Field>
+                                            <Field label="Aggregation" htmlFor={`category-${category.id}-aggregation`}>
+                                                <Select
+                                                    id={`category-${category.id}-aggregation`}
+                                                    name="aggregation"
+                                                    defaultValue={category.aggregation}
+                                                    className="w-56"
+                                                >
+                                                    {Object.entries(aggregationLabels).map(([value, label]) => (
+                                                        <option key={value} value={value}>
+                                                            {label}
+                                                        </option>
+                                                    ))}
+                                                </Select>
                                             </Field>
                                             <Button type="submit" variant="outline" disabled={processing}>
                                                 Save

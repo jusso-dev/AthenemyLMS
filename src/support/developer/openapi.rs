@@ -2,6 +2,15 @@ use serde_json::{Value, json};
 
 use crate::support::developer::{EVENT_TYPES, SCOPES};
 
+const WORKFLOW_STATES: [&str; 6] = [
+    "not_marked",
+    "in_marking",
+    "ready_for_review",
+    "in_review",
+    "ready_for_release",
+    "released",
+];
+
 /// The OpenAPI 3.1 description of `/api/v1`, the source of truth for the docs page and SDK.
 pub fn document() -> Value {
     let base = format!("{}/api/v1", laravel::config().app.url.trim_end_matches('/'));
@@ -186,7 +195,8 @@ fn organization_paths() -> Value {
         },
         "/assessments/{id}/submissions": {
             "get": op("Assessments", "listSubmissions", "Submissions and grades for an assessment", Some("assessments:read"),
-                &[path_id("id"), limit(), cursor(), query("user_id", "Filter by learner", int())],
+                &[path_id("id"), limit(), cursor(), query("user_id", "Filter by learner", int()),
+                  query("workflow_state", "Filter by marking workflow state", json!({ "type": "string", "enum": WORKFLOW_STATES }))],
                 json!({ "200": list_ref("Submission"), "404": error_ref() })),
         },
         "/analytics/organization": {
@@ -323,7 +333,11 @@ fn schemas() -> Value {
         "Submission": { "type": "object", "properties": {
             "id": int(), "assessment_id": int(), "user": user_ref, "attempt_number": int(),
             "status": { "type": "string", "enum": ["submitted", "graded", "returned"] },
-            "score": int(), "passed": { "type": "boolean" }, "feedback": { "type": ["string", "null"] },
+            "workflow_state": { "type": "string", "enum": WORKFLOW_STATES },
+            "released_at": timestamp,
+            "score": int(), "raw_score": { "type": ["integer", "null"] }, "late_penalty": int(),
+            "scale_value": { "type": ["integer", "null"] }, "team_id": { "type": ["integer", "null"] },
+            "passed": { "type": "boolean" }, "feedback": { "type": ["string", "null"] },
             "graded_at": timestamp, "submitted_at": timestamp,
         } },
         "AnalyticsTotals": { "type": "object", "properties": {

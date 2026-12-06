@@ -17,6 +17,8 @@ interface Item {
     score: number | null;
     passed: boolean | null;
     released: boolean;
+    scale_label: string | null;
+    awaiting_release: boolean;
 }
 
 export default function CourseGrades({
@@ -79,11 +81,13 @@ export default function CourseGrades({
                                 <Td className="text-right">
                                     {item.score !== null ? (
                                         <span className="inline-flex items-center gap-2">
-                                            <span className="tabular-nums">{item.score}%</span>
+                                            <span className="tabular-nums">{item.scale_label ?? `${item.score}%`}</span>
                                             <Badge variant={item.passed ? 'success' : 'destructive'}>
                                                 {item.passed ? 'Passed' : 'Not passed'}
                                             </Badge>
                                         </span>
+                                    ) : item.awaiting_release ? (
+                                        <Badge variant="secondary">Marked, awaiting release</Badge>
                                     ) : item.pending ? (
                                         <Badge variant="warning">Being graded</Badge>
                                     ) : item.attempts > 0 && !item.released ? (

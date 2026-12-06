@@ -26,6 +26,7 @@
         "@vitejs/plugin-react": "^6.1.1",
         "clsx": "^2.1.1",
         "lucide-react": "^1.88.0",
+        "pdfjs-dist": "^5.7.284",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "tailwind-merge": "^3.7.3",

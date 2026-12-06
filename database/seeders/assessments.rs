@@ -204,6 +204,8 @@ pub async fn assessments() -> laravel::Result<()> {
                 .collect(),
             question_scores: Default::default(),
             feedback: Some("Strong objective. Tie the peer check back to the objective wording.".into()),
+            scale_value: None,
+            workflow_state: None,
             returned: false,
         },
     )

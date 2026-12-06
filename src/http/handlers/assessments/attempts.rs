@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use super::{authorize_learner, ensure, learner_assessments, results};
 use crate::actions::assessments::attempts::{self as actions, effective_deadline};
+use crate::actions::assessments::overrides;
 use crate::actions::assessments::questions::LearnerQuestion;
-use crate::models::{Assessment, AssessmentAttempt, AssessmentSubmission, Course, User};
+use crate::models::{Assessment, AssessmentAttempt, AssessmentFile, AssessmentSubmission, Course, FileRole, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -46,6 +47,15 @@ pub async fn show(
     if let Some(submission) = submission_for(&attempt).await? {
         return Ok(redirect!(results::show, &course, &assessment, &submission).into_response());
     }
+    let personal = overrides::for_learner(&assessment, user.id).await?;
+    let draft_files: Vec<Value> = AssessmentFile::query()
+        .filter(AssessmentFile::attempt_id.eq(attempt.id) & AssessmentFile::role.eq(FileRole::Draft))
+        .order_by(AssessmentFile::id.asc())
+        .get()
+        .await?
+        .iter()
+        .map(|file| json!({ "id": file.id, "name": file.name, "size": file.size }))
+        .collect();
 
     let questions: Vec<LearnerQuestion> = actions::questions_for(&attempt)
         .await?
@@ -62,15 +72,25 @@ pub async fn show(
                 "title": assessment.title,
                 "description": assessment.description,
                 "type": assessment.kind,
+                "questions_per_page": assessment.questions_per_page,
+                "submission_statement": assessment.submission_statement,
+                "word_limit": assessment.word_limit,
+                "accepted_file_types": assessment.accepted_file_types,
+                "max_files": assessment.max_files,
+                "drafts_enabled": assessment.drafts_enabled,
+                "due_at": personal.due_at,
+                "team_submission": assessment.team_submission,
             }),
             attempt => json!({
                 "id": attempt.id,
                 "attempt_number": attempt.attempt_number,
                 "started_at": attempt.started_at,
-                "deadline_at": effective_deadline(&assessment, &attempt),
+                "deadline_at": effective_deadline(&personal, &attempt),
                 "answers": attempt.answers,
                 "is_preview": attempt.is_preview,
+                "draft_text": attempt.draft_text,
             }),
+            draft_files,
             server_now => laravel::now().timestamp(),
             questions,
         },
@@ -89,7 +109,8 @@ pub async fn update(
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id && attempt.assessment_id == assessment.id && attempt.user_id == user.id)?;
 
-    let saved = actions::autosave(&assessment, &mut attempt, &form.answers).await?;
+    let personal = overrides::for_learner(&assessment, user.id).await?;
+    let saved = actions::autosave(&personal, &mut attempt, &form.answers).await?;
     laravel::abort_if(!saved, 409)?;
 
     Ok(Json(json!({ "saved_at": laravel::now().timestamp() })))

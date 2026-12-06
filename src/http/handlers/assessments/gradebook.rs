@@ -41,10 +41,16 @@ pub async fn show(
         .get()
         .await?;
 
+    let history_count = crate::models::GradeHistory::query()
+        .filter(crate::models::GradeHistory::course_id.eq(course.id))
+        .count()
+        .await?;
+
     Ok(inertia::render(
         "assessments/Gradebook",
         props! {
             course => course_summary(&course),
+            history_count,
             weighting => filters.weighting,
             columns => book.columns,
             categories => book.categories,

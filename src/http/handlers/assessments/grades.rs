@@ -72,7 +72,13 @@ async fn learner_breakdown(course: &Course, user: &User) -> laravel::Result<(Vec
         let Some(assessment) = assessments.iter().find(|assessment| assessment.id == column.id) else {
             continue;
         };
-        let visible = scoring::can_show_result(assessment.feedback_mode, cell.passed, assessment.closes_at);
+        let hidden_until = assessment
+            .grades_hidden_until
+            .is_some_and(|until| laravel::now().timestamp() < until);
+        let visible = !hidden_until
+            && (cell.overridden
+                || (assessment.review_options.is_some()
+                    || scoring::can_show_result(assessment.feedback_mode, cell.passed, assessment.closes_at)));
         hidden_any |= cell.score.is_some() && !visible;
         items.push(json!({
             "id": column.id,
@@ -83,6 +89,8 @@ async fn learner_breakdown(course: &Course, user: &User) -> laravel::Result<(Vec
             "attempts": cell.attempts,
             "pending": cell.pending,
             "score": if visible { cell.score } else { None },
+            "scale_label": if visible { cell.scale_label.clone() } else { None },
+            "awaiting_release": cell.unreleased,
             "passed": if visible && cell.score.is_some() { Some(cell.passed) } else { None },
             "released": visible,
         }));

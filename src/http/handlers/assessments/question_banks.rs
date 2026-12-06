@@ -90,6 +90,7 @@ pub async fn show(
 
     let questions = QuestionBankQuestion::query()
         .filter(QuestionBankQuestion::question_bank_id.eq(question_bank.id))
+        .filter(QuestionBankQuestion::superseded_at.is_null())
         .order_by(QuestionBankQuestion::id.asc())
         .get()
         .await?;

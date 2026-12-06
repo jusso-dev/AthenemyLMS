@@ -7,9 +7,11 @@ use serde_json::json;
 
 use super::{authorize_manage, bank_is_available, ensure, invalid};
 use crate::actions::assessments::questions::AuthoredQuestion;
+use crate::actions::assessments::review;
 use crate::models::{
     Assessment, AssessmentQuestion, AssessmentSubmission, AssessmentType, Course, CourseSection, FeedbackMode,
-    GradeCategory, GradingMethod, QuestionBank, RubricCriterion, SubmissionStatus, User,
+    GradeCategory, GradeScale, GradingMethod, ModerationMethod, QuestionBank, ReopenMethod, RubricCriterion,
+    SubmissionStatus, User,
 };
 
 #[laravel::input(fills = Assessment)]
@@ -45,6 +47,58 @@ pub struct AssessmentForm {
     #[validate(min_value(0))]
     #[serde(default)]
     pub position: i32,
+    #[serde(default)]
+    pub marking_workflow: bool,
+    #[serde(default)]
+    pub moderation_method: ModerationMethod,
+    #[serde(default)]
+    pub blind_marking: bool,
+    #[serde(default)]
+    pub team_submission: bool,
+    #[validate(label = "due date")]
+    pub due_at: Option<Timestamp>,
+    #[validate(label = "grading due date")]
+    pub grading_due_at: Option<Timestamp>,
+    #[serde(default)]
+    #[validate(min_value(0), max_value(100))]
+    pub late_penalty_per_day: i32,
+    #[serde(default = "full_penalty")]
+    #[validate(min_value(0), max_value(100))]
+    pub late_penalty_max: i32,
+    #[validate(max_length(2000))]
+    pub submission_statement: Option<String>,
+    #[validate(min_value(1), max_value(100000))]
+    pub word_limit: Option<i32>,
+    #[serde(default)]
+    #[fill(skip)]
+    #[validate(max_items(20), each(max_length(10)))]
+    pub accepted_file_types: Vec<String>,
+    #[serde(default = "one")]
+    #[validate(min_value(1), max_value(20))]
+    pub max_files: i32,
+    #[serde(default)]
+    pub drafts_enabled: bool,
+    #[serde(default)]
+    pub reopen_method: ReopenMethod,
+    pub scale_id: Option<i64>,
+    #[serde(default = "one")]
+    #[validate(min_value(0), max_value(1000))]
+    pub grade_weight: i32,
+    #[validate(label = "hide grades until")]
+    pub grades_hidden_until: Option<Timestamp>,
+    #[serde(default)]
+    #[validate(min_value(0), max_value(100))]
+    pub questions_per_page: i32,
+    #[fill(skip)]
+    pub review_options: Option<serde_json::Value>,
+}
+
+fn one() -> i32 {
+    1
+}
+
+fn full_penalty() -> i32 {
+    100
 }
 
 #[derive(Serialize)]
@@ -100,6 +154,7 @@ pub async fn create(Authenticated(user): Authenticated<User>, course: Course) ->
             sections => sections(&course).await?,
             banks => banks(&course).await?,
             grade_categories => grade_categories(&course).await?,
+            scales => scale_options(&course).await?,
         },
     ))
 }
@@ -112,8 +167,12 @@ pub async fn store(
     authorize_manage(&user, &course).await?;
     check_references(&course, &form).await?;
 
+    let accepted_file_types = file_types(&form.accepted_file_types);
+    let review_options = form.review_options.as_ref().map(review::sanitize);
     let assessment = create!(Assessment {
         course_id: course.id,
+        accepted_file_types,
+        review_options,
         ..form
     })
     .await?;
@@ -160,6 +219,11 @@ pub async fn show(
             rubric,
             awaiting_grading,
             banks => banks(&course).await?,
+            outcomes => super::grade_scales::available_outcomes(&course).await?,
+            linked_outcomes => crate::models::AssessmentOutcome::query()
+                .filter(crate::models::AssessmentOutcome::assessment_id.eq(assessment.id))
+                .pluck(crate::models::AssessmentOutcome::outcome_id)
+                .await?,
         },
     ))
 }
@@ -180,6 +244,7 @@ pub async fn edit(
             sections => sections(&course).await?,
             banks => banks(&course).await?,
             grade_categories => grade_categories(&course).await?,
+            scales => scale_options(&course).await?,
         },
     ))
 }
@@ -194,7 +259,14 @@ pub async fn update(
     ensure(assessment.course_id == course.id)?;
     check_references(&course, &form).await?;
 
-    update!(assessment { ..form }).await?;
+    let accepted_file_types = file_types(&form.accepted_file_types);
+    let review_options = form.review_options.as_ref().map(review::sanitize);
+    update!(assessment {
+        accepted_file_types,
+        review_options,
+        ..form
+    })
+    .await?;
 
     inertia::flash("toast", "Assessment saved.")?;
     Ok(redirect!(show, &course, &assessment))
@@ -212,6 +284,17 @@ pub async fn destroy(
 
     inertia::flash("toast", "Assessment deleted.")?;
     Ok(redirect!(index, &course))
+}
+
+fn file_types(types: &[String]) -> serde_json::Value {
+    let mut clean: Vec<String> = types
+        .iter()
+        .map(|ext| ext.trim().trim_start_matches('.').to_lowercase())
+        .filter(|ext| !ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphanumeric()))
+        .collect();
+    clean.sort();
+    clean.dedup();
+    json!(clean)
 }
 
 pub(crate) fn course_summary(course: &Course) -> serde_json::Value {
@@ -236,6 +319,17 @@ async fn check_references(course: &Course, form: &AssessmentForm) -> laravel::Re
             return Err(invalid("section_id", "Choose a section from this course."));
         }
     }
+    if let (Some(due), Some(closes)) = (form.due_at, form.closes_at)
+        && closes < due
+    {
+        return Err(invalid("closes_at", "The cut-off must be on or after the due date."));
+    }
+    if let Some(scale_id) = form.scale_id {
+        let scale = GradeScale::find(scale_id).await?;
+        if scale.is_none_or(|scale| !super::grade_scales::scale_available(&scale, course)) {
+            return Err(invalid("scale_id", "Choose a scale available to this course."));
+        }
+    }
     if let Some(category_id) = form.grade_category_id {
         let category = GradeCategory::find(category_id).await?;
         if category.is_none_or(|category| category.course_id != course.id) {
@@ -256,6 +350,14 @@ async fn check_references(course: &Course, form: &AssessmentForm) -> laravel::Re
     }
 
     Ok(())
+}
+
+async fn scale_options(course: &Course) -> laravel::Result<Vec<serde_json::Value>> {
+    Ok(super::grade_scales::available_scales(course)
+        .await?
+        .into_iter()
+        .map(|scale| json!({ "id": scale.id, "name": scale.name, "items": scale.labels() }))
+        .collect())
 }
 
 async fn sections(course: &Course) -> laravel::Result<Vec<serde_json::Value>> {
