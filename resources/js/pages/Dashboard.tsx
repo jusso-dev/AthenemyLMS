@@ -225,11 +225,6 @@ export default function Dashboard({
                 </CardContent>
             </Card>
 
-            <div className={`mt-6 grid gap-6 ${plans.length > 0 ? 'lg:grid-cols-2' : ''}`}>
-                <BadgesCard badges={badges} count={badge_count} />
-                {plans.length > 0 ? <PlansCard plans={plans} /> : null}
-            </div>
-
             <div className={cn('mt-6 grid gap-6', plans.length > 0 && 'lg:grid-cols-2')}>
                 <BadgesCard badges={badges} count={badge_count} />
                 {plans.length > 0 ? <PlansCard plans={plans} /> : null}

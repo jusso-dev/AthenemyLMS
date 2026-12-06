@@ -172,7 +172,7 @@ export default function AutomationsIndex({
                                                     size="sm"
                                                     variant={installed.has(preset.key) ? 'outline' : 'default'}
                                                     disabled={processing}
-                                                    aria-label={`Add recipe: ${preset.name}`}
+                                                    aria-label={`${installed.has(preset.key) ? 'Add another' : 'Add recipe'}: ${preset.name}`}
                                                 >
                                                     {installed.has(preset.key) ? 'Add another' : 'Add recipe'}
                                                 </Button>

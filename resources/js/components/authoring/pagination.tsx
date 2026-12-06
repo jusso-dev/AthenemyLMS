@@ -30,7 +30,8 @@ export function Pagination({ links }: { links: PaginationLink[] }) {
                 ) : (
                     <span
                         key={index}
-                        className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground opacity-60"
+                        aria-disabled="true"
+                        className="cursor-not-allowed rounded-md border border-dashed px-3 py-1.5 text-sm text-muted-foreground"
                     >
                         {label(link.label)}
                     </span>

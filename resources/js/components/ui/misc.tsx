@@ -76,10 +76,16 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
     );
 }
 
-export function Table({ className, ...props }: ComponentProps<'table'>) {
+export function Table({ className, 'aria-label': label, ...props }: ComponentProps<'table'>) {
+    // Wide tables scroll horizontally; the wrapper must be focusable so keyboard users can scroll it...
     return (
-        <div className="overflow-x-auto rounded-lg border bg-card">
-            <table className={cn('w-full text-left text-sm', className)} {...props} />
+        <div
+            className="overflow-x-auto rounded-lg border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            tabIndex={0}
+            role="region"
+            aria-label={label ?? 'Table'}
+        >
+            <table className={cn('w-full text-left text-sm', className)} aria-label={label} {...props} />
         </div>
     );
 }
