@@ -48,6 +48,7 @@ const INSTRUCTOR_CAPABILITIES: &[&str] = &[
     "discussions.moderate",
     "discussions.post",
     "learning.access",
+    "courses.backup",
 ];
 
 const MEMBER_CAPABILITIES: &[&str] = &["learning.access", "discussions.post"];
@@ -69,6 +70,7 @@ pub struct Organization {
     pub support_email: Option<String>,
     #[default]
     pub enrollment_emails_enabled: bool,
+    pub default_locale: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

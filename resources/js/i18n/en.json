@@ -1,0 +1,12 @@
+{
+    "mail": {
+        "greeting": "Hi {name},",
+        "digest": {
+            "subject": "You have {count} unread messages on Athenemy",
+            "heading": "Unread messages",
+            "intro": "People have messaged you while you were away:",
+            "action": "Open messages",
+            "footer": "You're receiving this because message emails are on. Turn them off in your notification preferences."
+        }
+    }
+}

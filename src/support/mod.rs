@@ -8,3 +8,5 @@ pub mod scorm;
 pub mod social;
 pub mod storage;
 pub mod two_factor;
+pub mod i18n;
+pub mod jwt;

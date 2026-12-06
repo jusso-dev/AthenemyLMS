@@ -20,12 +20,15 @@
     "dependencies": {
         "@inertiajs/react": "^3.8.0",
         "@inertiajs/vite": "^3.8.0",
+        "@laravel/echo-react": "^2.6.3",
         "@tailwindcss/vite": "^4.3.3",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.1.1",
         "clsx": "^2.1.1",
+        "laravel-echo": "^2.6.3",
         "lucide-react": "^1.88.0",
+        "pusher-js": "^8.6.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "tailwind-merge": "^3.7.3",
@@ -34,6 +37,7 @@
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@playwright/test": "^1.65.2",
         "@types/node": "^22.13.5",
         "concurrently": "^10.0.6",

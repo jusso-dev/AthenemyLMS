@@ -15,3 +15,5 @@ pub mod scorm;
 pub mod social;
 pub mod web;
 pub mod webhooks;
+pub mod messaging;
+pub mod lti;

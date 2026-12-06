@@ -21,3 +21,5 @@ pub mod retention;
 pub mod scorm;
 pub mod social;
 pub mod two_factor;
+pub mod messaging;
+pub mod lti;

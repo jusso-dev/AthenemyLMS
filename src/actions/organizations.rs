@@ -54,6 +54,9 @@ pub const CAPABILITIES: &[Capability] = &[
     capability("discussions.moderate", "Community", "Moderate discussions"),
     capability("discussions.post", "Community", "Post in discussions"),
     capability("learning.access", "Learning", "Access assigned learning"),
+    capability("users.import", "Organisation", "Bulk-import users and enrolments from CSV"),
+    capability("courses.backup", "Courses", "Back up and restore courses"),
+    capability("lti.manage", "Organisation", "Register external LTI tools"),
 ];
 
 #[derive(Serialize)]

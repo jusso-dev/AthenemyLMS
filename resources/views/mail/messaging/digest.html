@@ -1,0 +1,18 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ text.heading }}</h1>
+    <p>{{ text.greeting }}</p>
+    <p>{{ text.intro }}</p>
+    {% for line in lines %}
+        <p><strong>{{ line.sender }}</strong><br>{{ line.excerpt }}</p>
+    {% endfor %}
+    {{ mail.button(text.action, inbox_url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        {{ text.footer }}
+    {% endcall %}
+{% endblock %}

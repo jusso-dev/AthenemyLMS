@@ -14,3 +14,5 @@ pub mod organizations;
 pub mod portal;
 pub mod scorm;
 pub mod social;
+pub mod messaging;
+pub mod lti;

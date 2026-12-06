@@ -1,0 +1,12 @@
+{
+    "mail": {
+        "greeting": "Hola, {name}:",
+        "digest": {
+            "subject": "Tienes {count} mensajes sin leer en Athenemy",
+            "heading": "Mensajes sin leer",
+            "intro": "Te han escrito mientras no estabas:",
+            "action": "Abrir mensajes",
+            "footer": "Recibes este correo porque los avisos de mensajes están activados. Puedes desactivarlos en tus preferencias de notificación."
+        }
+    }
+}
