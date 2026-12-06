@@ -1,14 +1,24 @@
-import { usePoll } from '@inertiajs/react';
-import { CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { Form, usePoll } from '@inertiajs/react';
+import { CheckCircle2, Clock, Sparkles, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { PaymentStatusBadge, type PaymentStatus } from '@/components/commerce/payment-status-badge';
-import { LinkButton } from '@/components/ui/button';
+import { Button, LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { formatMoney } from '@/lib/utils';
 
+interface Upsell {
+    course_id: number;
+    title: string;
+    headline: string;
+    price_cents: number;
+    list_price_cents: number;
+    currency: string;
+}
+
 interface Props {
+    upsell: Upsell | null;
     payment: {
         id: number;
         status: PaymentStatus;
@@ -20,7 +30,7 @@ interface Props {
     };
 }
 
-export default function Success({ payment }: Props) {
+export default function Success({ payment, upsell }: Props) {
     const pending = payment.status === 'pending';
     const { stop } = usePoll(2000, { only: ['payment'] }, { autoStart: pending });
 
@@ -96,6 +106,32 @@ export default function Success({ payment }: Props) {
                     )}
                 </CardContent>
             </Card>
+            {paid && upsell ? (
+                <Card className="mx-auto mt-6 max-w-xl border-gold">
+                    <CardHeader>
+                        <div className="flex items-center gap-2 text-sm font-medium text-gold">
+                            <Sparkles className="h-4 w-4" aria-hidden="true" /> Special offer
+                        </div>
+                        <CardTitle>{upsell.headline}</CardTitle>
+                        <CardDescription>
+                            Add <strong>{upsell.title}</strong> for {formatMoney(upsell.price_cents, upsell.currency)}
+                            {upsell.price_cents < upsell.list_price_cents
+                                ? ` (usually ${formatMoney(upsell.list_price_cents, upsell.currency)})`
+                                : ''}
+                            .
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Form action={`/checkout/${payment.id}/upsell`} method="post">
+                            {({ processing }) => (
+                                <Button type="submit" variant="gold" disabled={processing}>
+                                    {processing ? 'Starting checkout…' : `Add ${upsell.title}`}
+                                </Button>
+                            )}
+                        </Form>
+                    </CardContent>
+                </Card>
+            ) : null}
         </AppLayout>
     );
 }

@@ -3,8 +3,9 @@ use laravel::http::middleware::LimitUploads;
 use laravel::prelude::*;
 
 use crate::http::handlers::authoring::{
-    course_archives, course_duplicates, course_exports, course_imports, course_publications, courses, curriculum,
-    lesson_resources, lesson_videos, lessons, library, participants, sections, template_adoptions,
+    course_archives, course_assignments, course_duplicates, course_exports, course_imports, course_publications,
+    courses, curriculum, lesson_resources, lesson_videos, lessons, library, participants, progress_resets, sections,
+    template_adoptions, template_resets,
 };
 
 /// Routes owned by the `authoring` slice. Registered on the `web` group in `src/app.rs`.
@@ -54,5 +55,13 @@ pub fn routes(route: &mut Router) {
         route.get("/courses/{course}/participants", participants::index);
         route.post("/courses/{course}/participants", participants::store);
         route.put("/courses/{course}/participants/{enrollment}", participants::update);
+        route.post(
+            "/courses/{course}/participants/{enrollment}/progress-reset",
+            progress_resets::store,
+        );
+
+        route.put("/courses/{course}/assignment", course_assignments::update);
+        route.get("/courses/{course}/template-reset", template_resets::show);
+        route.post("/courses/{course}/template-reset", template_resets::store);
     });
 }

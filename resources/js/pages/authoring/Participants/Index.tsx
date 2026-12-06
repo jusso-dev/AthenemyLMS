@@ -220,6 +220,31 @@ export default function Participants({ course, participants, filters }: Props) {
                                                             </>
                                                         )}
                                                     </Form>
+                                                ) : null}
+                                                {editing === participant.id ? (
+                                                    <Form
+                                                        action={`${base}/${participant.id}/progress-reset`}
+                                                        method="post"
+                                                        className="mt-2 text-left"
+                                                        options={{ preserveScroll: true }}
+                                                        onBefore={() =>
+                                                            window.confirm(
+                                                                `Reset ${participant.name}'s progress? Their completion is cleared and any certificate is revoked.`,
+                                                            )
+                                                        }
+                                                        onSuccess={() => setEditing(null)}
+                                                    >
+                                                        {({ processing }) => (
+                                                            <Button
+                                                                type="submit"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                disabled={processing}
+                                                            >
+                                                                Reset progress
+                                                            </Button>
+                                                        )}
+                                                    </Form>
                                                 ) : (
                                                     <Button
                                                         size="sm"

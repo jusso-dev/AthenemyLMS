@@ -18,7 +18,18 @@ interface Quote {
     coupon_code: string | null;
 }
 
+interface Offer {
+    course_id: number;
+    title: string;
+    slug: string;
+    headline: string;
+    price_cents: number;
+    list_price_cents: number;
+    currency: string;
+}
+
 interface Props {
+    bump: Offer | null;
     product: { title: string; slug: string; subtitle: string | null; thumbnail_url: string | null };
     kind: 'course' | 'bundle';
     action: string;
@@ -31,6 +42,7 @@ interface Props {
 }
 
 export default function Checkout({
+    bump,
     product,
     kind,
     action,
@@ -42,7 +54,10 @@ export default function Checkout({
     simulated,
 }: Props) {
     const [coupon, setCoupon] = useState(quote.coupon_code ?? '');
-    const free = quote.amount_cents === 0;
+    const [addBump, setAddBump] = useState(false);
+    const bumpCents = bump && addBump ? bump.price_cents : 0;
+    const total = quote.amount_cents + bumpCents;
+    const free = total === 0;
     const blocked = !free && !payments_available;
 
     function applyCoupon() {
@@ -110,10 +125,16 @@ export default function Checkout({
                                     </dd>
                                 </div>
                             ) : null}
+                            {bumpCents > 0 && bump ? (
+                                <div className="flex justify-between">
+                                    <dt className="text-muted-foreground">{bump.title}</dt>
+                                    <dd className="tabular-nums">{formatMoney(bumpCents, bump.currency)}</dd>
+                                </div>
+                            ) : null}
                             <div className="flex justify-between border-t pt-2 text-base font-semibold">
                                 <dt>Total</dt>
                                 <dd className="tabular-nums" data-testid="checkout-total">
-                                    {formatMoney(quote.amount_cents, quote.currency)}
+                                    {formatMoney(total, quote.currency)}
                                 </dd>
                             </div>
                         </dl>
@@ -137,6 +158,29 @@ export default function Checkout({
                             </Field>
                         </div>
 
+                        {bump && !already_enrolled ? (
+                            <div className="rounded-md border border-dashed border-gold bg-accent/40 p-3 text-sm">
+                                <label className="flex cursor-pointer items-start gap-2">
+                                    <input
+                                        type="checkbox"
+                                        className="mt-1 h-4 w-4"
+                                        checked={addBump}
+                                        onChange={(event) => setAddBump(event.target.checked)}
+                                        aria-describedby="bump-detail"
+                                    />
+                                    <span>
+                                        <strong>{bump.headline}</strong>
+                                        <span id="bump-detail" className="block text-muted-foreground">
+                                            Add {bump.title} for {formatMoney(bump.price_cents, bump.currency)}
+                                            {bump.price_cents < bump.list_price_cents
+                                                ? ` (usually ${formatMoney(bump.list_price_cents, bump.currency)})`
+                                                : ''}
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        ) : null}
+
                         {blocked ? (
                             <div
                                 role="alert"
@@ -158,7 +202,7 @@ export default function Checkout({
                             <Form
                                 action={action}
                                 method="post"
-                                transform={(data) => ({ ...data, coupon_code: coupon })}
+                                transform={(data) => ({ ...data, coupon_code: coupon, add_bump: addBump })}
                             >
                                 {({ processing, errors }) => (
                                     <div className="grid gap-2">
@@ -178,7 +222,7 @@ export default function Checkout({
                                                 ? 'Starting checkout…'
                                                 : free
                                                   ? 'Enrol now'
-                                                  : `Pay ${formatMoney(quote.amount_cents, quote.currency)}`}
+                                                  : `Pay ${formatMoney(total, quote.currency)}`}
                                         </Button>
                                         <p className="text-center text-xs text-muted-foreground">
                                             {free

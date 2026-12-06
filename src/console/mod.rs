@@ -2,7 +2,8 @@ mod inspire;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::jobs::automations::{DispatchLearningEvents, DueDateReminders, RetryDueWork, ScanInactivity};
+use crate::jobs::automations::{DispatchLearningEvents, DueDateReminders, OverdueScan, RetryDueWork, ScanInactivity};
+use crate::jobs::commerce::ReleaseExpiredCouponHolds;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -12,4 +13,6 @@ fn schedule(schedule: &mut Schedule) {
     schedule.job(RetryDueWork).every_minute();
     schedule.job(ScanInactivity).daily_at("02:00");
     schedule.job(DueDateReminders).daily_at("07:00");
+    schedule.job(OverdueScan).daily_at("07:30");
+    schedule.job(ReleaseExpiredCouponHolds).hourly();
 }

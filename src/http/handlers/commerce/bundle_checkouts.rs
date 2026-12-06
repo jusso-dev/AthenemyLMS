@@ -2,9 +2,11 @@ use laravel::inertia::{self, HttpResponse, Page, props};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::actions::commerce::checkout::{self, Product};
+use laravel::validation::ValidRequest;
+
+use crate::actions::commerce::checkout::{self, Extras, Product};
 use crate::http::handlers::commerce::checkouts::{CheckoutQuery, StartCheckout};
-use crate::http::handlers::commerce::{begin, owns_all};
+use crate::http::handlers::commerce::{begin, owns_all, referrer};
 use crate::models::{CourseBundle, Organization, User};
 
 #[derive(Deserialize)]
@@ -61,6 +63,7 @@ pub async fn show(
             already_enrolled => owns_all(&user, &product).await?,
             payments_available => checkout::payments_available(),
             simulated => checkout::simulated_payments_enabled(),
+            bump => None::<()>,
         },
     ))
 }
@@ -68,17 +71,21 @@ pub async fn show(
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     Params(path): Params<BundlePath>,
-    Valid(input): Valid<StartCheckout>,
+    input: ValidRequest<StartCheckout>,
 ) -> laravel::Result<HttpResponse> {
-    let (_, bundle) = published_bundle(&path).await?;
+    let (organization, bundle) = published_bundle(&path).await?;
     let product = Product::Bundle(Box::new(bundle));
     if owns_all(&user, &product).await? {
         return inertia::location("/dashboard/my-courses");
     }
 
     let quote = checkout::quote(&product, input.coupon_code.as_deref()).await?;
+    let extras = Extras {
+        affiliate: referrer(input.request(), &user, Some(organization.id)).await?,
+        ..Extras::default()
+    };
 
-    begin(&user, &product, &quote).await
+    begin(&user, &product, &quote, &extras).await
 }
 
 async fn published_bundle(path: &BundlePath) -> laravel::Result<(Organization, CourseBundle)> {

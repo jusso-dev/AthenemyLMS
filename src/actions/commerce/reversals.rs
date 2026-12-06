@@ -3,7 +3,7 @@ use laravel::db;
 use laravel::model::update;
 use serde_json::{Value, json};
 
-use crate::actions::commerce::checkout::Product;
+use crate::actions::commerce::checkout::{self, Product};
 use crate::actions::commerce::payments;
 use crate::actions::events::{self, NewEvent};
 use crate::models::{Course, Enrollment, EnrollmentStatus, Payment, PaymentStatus};
@@ -90,7 +90,11 @@ pub async fn apply(
         let status = status_for(payment.amount_cents, refunded, dispute_status.as_deref());
         let was_disputed = payment.status == PaymentStatus::Disputed;
         let product = Product::for_payment(&payment).await?;
-        let courses = product.courses().await?;
+        let courses = if payment.subscription_id.is_some() {
+            Vec::new()
+        } else {
+            checkout::payment_courses(&payment).await?
+        };
         let suspended = match status {
             PaymentStatus::Refunded => revoke(&payment, &courses, EnrollmentStatus::Refunded).await?,
             PaymentStatus::Disputed => revoke(&payment, &courses, EnrollmentStatus::Suspended).await?,
@@ -202,7 +206,7 @@ async fn other_purchase_grants(payment: &Payment, course_id: i64) -> laravel::Re
     let count = db::query!(
         "SELECT COUNT(*) FROM payments p
          WHERE p.id <> {payment_id} AND p.user_id = {user_id} AND p.status IN ({paid}, {partially})
-           AND (p.course_id = {course_id}
+           AND (p.course_id = {course_id} OR p.bump_course_id = {course_id}
                 OR p.bundle_id IN (SELECT course_bundle_id FROM course_bundle_items WHERE course_id = {course_id}))"
     )
     .scalar::<i64>()

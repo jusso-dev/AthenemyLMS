@@ -3,11 +3,12 @@ use laravel::mail;
 use laravel::model::update;
 use serde_json::{Value, json};
 
-use crate::actions::commerce::checkout::Product;
-use crate::actions::enrollments;
+use crate::actions::commerce::checkout::{self, Product};
+use crate::actions::commerce::{affiliates, redemptions};
 use crate::actions::events::{self, NewEvent};
+use crate::actions::{confirmations, enrollments};
 use crate::mail::commerce::PurchaseReceipt;
-use crate::models::{CommerceCoupon, Payment, PaymentStatus, User};
+use crate::models::{Payment, PaymentStatus, User};
 
 /// Marks a pending purchase paid and grants access; replays are no-ops.
 pub async fn fulfil(payment_id: i64, stripe_payment_id: Option<String>, raw_event: Value) -> laravel::Result<bool> {
@@ -27,10 +28,8 @@ pub async fn fulfil(payment_id: i64, stripe_payment_id: Option<String>, raw_even
         .await?;
 
         grant_access(&payment).await?;
-
-        if let Some(coupon_id) = payment.coupon_id {
-            update!(CommerceCoupon::query().filter(CommerceCoupon::id.eq(coupon_id)) { redemption_count += 1 }).await?;
-        }
+        redemptions::confirm(&payment).await?;
+        affiliates::credit(&mut payment).await?;
 
         let product = Product::for_payment(&payment).await?;
         events::record(NewEvent {
@@ -44,6 +43,8 @@ pub async fn fulfil(payment_id: i64, stripe_payment_id: Option<String>, raw_even
                 "currency": payment.currency,
                 "product": product.title(),
                 "bundle_id": payment.bundle_id,
+                "subscription_id": payment.subscription_id,
+                "affiliate_id": payment.affiliate_id,
             }),
             idempotency_key: Some(format!("payment.succeeded:{}", payment.id)),
         })
@@ -54,16 +55,19 @@ pub async fn fulfil(payment_id: i64, stripe_payment_id: Option<String>, raw_even
     .await?;
 
     send_receipt(payment_id).await?;
+    confirmations::send_for_payment(payment_id).await?;
 
     Ok(fulfilled)
 }
 
-/// Marks a pending purchase failed after an expired or declined checkout.
+/// Marks a pending purchase failed after an expired, declined, or cancelled checkout, giving
+/// back the coupon use it held.
 pub async fn fail(payment_id: i64) -> laravel::Result<()> {
     update!(Payment::query().filter(Payment::id.eq(payment_id) & Payment::status.eq(PaymentStatus::Pending)) {
         status: PaymentStatus::Failed,
     })
     .await?;
+    redemptions::release(payment_id).await?;
 
     Ok(())
 }
@@ -86,7 +90,7 @@ pub async fn send_receipt(payment_id: i64) -> laravel::Result<()> {
         let payment = Payment::find_or_fail(payment_id).await?;
         let user = User::find_or_fail(payment.user_id).await?;
         let product = Product::for_payment(&payment).await?;
-        let courses = product.courses().await?;
+        let courses = checkout::payment_courses(&payment).await?;
 
         mail::to(&user)
             .queue(PurchaseReceipt::new(&payment, &user, &product, &courses))
@@ -106,10 +110,12 @@ pub async fn locked(payment_id: i64) -> laravel::Result<Option<Payment>> {
 }
 
 async fn grant_access(payment: &Payment) -> laravel::Result<()> {
+    if payment.subscription_id.is_some() {
+        return Ok(());
+    }
     let user = User::find_or_fail(payment.user_id).await?;
-    let product = Product::for_payment(payment).await?;
 
-    for course in product.courses().await? {
+    for course in checkout::payment_courses(payment).await? {
         enrollments::enroll(&user, &course, "payment").await?;
     }
 

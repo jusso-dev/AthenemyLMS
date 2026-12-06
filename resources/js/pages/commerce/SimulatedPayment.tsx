@@ -1,4 +1,4 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { FlaskConical } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -37,9 +37,18 @@ export default function SimulatedPayment({ payment, cancel_url }: Props) {
                             </Button>
                         )}
                     </Form>
-                    <Link href={cancel_url} className="text-center text-sm text-primary hover:underline">
-                        Cancel
-                    </Link>
+                    <Form action={`/checkout/${payment.id}/cancellation`} method="post" className="text-center">
+                        {({ processing }) => (
+                            <button
+                                type="submit"
+                                disabled={processing}
+                                className="text-sm text-primary hover:underline"
+                                data-cancel-url={cancel_url}
+                            >
+                                Cancel and release coupon
+                            </button>
+                        )}
+                    </Form>
                 </CardContent>
             </Card>
         </AppLayout>

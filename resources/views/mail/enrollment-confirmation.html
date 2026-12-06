@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>You're enrolled, {{ name }}</h1>
+    <p>
+        {% if payment_id %}Order #{{ payment_id }} is confirmed and your access is ready.{% else %}Your access is ready.{% endif %}
+    </p>
+
+    <ul>
+        {% for course in courses %}
+            <li><a href="{{ course.url }}">{{ course.title }}</a></li>
+        {% endfor %}
+    </ul>
+
+    {{ mail.button("Go to my courses", dashboard_url) }}
+{% endblock %}

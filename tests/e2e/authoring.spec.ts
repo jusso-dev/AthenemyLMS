@@ -76,6 +76,32 @@ test.describe('instructor authoring journeys', () => {
         await expect(page).toHaveURL(/\/dashboard\/courses\/[^/]+\/(edit|curriculum)/);
     });
 
+    test('academy admin adopts a required library course and current members are auto-enrolled', async ({ page }) => {
+        test.setTimeout(120_000);
+        await login(page, users.admin);
+        await page.goto('/dashboard/library?q=Password');
+        await page.getByRole('button', { name: 'Use template' }).first().click();
+        await page.getByLabel('Create for').selectOption({ label: 'Athenemy Academy' });
+        await page.getByLabel('Required for targeted members').check();
+        await page.getByLabel('Enrol current members now').check();
+        await page.getByLabel('Members', { exact: true }).check();
+        await page.getByLabel('Due (days after enrolment)').fill('14');
+        await page.getByRole('button', { name: 'Create draft course' }).click();
+        await expect(page).toHaveURL(/\/dashboard\/courses\/[^/]+\/edit/);
+        await expect(page.getByText(/member\(s\) enrolled/)).toBeVisible();
+        const base = page.url().replace(/\/edit.*$/, '');
+
+        await page.goto(`${base}/participants`);
+        await expect(page.getByText(users.student.email).first()).toBeVisible();
+        await expect(page.getByText(users.instructor.email)).toHaveCount(0);
+
+        // Archive so repeated runs can adopt the template again.
+        await page.goto(`${base}/edit`);
+        page.once('dialog', (dialog) => dialog.accept());
+        await page.getByRole('button', { name: 'Archive' }).click();
+        await expect(page.getByRole('button', { name: /Restore as draft/ })).toBeVisible();
+    });
+
     test('instructor manually enrols an existing learner', async ({ page }) => {
         const learner = await register(page, 'Manual Enrolee', `${unique('me')}@example.test`);
         await logout(page);

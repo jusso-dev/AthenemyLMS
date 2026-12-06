@@ -1,4 +1,5 @@
 pub mod course_archives;
+pub mod course_assignments;
 pub mod course_duplicates;
 pub mod course_exports;
 pub mod course_imports;
@@ -10,8 +11,10 @@ pub mod lesson_videos;
 pub mod lessons;
 pub mod library;
 pub mod participants;
+pub mod progress_resets;
 pub mod sections;
 pub mod template_adoptions;
+pub mod template_resets;
 
 use laravel::time::{Timestamp, civil::Date};
 

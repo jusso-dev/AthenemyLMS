@@ -2,11 +2,12 @@ import { Form, Link } from '@inertiajs/react';
 import { BookOpen, Clock, LibraryBig, ListChecks, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { AssignmentFields } from '@/components/authoring/assignment-fields';
 import type { OrganizationOption } from '@/components/authoring/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox, Field, Input, InputError, Select } from '@/components/ui/form';
+import { Field, Input, InputError, Select } from '@/components/ui/form';
 import { EmptyState, PageHeader } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
@@ -181,19 +182,11 @@ export default function Library({ templates, categories, organizations, filters 
                                                     </Select>
                                                 </Field>
                                                 {organizations.length > 0 ? (
-                                                    <div className="grid gap-2">
-                                                        <Checkbox
-                                                            name="required"
-                                                            value="1"
-                                                            defaultChecked={template.required_suggestion}
-                                                            label="Required for organisation members"
-                                                        />
-                                                        <Checkbox
-                                                            name="auto_enroll_future_members"
-                                                            value="1"
-                                                            label="Auto-enrol members who join later"
-                                                        />
-                                                    </div>
+                                                    <AssignmentFields
+                                                        prefix={`adopt-${template.id}`}
+                                                        defaults={{ required: template.required_suggestion }}
+                                                        errors={errors}
+                                                    />
                                                 ) : null}
                                                 <InputError
                                                     message={

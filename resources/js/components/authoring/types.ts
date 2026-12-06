@@ -28,6 +28,12 @@ export interface Course {
     archived_at: string | null;
     source_template_id: string | null;
     source_template_version: number | null;
+    required_for_members?: boolean;
+    auto_enroll_members?: boolean;
+    auto_enroll_future_members?: boolean;
+    required_due_days?: number | null;
+    target_roles?: string[];
+    target_cohort_ids?: number[];
     updated_at: string;
 }
 

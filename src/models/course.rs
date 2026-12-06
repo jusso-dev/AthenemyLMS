@@ -71,6 +71,10 @@ pub struct Course {
     #[default]
     pub auto_enroll_future_members: bool,
     pub required_due_days: Option<i32>,
+    #[default]
+    pub target_roles: serde_json::Value,
+    #[default]
+    pub target_cohort_ids: serde_json::Value,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

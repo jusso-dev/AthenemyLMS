@@ -5,6 +5,7 @@ pub mod authoring;
 pub mod automations;
 pub mod commerce;
 pub mod completion_hook;
+pub mod confirmations;
 pub mod developer;
 pub mod enrollments;
 pub mod events;

@@ -2,7 +2,7 @@ use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::HandleInertiaRequests;
+use crate::http::middleware::{HandleInertiaRequests, capture_referral};
 use crate::models::User;
 use crate::routes;
 use crate::services::smtp::{SmtpConfig, SmtpTransport};
@@ -50,6 +50,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
+                web.append(capture_referral);
             });
         })
 }

@@ -35,6 +35,8 @@ pub struct Enrollment {
     pub due_at: Option<Timestamp>,
     pub completed_at: Option<Timestamp>,
     pub last_accessed_at: Option<Timestamp>,
+    pub confirmation_sent_at: Option<Timestamp>,
+    pub progress_reset_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

@@ -1,7 +1,8 @@
 import { Form } from '@inertiajs/react';
-import { CreditCard, ExternalLink } from 'lucide-react';
+import { CreditCard, ExternalLink, Repeat } from 'lucide-react';
 
 import { PaymentStatusBadge, type PaymentStatus } from '@/components/commerce/payment-status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, PageHeader, Table, Td, Th } from '@/components/ui/misc';
@@ -18,7 +19,38 @@ interface Purchase {
     created_at: string;
 }
 
-export default function Billing({ purchases, portal_available }: { purchases: Purchase[]; portal_available: boolean }) {
+interface SubscriptionRow {
+    id: number;
+    plan: string;
+    status: 'trialing' | 'active' | 'past_due' | 'unpaid' | 'paused' | 'canceled' | 'incomplete_expired';
+    price_cents: number;
+    currency: string;
+    interval: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+    simulated: boolean;
+    courses: string[];
+}
+
+const subscriptionLabels: Record<SubscriptionRow['status'], string> = {
+    trialing: 'Trial',
+    active: 'Active',
+    past_due: 'Payment failed — access paused',
+    unpaid: 'Unpaid — access paused',
+    paused: 'Paused',
+    canceled: 'Cancelled',
+    incomplete_expired: 'Expired',
+};
+
+export default function Billing({
+    purchases,
+    subscriptions,
+    portal_available,
+}: {
+    purchases: Purchase[];
+    subscriptions: SubscriptionRow[];
+    portal_available: boolean;
+}) {
     return (
         <AppLayout title="Billing">
             <PageHeader title="Billing" description="Your purchases, receipts and payment methods." />
@@ -47,6 +79,75 @@ export default function Billing({ purchases, portal_available }: { purchases: Pu
                         )}
                     </CardContent>
                 </Card>
+
+                {subscriptions.length > 0 ? (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <Repeat className="h-4 w-4 text-gold" aria-hidden="true" /> Subscriptions
+                            </CardTitle>
+                            <CardDescription>Manage payment methods or cancel in the billing portal.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="grid gap-3">
+                            {subscriptions.map((subscription) => {
+                                const live = subscription.status === 'active' || subscription.status === 'trialing';
+                                return (
+                                    <div
+                                        key={subscription.id}
+                                        className="flex flex-wrap items-start justify-between gap-3 rounded-md border p-3 text-sm"
+                                    >
+                                        <div className="grid gap-1">
+                                            <div className="flex flex-wrap items-center gap-2 font-medium">
+                                                {subscription.plan}
+                                                <Badge variant={live ? 'success' : 'warning'}>
+                                                    {subscriptionLabels[subscription.status]}
+                                                </Badge>
+                                            </div>
+                                            <span className="text-muted-foreground">
+                                                {formatMoney(subscription.price_cents, subscription.currency)} /{' '}
+                                                {subscription.interval}
+                                                {subscription.current_period_end && live
+                                                    ? ` · ${subscription.cancel_at_period_end ? 'ends' : 'renews'} ${formatDate(subscription.current_period_end)}`
+                                                    : ''}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                Includes: {subscription.courses.join(', ') || 'no courses yet'}
+                                            </span>
+                                        </div>
+                                        {subscription.simulated && live ? (
+                                            <Form action={`/subscriptions/simulate/${subscription.id}`} method="delete">
+                                                {({ processing }) => (
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={processing}
+                                                    >
+                                                        Cancel subscription
+                                                    </Button>
+                                                )}
+                                            </Form>
+                                        ) : portal_available ? (
+                                            <Form action="/billing/portal" method="post">
+                                                {({ processing }) => (
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={processing}
+                                                    >
+                                                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                                                        Manage subscription
+                                                    </Button>
+                                                )}
+                                            </Form>
+                                        ) : null}
+                                    </div>
+                                );
+                            })}
+                        </CardContent>
+                    </Card>
+                ) : null}
 
                 {purchases.length === 0 ? (
                     <EmptyState

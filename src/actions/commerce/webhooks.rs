@@ -1,8 +1,10 @@
 use serde_json::Value;
 
+use laravel::time::Timestamp;
+
 use crate::actions::commerce::stripe::Event;
-use crate::actions::commerce::{payments, reversals};
-use crate::models::Payment;
+use crate::actions::commerce::{payments, reversals, subscriptions};
+use crate::models::{Payment, Subscription, SubscriptionStatus};
 
 #[derive(Debug, thiserror::Error)]
 #[error("the payment for this Stripe event has not been recorded yet")]
@@ -17,6 +19,11 @@ pub async fn handle(event: &Event) -> laravel::Result<()> {
     match event.kind.as_str() {
         "checkout.session.completed" | "checkout.session.async_payment_succeeded" => checkout_completed(event).await,
         "checkout.session.async_payment_failed" | "checkout.session.expired" => checkout_failed(event).await,
+        "customer.subscription.created" | "customer.subscription.updated" | "customer.subscription.deleted" => {
+            subscription_changed(event).await
+        }
+        "invoice.paid" => invoice_paid(event).await,
+        "invoice.payment_failed" => invoice_failed(event).await,
         "charge.refunded" => charge_refunded(event).await,
         "charge.dispute.created" | "charge.dispute.updated" | "charge.dispute.closed" => dispute_changed(event).await,
         _ => Ok(()),
@@ -25,6 +32,9 @@ pub async fn handle(event: &Event) -> laravel::Result<()> {
 
 async fn checkout_completed(event: &Event) -> laravel::Result<()> {
     let session = event.object();
+    if text(session, "mode") == Some("subscription") {
+        return subscription_checkout_completed(session).await;
+    }
     let Some(payment) = payment_for_session(session).await? else {
         return Ok(());
     };
@@ -42,6 +52,144 @@ async fn checkout_completed(event: &Event) -> laravel::Result<()> {
     .await?;
 
     Ok(())
+}
+
+/// Links the Stripe subscription to ours; access follows from the subscription events.
+async fn subscription_checkout_completed(session: &Value) -> laravel::Result<()> {
+    let Some(subscription) = subscription_for_metadata(&session["metadata"]).await? else {
+        return Ok(());
+    };
+    if text(&session["metadata"], "user_id") != Some(subscription.user_id.to_string().as_str()) {
+        return Err(laravel::Error::new(422, SessionMismatch));
+    }
+    let Some(stripe_id) = text(session, "subscription") else {
+        return Ok(());
+    };
+    if subscription.stripe_subscription_id.is_none() {
+        let mut subscription = subscription;
+        laravel::model::update!(subscription {
+            stripe_subscription_id: Some(stripe_id.to_owned())
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn subscription_changed(event: &Event) -> laravel::Result<()> {
+    let object = event.object();
+    let Some(stripe_id) = text(object, "id") else {
+        return Ok(());
+    };
+    let Some(subscription) = subscription_for_stripe(stripe_id, &object["metadata"]).await? else {
+        return Ok(());
+    };
+    let status = if event.kind == "customer.subscription.deleted" {
+        SubscriptionStatus::Canceled
+    } else {
+        SubscriptionStatus::from_stripe(text(object, "status").unwrap_or_default())
+    };
+
+    subscriptions::apply(
+        subscription.id,
+        subscriptions::Change {
+            stripe_subscription_id: Some(stripe_id.to_owned()),
+            status,
+            current_period_end: period_end(object),
+            cancel_at_period_end: object["cancel_at_period_end"].as_bool().unwrap_or(false)
+                || object["cancel_at"].as_i64().is_some(),
+            created: event.created,
+        },
+    )
+    .await
+}
+
+async fn invoice_paid(event: &Event) -> laravel::Result<()> {
+    let invoice = event.object();
+    let Some(subscription) = subscription_for_invoice(invoice).await? else {
+        return Ok(());
+    };
+    let Some(invoice_id) = text(invoice, "id") else {
+        return Ok(());
+    };
+
+    subscriptions::record_invoice(
+        subscription.id,
+        invoice_id,
+        number(invoice, "amount_paid"),
+        text(invoice, "currency").unwrap_or("usd"),
+        event.summary(),
+    )
+    .await
+}
+
+async fn invoice_failed(event: &Event) -> laravel::Result<()> {
+    let Some(subscription) = subscription_for_invoice(event.object()).await? else {
+        return Ok(());
+    };
+
+    subscriptions::invoice_failed(subscription.id, event.created).await
+}
+
+/// Our subscription for a Stripe subscription id, falling back to the id we put in its metadata.
+/// Retryable when Stripe's id has not been linked yet but the metadata names a subscription.
+async fn subscription_for_stripe(stripe_id: &str, metadata: &Value) -> laravel::Result<Option<Subscription>> {
+    if let Some(subscription) = Subscription::query()
+        .filter(Subscription::stripe_subscription_id.eq(stripe_id))
+        .first()
+        .await?
+    {
+        return Ok(Some(subscription));
+    }
+
+    let Some(subscription) = subscription_for_metadata(metadata).await? else {
+        return Ok(None);
+    };
+    match subscription.stripe_subscription_id.as_deref() {
+        Some(linked) if linked != stripe_id => Err(laravel::Error::new(422, SessionMismatch)),
+        _ => Ok(Some(subscription)),
+    }
+}
+
+async fn subscription_for_metadata(metadata: &Value) -> laravel::Result<Option<Subscription>> {
+    let Some(id) = text(metadata, "subscription_id").and_then(|id| id.parse::<i64>().ok()) else {
+        return Ok(None);
+    };
+
+    Subscription::find(id)
+        .await?
+        .ok_or_else(|| laravel::Error::new(503, PaymentNotReady))
+        .map(Some)
+}
+
+/// Invoices name their subscription at `parent.subscription_details` (current API) or at the
+/// top level (older API versions)...
+async fn subscription_for_invoice(invoice: &Value) -> laravel::Result<Option<Subscription>> {
+    let details = &invoice["parent"]["subscription_details"];
+    let Some(stripe_id) = text(details, "subscription").or_else(|| text(invoice, "subscription")) else {
+        return Ok(None);
+    };
+    let metadata = if details["metadata"].is_object() {
+        &details["metadata"]
+    } else {
+        &invoice["subscription_details"]["metadata"]
+    };
+
+    subscription_for_stripe(stripe_id, metadata).await
+}
+
+/// `current_period_end` lives on subscription items in current API versions...
+fn period_end(subscription: &Value) -> Option<Timestamp> {
+    subscription["items"]["data"]
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .filter_map(|item| item["current_period_end"].as_i64())
+                .max()
+        })
+        .or_else(|| subscription["current_period_end"].as_i64())
+        .and_then(|seconds| Timestamp::from_second(seconds).ok())
 }
 
 async fn checkout_failed(event: &Event) -> laravel::Result<()> {

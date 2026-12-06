@@ -1,26 +1,36 @@
 use laravel::config::app::Environment;
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::validation::invalid;
 
-use crate::actions::commerce::{payments, stripe};
+use crate::actions::commerce::{payments, redemptions, stripe, subscriptions};
 use crate::config::stripe::Stripe;
 use crate::models::{
-    CommerceCoupon, Course, CourseBundle, CourseBundleItem, DiscountType, Payment, PaymentStatus, User,
+    Affiliate, CommerceCoupon, Course, CourseBundle, CourseBundleItem, DiscountType, Payment, PaymentStatus,
+    Subscription, SubscriptionPlan, User,
 };
 
-/// Something a learner can buy: a single course or a bundle of courses.
+/// Something a learner can buy: a single course, a bundle of courses, or a subscription plan
+/// (whose payments are its invoices).
 #[derive(Clone)]
 pub enum Product {
     Course(Box<Course>),
     Bundle(Box<CourseBundle>),
+    Plan(Box<SubscriptionPlan>),
 }
 
 impl Product {
     pub async fn for_payment(payment: &Payment) -> laravel::Result<Self> {
-        match (payment.course_id, payment.bundle_id) {
-            (Some(course_id), _) => Ok(Self::Course(Box::new(Course::find_or_fail(course_id).await?))),
-            (None, Some(bundle_id)) => Ok(Self::Bundle(Box::new(CourseBundle::find_or_fail(bundle_id).await?))),
-            (None, None) => Err(laravel::Error::msg(format!("payment {} has no product", payment.id))),
+        match (payment.course_id, payment.bundle_id, payment.subscription_id) {
+            (Some(course_id), _, _) => Ok(Self::Course(Box::new(Course::find_or_fail(course_id).await?))),
+            (None, Some(bundle_id), _) => Ok(Self::Bundle(Box::new(CourseBundle::find_or_fail(bundle_id).await?))),
+            (None, None, Some(subscription_id)) => {
+                let subscription = Subscription::find_or_fail(subscription_id).await?;
+                Ok(Self::Plan(Box::new(
+                    SubscriptionPlan::find_or_fail(subscription.subscription_plan_id).await?,
+                )))
+            }
+            (None, None, None) => Err(laravel::Error::msg(format!("payment {} has no product", payment.id))),
         }
     }
 
@@ -28,6 +38,7 @@ impl Product {
         match self {
             Self::Course(course) => course.organization_id,
             Self::Bundle(bundle) => Some(bundle.organization_id),
+            Self::Plan(plan) => Some(plan.organization_id),
         }
     }
 
@@ -35,6 +46,7 @@ impl Product {
         match self {
             Self::Course(course) => &course.title,
             Self::Bundle(bundle) => &bundle.title,
+            Self::Plan(plan) => &plan.title,
         }
     }
 
@@ -42,6 +54,7 @@ impl Product {
         match self {
             Self::Course(course) => course.subtitle.as_deref(),
             Self::Bundle(bundle) => bundle.description.as_deref(),
+            Self::Plan(plan) => plan.description.as_deref(),
         }
     }
 
@@ -49,6 +62,7 @@ impl Product {
         match self {
             Self::Course(course) => course.price_cents,
             Self::Bundle(bundle) => bundle.price_cents,
+            Self::Plan(plan) => plan.price_cents,
         }
     }
 
@@ -56,6 +70,7 @@ impl Product {
         match self {
             Self::Course(course) => &course.currency,
             Self::Bundle(bundle) => &bundle.currency,
+            Self::Plan(plan) => &plan.currency,
         }
     }
 
@@ -63,6 +78,7 @@ impl Product {
         match self {
             Self::Course(course) => Ok(vec![(**course).clone()]),
             Self::Bundle(bundle) => bundle_courses(bundle.id).await,
+            Self::Plan(plan) => subscriptions::plan_courses(plan).await,
         }
     }
 
@@ -70,8 +86,22 @@ impl Product {
         match self {
             Self::Course(course) => ("course", course.id),
             Self::Bundle(bundle) => ("bundle", bundle.id),
+            Self::Plan(plan) => ("plan", plan.id),
         }
     }
+}
+
+/// Every course a payment grants: its product's courses plus any order-bump course.
+pub async fn payment_courses(payment: &Payment) -> laravel::Result<Vec<Course>> {
+    let mut courses = Product::for_payment(payment).await?.courses().await?;
+    if let Some(bump_id) = payment.bump_course_id
+        && !courses.iter().any(|course| course.id == bump_id)
+        && let Some(bump) = Course::find(bump_id).await?
+    {
+        courses.push(bump);
+    }
+
+    Ok(courses)
 }
 
 pub async fn bundle_courses(bundle_id: i64) -> laravel::Result<Vec<Course>> {
@@ -142,6 +172,21 @@ pub async fn price(product: &Product, coupon_code: Option<&str>) -> laravel::Res
     Ok(Ok(quote))
 }
 
+/// An optional add-on course bought with the main product at a funnel price.
+#[derive(Clone)]
+pub struct Bump {
+    pub course: Course,
+    pub price_cents: i32,
+}
+
+/// Funnel and attribution details that ride along with a checkout.
+#[derive(Clone, Default)]
+pub struct Extras {
+    pub bump: Option<Bump>,
+    pub affiliate: Option<Affiliate>,
+    pub upsell_of_payment_id: Option<i64>,
+}
+
 pub enum Outcome {
     /// Nothing left to pay; access was granted immediately.
     Fulfilled(Payment),
@@ -151,30 +196,42 @@ pub enum Outcome {
     Simulated(Payment),
 }
 
-/// Persists the expected purchase and starts payment for it.
-pub async fn start(user: &User, product: &Product, quote: &Quote) -> laravel::Result<Outcome> {
+/// Persists the expected purchase, holds its coupon, and starts payment for it.
+pub async fn start(user: &User, product: &Product, quote: &Quote, extras: &Extras) -> laravel::Result<Outcome> {
     let app_config = laravel::config();
     let config = app_config.section::<Stripe>();
     let simulated = simulated_payments_enabled();
+    let bump_cents = extras.bump.as_ref().map_or(0, |bump| bump.price_cents.max(0));
+    let amount_cents = quote.amount_cents + bump_cents;
 
-    if quote.amount_cents > 0 && !simulated && config.secret_key().is_none() {
+    if amount_cents > 0 && !simulated && config.secret_key().is_none() {
         laravel::abort!(503, "Payments are not configured.");
     }
 
     let (product_kind, product_id) = product.metadata();
-    let payment = create!(Payment {
-        user_id: user.id,
-        course_id: (product_kind == "course").then_some(product_id),
-        bundle_id: (product_kind == "bundle").then_some(product_id),
-        coupon_id: quote.coupon_id,
-        amount_cents: quote.amount_cents,
-        discount_cents: quote.discount_cents,
-        currency: quote.currency.as_str(),
-        status: PaymentStatus::Pending,
+    let payment = db::transaction(async |_| {
+        let payment = create!(Payment {
+            user_id: user.id,
+            course_id: (product_kind == "course").then_some(product_id),
+            bundle_id: (product_kind == "bundle").then_some(product_id),
+            coupon_id: quote.coupon_id,
+            amount_cents,
+            discount_cents: quote.discount_cents,
+            currency: quote.currency.as_str(),
+            status: PaymentStatus::Pending,
+            bump_course_id: extras.bump.as_ref().map(|bump| bump.course.id),
+            bump_amount_cents: bump_cents,
+            upsell_of_payment_id: extras.upsell_of_payment_id,
+            affiliate_id: extras.affiliate.as_ref().map(|affiliate| affiliate.id),
+        })
+        .await?;
+        redemptions::reserve(&payment).await?;
+
+        Ok(payment)
     })
     .await?;
 
-    if quote.amount_cents == 0 {
+    if amount_cents == 0 {
         payments::fulfil(payment.id, None, serde_json::json!({ "type": "coupon.full_discount" })).await?;
         return Ok(Outcome::Fulfilled(Payment::find_or_fail(payment.id).await?));
     }
@@ -183,7 +240,7 @@ pub async fn start(user: &User, product: &Product, quote: &Quote) -> laravel::Re
         return Ok(Outcome::Simulated(payment));
     }
 
-    let session = stripe_session(config, user, product, &payment).await?;
+    let session = stripe_session(config, user, product, &payment, extras).await?;
     let mut payment = payment;
     update!(payment {
         stripe_session_id: Some(session.id)
@@ -198,6 +255,7 @@ async fn stripe_session(
     user: &User,
     product: &Product,
     payment: &Payment,
+    extras: &Extras,
 ) -> laravel::Result<stripe::CheckoutSession> {
     let customer = customer_for(config, user).await?;
     let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
@@ -211,7 +269,11 @@ async fn stripe_session(
             product: product.metadata(),
             name: product.title(),
             description: product.description(),
-            unit_amount: payment.amount_cents,
+            unit_amount: payment.amount_cents - payment.bump_amount_cents,
+            add_on: extras
+                .bump
+                .as_ref()
+                .map(|bump| (bump.course.title.as_str(), payment.bump_amount_cents)),
             currency: &payment.currency,
             success_url: format!("{app_url}/checkout/success?session_id={{CHECKOUT_SESSION_ID}}"),
             cancel_url: format!("{app_url}/checkout/cancel?payment={}", payment.id),

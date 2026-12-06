@@ -522,6 +522,7 @@ fn default_in_app_title(event_type: &str, course_title: &str) -> String {
         "certificate.issued" => format!("Your certificate for {course_title} is ready"),
         "learner.inactive" => format!("Pick up where you left off in {course_title}"),
         "enrollment.due_soon" => format!("{course_title} is due soon"),
+        "course.overdue" => format!("{course_title} is overdue"),
         "assessment.graded" => format!("Your assessment in {course_title} was graded"),
         _ => format!("Update about {course_title}"),
     }

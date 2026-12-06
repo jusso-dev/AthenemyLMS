@@ -247,10 +247,42 @@ pub async fn edit(Authenticated(user): Authenticated<User>, course: Course) -> l
         .get()
         .await?;
 
+    let template_update = match course.source_template_id.as_deref() {
+        Some(id) => crate::models::CourseTemplate::find(id.to_owned())
+            .await?
+            .map(|template| template.version)
+            .filter(|version| course.source_template_version.is_none_or(|current| *version > current)),
+        None => None,
+    };
+    let cohorts = match course.organization_id {
+        Some(organization_id) => cohort_options(organization_id).await?,
+        None => Vec::new(),
+    };
+
     Ok(inertia::render(
         "authoring/Courses/Edit",
-        props! { course, enrollment_key, organizations, categories, readiness, deletion_blocker, history },
+        props! {
+            course, enrollment_key, organizations, categories, readiness, deletion_blocker, history,
+            template_update, cohorts,
+        },
     ))
+}
+
+#[derive(serde::Serialize, laravel::db::FromRow)]
+struct CohortOption {
+    id: i64,
+    name: String,
+}
+
+async fn cohort_options(organization_id: i64) -> laravel::Result<Vec<CohortOption>> {
+    laravel::db::query!(
+        "SELECT ch.id, ch.name || ' (' || c.title || ')' AS name
+         FROM cohorts ch JOIN courses c ON c.id = ch.course_id
+         WHERE ch.organization_id = {organization_id} OR c.organization_id = {organization_id}
+         ORDER BY ch.name, ch.id"
+    )
+    .select_as::<CohortOption>()
+    .await
 }
 
 pub async fn update(

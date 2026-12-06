@@ -44,6 +44,15 @@ pub struct Payment {
     pub raw_event: Option<serde_json::Value>,
     pub receipt_sent_at: Option<Timestamp>,
     pub enrollment_email_sent_at: Option<Timestamp>,
+    pub subscription_id: Option<i64>,
+    pub stripe_invoice_id: Option<String>,
+    pub bump_course_id: Option<i64>,
+    #[default]
+    pub bump_amount_cents: i32,
+    pub upsell_of_payment_id: Option<i64>,
+    pub affiliate_id: Option<i64>,
+    #[default]
+    pub affiliate_commission_cents: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -109,6 +118,8 @@ pub struct CommerceCoupon {
     pub max_redemptions: Option<i32>,
     #[default]
     pub redemption_count: i32,
+    #[default]
+    pub reserved_count: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -127,7 +138,9 @@ impl CommerceCoupon {
         self.active
             && self.starts_at.is_none_or(|starts| starts <= now)
             && self.ends_at.is_none_or(|ends| ends > now)
-            && self.max_redemptions.is_none_or(|max| self.redemption_count < max)
+            && self
+                .max_redemptions
+                .is_none_or(|max| self.redemption_count + self.reserved_count < max)
     }
 }
 
@@ -146,7 +159,10 @@ impl CommerceCoupon {
             Some("That coupon is not active yet.")
         } else if self.ends_at.is_some_and(|ends| ends <= now) {
             Some("That coupon has expired.")
-        } else if self.max_redemptions.is_some_and(|max| self.redemption_count >= max) {
+        } else if self
+            .max_redemptions
+            .is_some_and(|max| self.redemption_count + self.reserved_count >= max)
+        {
             Some("That coupon has reached its redemption limit.")
         } else {
             None
