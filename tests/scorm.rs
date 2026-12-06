@@ -10,7 +10,7 @@ use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-const SAMPLE: &str = "tests/fixtures/scorm/sample.zip";
+const SAMPLE: &str = "database/fixtures/scorm/sample.zip";
 
 struct Fixture {
     teacher: User,

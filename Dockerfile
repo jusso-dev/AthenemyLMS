@@ -29,6 +29,7 @@ WORKDIR /srv/athenemy
 COPY --from=build /usr/local/bin/athenemy /usr/local/bin/athenemy
 COPY resources/views ./resources/views
 COPY public ./public
+COPY database/fixtures ./database/fixtures
 COPY --from=assets /app/public/build ./public/build
 RUN mkdir -p storage/app/public storage/app/private storage/app/scorm storage/logs \
     && touch .env && chown -R athenemy:athenemy /srv/athenemy
