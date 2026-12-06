@@ -10,7 +10,12 @@ export function Logo({ className, onNavy = false }: { className?: string; onNavy
     return (
         <Link href="/" className={cn('inline-flex items-center gap-2', className)} aria-label="Athenemy home">
             <LogoMark />
-            <span className={cn('font-serif text-lg font-semibold tracking-tight', onNavy ? 'text-gold' : 'text-foreground')}>
+            <span
+                className={cn(
+                    'font-serif text-lg font-semibold tracking-tight',
+                    onNavy ? 'text-gold' : 'text-foreground',
+                )}
+            >
                 Athenemy
             </span>
         </Link>

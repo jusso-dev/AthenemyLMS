@@ -76,7 +76,11 @@ test.describe('SCORM, discussion, calendar and analytics journeys', () => {
 
     test('students cannot see analytics or upload packages', async ({ page }) => {
         await login(page, users.student);
-        expect([403, 404]).toContain((await page.request.get('/dashboard/courses/interactive-learning-lab/packages')).status());
-        expect([403, 404]).toContain((await page.request.get('/dashboard/courses/learning-design-foundations/reports')).status());
+        expect([403, 404]).toContain(
+            (await page.request.get('/dashboard/courses/interactive-learning-lab/packages')).status(),
+        );
+        expect([403, 404]).toContain(
+            (await page.request.get('/dashboard/courses/learning-design-foundations/reports')).status(),
+        );
     });
 });

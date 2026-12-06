@@ -26,7 +26,9 @@ test.describe('catalogue and learning journeys', () => {
         await expect(page).toHaveURL(/\/login$/);
     });
 
-    test('new learner enrols, studies every lesson, completes the course and gets a verifiable certificate', async ({ page }) => {
+    test('new learner enrols, studies every lesson, completes the course and gets a verifiable certificate', async ({
+        page,
+    }) => {
         test.setTimeout(120_000);
         await register(page, 'Casey Completer', `${unique('completer')}@example.test`);
 
@@ -47,7 +49,9 @@ test.describe('catalogue and learning journeys', () => {
                 await expect(complete).toBeHidden();
                 await page.waitForLoadState('networkidle');
             }
-            const next = page.getByRole('navigation', { name: 'Lesson navigation' }).getByRole('link', { name: /Next/ });
+            const next = page
+                .getByRole('navigation', { name: 'Lesson navigation' })
+                .getByRole('link', { name: /Next/ });
             if ((await next.count()) === 0) break;
             const current = page.url();
             await next.click();
@@ -96,7 +100,10 @@ test.describe('catalogue and learning journeys', () => {
     test('seeded student resumes from the dashboard @mobile', async ({ page }) => {
         await login(page, users.student);
         await expect(page.getByRole('heading', { name: 'Continue learning' })).toBeVisible();
-        await page.getByRole('link', { name: /Resume|Start/ }).first().click();
+        await page
+            .getByRole('link', { name: /Resume|Start/ })
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/learn\//);
     });
 });

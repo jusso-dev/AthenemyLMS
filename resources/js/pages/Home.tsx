@@ -5,10 +5,26 @@ import { LinkButton } from '@/components/ui/button';
 import PublicLayout from '@/layouts/public-layout';
 
 const features = [
-    { icon: Users, title: 'Organisations & roles', body: 'Workspaces, invitations, custom roles and audit logs for teams of any size.' },
-    { icon: BarChart3, title: 'Gradebook & analytics', body: 'Quizzes, assignments, rubrics and live progress for every learner.' },
-    { icon: Award, title: 'Verifiable certificates', body: 'Issue certificates on completion that anyone can verify publicly.' },
-    { icon: ShieldCheck, title: 'Self-hosted & open', body: 'Runs on your own hardware. SCORM, public API and signed webhooks built in.' },
+    {
+        icon: Users,
+        title: 'Organisations & roles',
+        body: 'Workspaces, invitations, custom roles and audit logs for teams of any size.',
+    },
+    {
+        icon: BarChart3,
+        title: 'Gradebook & analytics',
+        body: 'Quizzes, assignments, rubrics and live progress for every learner.',
+    },
+    {
+        icon: Award,
+        title: 'Verifiable certificates',
+        body: 'Issue certificates on completion that anyone can verify publicly.',
+    },
+    {
+        icon: ShieldCheck,
+        title: 'Self-hosted & open',
+        body: 'Runs on your own hardware. SCORM, public API and signed webhooks built in.',
+    },
 ];
 
 export default function Home({ featured }: { featured: CourseCardData[] }) {
@@ -17,17 +33,26 @@ export default function Home({ featured }: { featured: CourseCardData[] }) {
             <section className="bg-navy text-white">
                 <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:items-center">
                     <div>
-                        <p className="mb-3 text-sm font-medium tracking-wide text-gold uppercase">Learning management, done calmly</p>
-                        <h1 className="font-serif text-4xl leading-tight font-semibold sm:text-5xl">Wisdom, structured into courses.</h1>
+                        <p className="mb-3 text-sm font-medium tracking-wide text-gold uppercase">
+                            Learning management, done calmly
+                        </p>
+                        <h1 className="font-serif text-4xl leading-tight font-semibold sm:text-5xl">
+                            Wisdom, structured into courses.
+                        </h1>
                         <p className="mt-4 max-w-xl text-lg text-slate-300">
-                            Athenemy is a modern, self-hostable LMS for creators, schools and teams. Author courses, assess learners, issue
-                            certificates and run your whole academy from one place.
+                            Athenemy is a modern, self-hostable LMS for creators, schools and teams. Author courses,
+                            assess learners, issue certificates and run your whole academy from one place.
                         </p>
                         <div className="mt-8 flex flex-wrap gap-3">
                             <LinkButton href="/register" variant="gold" size="lg">
                                 Start free <ArrowRight className="h-4 w-4" />
                             </LinkButton>
-                            <LinkButton href="/courses" size="lg" variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10">
+                            <LinkButton
+                                href="/courses"
+                                size="lg"
+                                variant="outline"
+                                className="border-white/30 bg-transparent text-white hover:bg-white/10"
+                            >
                                 Browse courses
                             </LinkButton>
                         </div>

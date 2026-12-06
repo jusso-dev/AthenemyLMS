@@ -6,12 +6,17 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatMoney(cents: number, currency = 'usd') {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100);
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency.toUpperCase() }).format(
+        cents / 100,
+    );
 }
 
 export function formatDate(value: string | null | undefined, options?: Intl.DateTimeFormatOptions) {
     if (!value) return '—';
-    return new Date(value).toLocaleDateString(undefined, options ?? { year: 'numeric', month: 'short', day: 'numeric' });
+    return new Date(value).toLocaleDateString(
+        undefined,
+        options ?? { year: 'numeric', month: 'short', day: 'numeric' },
+    );
 }
 
 export function formatDateTime(value: string | null | undefined) {

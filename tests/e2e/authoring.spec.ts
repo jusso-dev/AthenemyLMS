@@ -31,7 +31,9 @@ test.describe('instructor authoring journeys', () => {
         await page.getByRole('button', { name: 'Lesson' }).first().click();
         await expect(page.getByText('Lesson added.')).toBeVisible();
         await expect(page.getByLabel('Lesson title')).toHaveValue('Hello world');
-        await page.getByLabel('Lesson content (Markdown)').fill('# Welcome\n\nThis is **bold** text.\n\n<script>alert(1)</script>');
+        await page
+            .getByLabel('Lesson content (Markdown)')
+            .fill('# Welcome\n\nThis is **bold** text.\n\n<script>alert(1)</script>');
         await page.getByRole('button', { name: /Save lesson|Saved/ }).click();
         await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
@@ -49,7 +51,10 @@ test.describe('instructor authoring journeys', () => {
         await page.goto('/courses');
         await page.getByLabel('Search').fill(title);
         await page.getByRole('button', { name: 'Search' }).click();
-        await page.getByRole('link', { name: new RegExp(title) }).first().click();
+        await page
+            .getByRole('link', { name: new RegExp(title) })
+            .first()
+            .click();
         await page.getByRole('button', { name: 'Enrol for free' }).click();
         await expect(page).toHaveURL(/\/learn\//);
         await page.getByRole('link', { name: /Start course/ }).click();

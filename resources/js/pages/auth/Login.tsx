@@ -14,7 +14,13 @@ export default function Login() {
                             <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />
                         </Field>
                         <Field label="Password" htmlFor="password" error={errors.password}>
-                            <Input id="password" name="password" type="password" autoComplete="current-password" required />
+                            <Input
+                                id="password"
+                                name="password"
+                                type="password"
+                                autoComplete="current-password"
+                                required
+                            />
                         </Field>
                         <div className="flex items-center justify-between">
                             <Checkbox name="remember" value="1" label="Remember me" />

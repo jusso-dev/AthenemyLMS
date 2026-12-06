@@ -76,21 +76,32 @@ export default function Dashboard({ learning, teaching }: Props) {
                     ) : (
                         <ul className="divide-y">
                             {learning.map((item) => (
-                                <li key={item.course_id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+                                <li
+                                    key={item.course_id}
+                                    className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"
+                                >
                                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-navy">
                                         <BookOpen className="h-5 w-5 text-gold" aria-hidden="true" />
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
                                             <span className="truncate font-medium">{item.title}</span>
-                                            {item.status === 'completed' ? <Badge variant="success">Completed</Badge> : null}
+                                            {item.status === 'completed' ? (
+                                                <Badge variant="success">Completed</Badge>
+                                            ) : null}
                                             {item.due_at && item.status !== 'completed' ? (
                                                 <Badge variant="warning">Due {formatDate(item.due_at)}</Badge>
                                             ) : null}
                                         </div>
                                         <div className="mt-2 flex items-center gap-3">
-                                            <Progress value={item.progress} label={`${item.title} progress`} className="max-w-xs" />
-                                            <span className="text-xs text-muted-foreground tabular-nums">{item.progress}%</span>
+                                            <Progress
+                                                value={item.progress}
+                                                label={`${item.title} progress`}
+                                                className="max-w-xs"
+                                            />
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {item.progress}%
+                                            </span>
                                         </div>
                                     </div>
                                     <LinkButton href={`/learn/${item.slug}`} size="sm" variant="outline">
@@ -105,7 +116,8 @@ export default function Dashboard({ learning, teaching }: Props) {
 
             {!teaching ? (
                 <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-                    <Users className="h-4 w-4" aria-hidden="true" /> Want to teach? Ask an organisation admin to make you an instructor.
+                    <Users className="h-4 w-4" aria-hidden="true" /> Want to teach? Ask an organisation admin to make
+                    you an instructor.
                 </p>
             ) : null}
         </AppLayout>

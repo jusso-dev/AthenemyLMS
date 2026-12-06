@@ -53,7 +53,11 @@ export function PageHeader({
     return (
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-                {eyebrow ? <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{eyebrow}</div> : null}
+                {eyebrow ? (
+                    <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                        {eyebrow}
+                    </div>
+                ) : null}
                 <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
                 {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
             </div>
@@ -81,10 +85,14 @@ export function Table({ className, ...props }: ComponentProps<'table'>) {
 }
 
 export function Th({ className, ...props }: ComponentProps<'th'>) {
-    return <th className={cn('border-b bg-muted/50 px-4 py-2.5 font-medium text-muted-foreground', className)} {...props} />;
+    return (
+        <th
+            className={cn('border-b bg-muted/50 px-4 py-2.5 font-medium text-muted-foreground', className)}
+            {...props}
+        />
+    );
 }
 
 export function Td({ className, ...props }: ComponentProps<'td'>) {
     return <td className={cn('border-b px-4 py-3 align-top', className)} {...props} />;
 }
-

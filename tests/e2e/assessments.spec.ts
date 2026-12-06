@@ -60,7 +60,10 @@ test.describe('assessment and gradebook journeys', () => {
 
         await page.goto(`/learn/${slug}`);
         await expect(page.getByText('Course complete')).toHaveCount(0);
-        await page.getByRole('link', { name: /Final check/ }).first().click();
+        await page
+            .getByRole('link', { name: /Final check/ })
+            .first()
+            .click();
 
         await page.getByRole('button', { name: /^Start/ }).click();
         await page.getByLabel('Purple').check();
@@ -68,7 +71,10 @@ test.describe('assessment and gradebook journeys', () => {
         await expect(page.getByText('Not passed').first()).toBeVisible();
 
         await page.goto(`/learn/${slug}`);
-        await page.getByRole('link', { name: /Final check/ }).first().click();
+        await page
+            .getByRole('link', { name: /Final check/ })
+            .first()
+            .click();
         await page.getByRole('button', { name: /Start new attempt/ }).click();
         await page.getByLabel('Gold').check();
         await page.getByRole('button', { name: 'Submit' }).click();

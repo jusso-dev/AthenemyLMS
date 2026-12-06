@@ -13,7 +13,11 @@ test.describe('organisation, portal and admin journeys', () => {
         await page.getByLabel('Organisation name').fill(orgName);
         await page.getByRole('button', { name: 'Create organisation' }).click();
         await expect(page).toHaveURL(/\/dashboard/);
-        await expect(page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link', { name: 'Organisation', exact: true })).toBeVisible();
+        await expect(
+            page
+                .getByRole('navigation', { name: 'Dashboard' })
+                .getByRole('link', { name: 'Organisation', exact: true }),
+        ).toBeVisible();
 
         await page.goto('/dashboard/organization/invitations');
         const inviteeEmail = `${unique('invitee')}@example.test`;

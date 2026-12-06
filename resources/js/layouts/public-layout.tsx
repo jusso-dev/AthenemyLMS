@@ -12,7 +12,10 @@ export default function PublicLayout({ title, children }: { title?: string; chil
     return (
         <div className="flex min-h-screen flex-col">
             {title ? <Head title={title} /> : null}
-            <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2">
+            <a
+                href="#main"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2"
+            >
                 Skip to content
             </a>
             <header className="border-b bg-card/80 backdrop-blur">

@@ -38,7 +38,9 @@ export function CourseCard({ course, href }: { course: CourseCardData; href?: st
                     </Badge>
                 </div>
                 <h3 className="font-semibold group-hover:text-primary">{course.title}</h3>
-                {course.subtitle ? <p className="line-clamp-2 text-sm text-muted-foreground">{course.subtitle}</p> : null}
+                {course.subtitle ? (
+                    <p className="line-clamp-2 text-sm text-muted-foreground">{course.subtitle}</p>
+                ) : null}
                 <div className="mt-auto pt-2 text-xs text-muted-foreground">
                     {course.instructor?.name ? `${course.instructor.name} · ` : ''}
                     {course.duration_minutes > 0 ? `${course.duration_minutes} min` : 'Self-paced'}

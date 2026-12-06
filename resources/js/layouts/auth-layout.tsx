@@ -4,7 +4,15 @@ import type { ReactNode } from 'react';
 import { FlashMessage } from '@/components/flash';
 import { Logo } from '@/components/logo';
 
-export default function AuthLayout({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export default function AuthLayout({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description?: string;
+    children: ReactNode;
+}) {
     return (
         <div className="grid min-h-screen lg:grid-cols-2">
             <Head title={title} />

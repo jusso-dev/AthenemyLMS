@@ -15,7 +15,9 @@ test.describe('commerce journeys', () => {
 
         await page.getByRole('button', { name: /^Pay / }).click();
         await page.getByRole('button', { name: 'Simulate successful payment' }).click();
-        await expect(page.getByRole('link', { name: /Start Data Literacy for Managers/ })).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole('link', { name: /Start Data Literacy for Managers/ })).toBeVisible({
+            timeout: 20_000,
+        });
 
         await page.goto('/learn/data-literacy-for-managers');
         await expect(page.getByRole('heading', { name: 'Data Literacy for Managers' })).toBeVisible();

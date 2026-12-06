@@ -89,7 +89,10 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
     const { props, url } = usePage<SharedProps>();
     const user = props.auth.user;
     const ctx = {
-        teach: user?.role === 'instructor' || user?.role === 'admin' || props.organizations.some((o) => o.role !== 'member'),
+        teach:
+            user?.role === 'instructor' ||
+            user?.role === 'admin' ||
+            props.organizations.some((o) => o.role !== 'member'),
         admin: user?.role === 'admin',
         orgAdmin: user?.role === 'admin' || props.organizations.some((o) => o.role === 'owner' || o.role === 'admin'),
     };
@@ -101,7 +104,9 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 if (items.length === 0) return null;
                 return (
                     <div key={group.label}>
-                        <div className="mb-1 px-3 text-xs font-medium tracking-wide text-slate-400 uppercase">{group.label}</div>
+                        <div className="mb-1 px-3 text-xs font-medium tracking-wide text-slate-400 uppercase">
+                            {group.label}
+                        </div>
                         <ul className="flex flex-col gap-0.5">
                             {items.map((item) => {
                                 const active = isActive(url, item);
@@ -116,9 +121,13 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                                                 active && 'bg-white/10 text-white ring-1 ring-white/10',
                                             )}
                                         >
-                                            <item.icon className={cn('h-4 w-4', active && 'text-gold')} aria-hidden="true" />
+                                            <item.icon
+                                                className={cn('h-4 w-4', active && 'text-gold')}
+                                                aria-hidden="true"
+                                            />
                                             <span className="flex-1">{item.label}</span>
-                                            {item.href === '/dashboard/notifications' && props.unread_notifications > 0 ? (
+                                            {item.href === '/dashboard/notifications' &&
+                                            props.unread_notifications > 0 ? (
                                                 <span className="rounded-full bg-gold px-1.5 text-xs font-semibold text-navy">
                                                     {props.unread_notifications}
                                                 </span>
@@ -150,7 +159,10 @@ export default function AppLayout({
     return (
         <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
             {title ? <Head title={title} /> : null}
-            <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2">
+            <a
+                href="#main"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2"
+            >
                 Skip to content
             </a>
             <aside className="hidden flex-col gap-6 bg-navy px-3 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
@@ -175,12 +187,22 @@ export default function AppLayout({
                     </button>
                 </header>
                 {open ? (
-                    <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+                    <div
+                        className="fixed inset-0 z-40 lg:hidden"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Navigation"
+                    >
                         <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
                         <div className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 overflow-y-auto bg-navy px-3 py-5">
                             <div className="flex items-center justify-between px-3">
                                 <Logo onNavy />
-                                <button type="button" onClick={() => setOpen(false)} className="text-white" aria-label="Close navigation">
+                                <button
+                                    type="button"
+                                    onClick={() => setOpen(false)}
+                                    className="text-white"
+                                    aria-label="Close navigation"
+                                >
                                     <X className="h-5 w-5" />
                                 </button>
                             </div>
@@ -189,7 +211,10 @@ export default function AppLayout({
                         </div>
                     </div>
                 ) : null}
-                <main id="main" className={cn('w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8', !wide && 'mx-auto max-w-6xl')}>
+                <main
+                    id="main"
+                    className={cn('w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8', !wide && 'mx-auto max-w-6xl')}
+                >
                     <FlashMessage />
                     {auth.user ? children : null}
                 </main>
