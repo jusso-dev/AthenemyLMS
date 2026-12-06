@@ -1,4 +1,6 @@
 pub mod fanout;
+pub mod preferences;
+pub mod presets;
 pub mod runs;
 pub mod scans;
 
@@ -8,6 +10,7 @@ use serde_json::Value;
 pub const ACTIONS: &[(&str, &str)] = &[
     ("send_email", "Send an email"),
     ("in_app", "Send an in-app notification"),
+    ("notify_admins", "Email organisation owners and admins"),
     ("enroll_in_course", "Enrol in a course"),
     ("add_to_cohort", "Add to a cohort"),
     ("webhook", "Send to a webhook endpoint"),

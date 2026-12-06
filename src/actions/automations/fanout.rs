@@ -6,7 +6,7 @@ use crate::actions::developer::webhooks;
 use crate::models::{AutomationRule, LearningEvent, WebhookEndpoint};
 
 /// Events produced by the scheduled scans; they target one rule and only explicitly subscribed endpoints.
-const SCAN_EVENTS: &[&str] = &["learner.inactive", "enrollment.due_soon", "enrollment.overdue"];
+const SCAN_EVENTS: &[&str] = &["learner.inactive", "enrollment.due_soon", "course.overdue"];
 
 #[derive(Default, Debug)]
 pub struct FanOut {

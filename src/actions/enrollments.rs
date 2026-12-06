@@ -40,10 +40,51 @@ pub async fn enroll(user: &User, course: &Course, method: &str) -> laravel::Resu
             "user": { "id": user.id, "name": user.name, "email": user.email },
             "course": { "id": course.id, "title": course.title, "slug": course.slug },
             "method": method,
+            "required_for_members": course.required_for_members,
+            "due_at": enrollment.due_at,
         }),
         idempotency_key: Some(format!("enrollment.created:{}", enrollment.id)),
     })
     .await?;
 
+    if course.required_for_members && course.organization_id.is_some() {
+        events::record(NewEvent {
+            kind: "required_course.assigned",
+            organization_id: course.organization_id,
+            user_id: Some(user.id),
+            course_id: Some(course.id),
+            payload: json!({
+                "enrollment_id": enrollment.id,
+                "course": { "id": course.id, "title": course.title, "slug": course.slug },
+                "method": method,
+                "required_for_members": true,
+                "due_at": enrollment.due_at,
+            }),
+            idempotency_key: Some(format!("required_course.assigned:{}", enrollment.id)),
+        })
+        .await?;
+    }
+
     Ok(enrollment)
+}
+
+/// Records `enrollment.cancelled` once per transition into the cancelled state.
+pub async fn record_cancelled(enrollment: &Enrollment, course: &Course, actor_id: Option<i64>) -> laravel::Result<()> {
+    events::record(NewEvent {
+        kind: "enrollment.cancelled",
+        organization_id: course.organization_id,
+        user_id: Some(enrollment.user_id),
+        course_id: Some(course.id),
+        payload: json!({
+            "enrollment_id": enrollment.id,
+            "course": { "id": course.id, "title": course.title, "slug": course.slug },
+            "cancelled_by": actor_id,
+        }),
+        idempotency_key: Some(format!(
+            "enrollment.cancelled:{}:{}",
+            enrollment.id,
+            enrollment.updated_at.as_second()
+        )),
+    })
+    .await
 }

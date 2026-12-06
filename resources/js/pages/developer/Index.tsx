@@ -1,5 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
-import { BookOpenText, KeyRound, Webhook } from 'lucide-react';
+import { BookOpenText, ScrollText, KeyRound, Webhook } from 'lucide-react';
 
 import { OrganizationSwitcher, SecretReveal, type ManagedOrganization } from '@/components/developer/shared';
 import { Badge } from '@/components/ui/badge';
@@ -76,6 +76,12 @@ export default function DeveloperIndex({
                             organizations={organizations}
                             path="/dashboard/developer"
                         />
+                        <LinkButton
+                            href={`/dashboard/developer/api-logs?organization=${organization.id}`}
+                            variant="outline"
+                        >
+                            <ScrollText className="h-4 w-4" aria-hidden="true" /> API logs
+                        </LinkButton>
                         <LinkButton href="/dashboard/developer/docs" variant="outline">
                             <BookOpenText className="h-4 w-4" aria-hidden="true" /> API reference
                         </LinkButton>

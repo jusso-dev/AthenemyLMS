@@ -173,6 +173,9 @@ pub async fn update(
         due_at: start_of_day(input.due_on)?,
     })
     .await?;
+    if status == EnrollmentStatus::Cancelled && from != EnrollmentStatus::Cancelled {
+        crate::actions::enrollments::record_cancelled(&enrollment, &course, Some(user.id)).await?;
+    }
 
     audit::log(
         course.organization_id,

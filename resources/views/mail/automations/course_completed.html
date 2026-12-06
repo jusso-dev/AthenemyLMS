@@ -7,3 +7,4 @@
     <p>You've completed <strong>{{ email.course_title }}</strong>. That's a real achievement.</p>
     {{ mail.button("Review your learning", email.action_url) }}
 {% endblock %}
+{% block footer %}{% include "mail.automations.footer" %}{% endblock %}

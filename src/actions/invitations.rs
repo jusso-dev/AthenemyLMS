@@ -13,7 +13,7 @@ pub async fn accept_pending_for(user: &User) -> laravel::Result<()> {
         .await?;
 
     for invitation in invitations {
-        accept(invitation, user).await?;
+        crate::actions::organizations::accept(invitation, user).await?;
     }
 
     Ok(())

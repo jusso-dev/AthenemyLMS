@@ -141,17 +141,7 @@ pub async fn destroy(
         }
     }
 
-    let (membership_id, member_id, role) = (membership.id, membership.user_id, membership.role);
-    membership.delete().await?;
-    audit::log(
-        Some(organization.id),
-        Some(user.id),
-        "member.removed",
-        "organization_membership",
-        membership_id,
-        json!({ "user_id": member_id, "role": role }),
-    )
-    .await?;
+    organizations::remove_member(membership, Some(user.id)).await?;
 
     Ok(Redirect::back().with("status", "Member removed."))
 }

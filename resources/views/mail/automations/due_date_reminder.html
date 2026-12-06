@@ -7,3 +7,4 @@
     <p>Hi {{ email.learner_name }}, <strong>{{ email.course_title }}</strong> is due {% if email.due_at %}on {{ email.due_at }}{% else %}soon{% endif %}.</p>
     {{ mail.button("Continue course", email.action_url) }}
 {% endblock %}
+{% block footer %}{% include "mail.automations.footer" %}{% endblock %}

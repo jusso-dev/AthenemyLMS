@@ -1,16 +1,29 @@
 import type {
+    Assessment,
+    AssessmentDetail,
+    Category,
     Certificate,
+    Cohort,
     Course,
+    CourseAnalytics,
     CourseDetail,
     CourseStatus,
     Enrollment,
     EnrollmentInput,
     EnrollmentStatus,
+    Invitation,
+    InvitationInput,
+    LiveSession,
     Me,
+    Member,
+    MemberRoleInput,
+    OrganizationAnalytics,
+    OrganizationRole,
     Page,
     PageParams,
     Portal,
     Progress,
+    Submission,
     WebhookEndpoint,
     WebhookEndpointInput,
     WebhookEndpointWithSecret,
@@ -48,6 +61,13 @@ export class Athenemy {
     readonly progress;
     readonly certificates;
     readonly portal;
+    readonly members;
+    readonly invitations;
+    readonly assessments;
+    readonly analytics;
+    readonly cohorts;
+    readonly liveSessions;
+    readonly categories;
     readonly webhookEndpoints;
 
     private readonly apiKey: string;
@@ -91,6 +111,38 @@ export class Athenemy {
         this.portal = {
             get: () => this.data<Portal>('GET', '/portal'),
         };
+        this.members = {
+            list: (params: PageParams & { role?: OrganizationRole } = {}) => this.paginate<Member>('/members', params),
+            updateRole: (id: number, input: MemberRoleInput) =>
+                this.data<Member>('PATCH', `/members/${id}`, { body: input }),
+            remove: (id: number) => this.request<void>('DELETE', `/members/${id}`),
+        };
+        this.invitations = {
+            list: (params: PageParams = {}) => this.paginate<Invitation>('/invitations', params),
+            create: (input: InvitationInput, options: { idempotencyKey?: string } = {}) =>
+                this.data<Invitation>('POST', '/invitations', { body: input, idempotencyKey: options.idempotencyKey }),
+        };
+        this.assessments = {
+            list: (params: PageParams & { course_id?: number } = {}) =>
+                this.paginate<Assessment>('/assessments', params),
+            get: (id: number) => this.data<AssessmentDetail>('GET', `/assessments/${id}`),
+            submissions: (id: number, params: PageParams & { user_id?: number } = {}) =>
+                this.paginate<Submission>(`/assessments/${id}/submissions`, params),
+        };
+        this.analytics = {
+            organization: () => this.data<OrganizationAnalytics>('GET', '/analytics/organization'),
+            course: (id: number) => this.data<CourseAnalytics>('GET', `/analytics/courses/${id}`),
+        };
+        this.cohorts = {
+            list: (params: { course_id?: number } = {}) => this.data<Cohort[]>('GET', '/cohorts', { query: params }),
+        };
+        this.liveSessions = {
+            list: (params: { course_id?: number; upcoming?: boolean } = {}) =>
+                this.data<LiveSession[]>('GET', '/live-sessions', { query: params }),
+        };
+        this.categories = {
+            list: () => this.data<Category[]>('GET', '/categories'),
+        };
         this.webhookEndpoints = {
             list: () => this.data<WebhookEndpoint[]>('GET', '/webhook-endpoints'),
             create: (input: WebhookEndpointInput, options: { idempotencyKey?: string } = {}) =>
@@ -116,7 +168,7 @@ export class Athenemy {
     }
 
     async request<T>(
-        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
         path: string,
         options: { query?: Query; body?: unknown; idempotencyKey?: string } = {},
     ): Promise<T> {
@@ -136,7 +188,7 @@ export class Athenemy {
         if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
 
         const retryable =
-            method === 'GET' || method === 'DELETE' || method === 'PUT' || Boolean(options.idempotencyKey);
+            method === 'GET' || method === 'DELETE' || method === 'PUT' || method === 'PATCH' || Boolean(options.idempotencyKey);
         for (let attempt = 0; ; attempt++) {
             const response = await this.fetchImpl(url, {
                 method,
@@ -162,7 +214,7 @@ export class Athenemy {
     }
 
     private async data<T>(
-        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
         path: string,
         options: { query?: Query; body?: unknown; idempotencyKey?: string } = {},
     ) {

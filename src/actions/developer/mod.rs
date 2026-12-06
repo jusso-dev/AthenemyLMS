@@ -1,3 +1,4 @@
+pub mod api_logs;
 pub mod webhooks;
 
 use laravel::model::{create, update};

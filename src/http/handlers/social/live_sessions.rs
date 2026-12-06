@@ -54,12 +54,13 @@ pub async fn store(
     authorize_manage(&user, &course).await?;
     ensure_cohort(&course, form.cohort_id).await?;
 
-    create!(LiveSession {
+    let session = create!(LiveSession {
         course_id: course.id,
         instructor_id: user.id,
         ..form
     })
     .await?;
+    crate::actions::lifecycle::live_session_scheduled(&session, &course).await?;
 
     inertia::flash("toast", "Live session scheduled.")?;
 

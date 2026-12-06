@@ -10,6 +10,7 @@ pub mod enrollments;
 pub mod events;
 pub mod invitations;
 pub mod learning;
+pub mod lifecycle;
 pub mod organizations;
 pub mod portal;
 pub mod scorm;

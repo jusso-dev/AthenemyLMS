@@ -13,6 +13,8 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "test:e2e": "playwright test",
+        "sdk:generate": "node sdk/typescript/scripts/generate.mjs",
+        "sdk:check": "node sdk/typescript/scripts/generate.mjs --check && tsc -p sdk/typescript/tsconfig.json --noEmit && tsc -p sdk/examples/tsconfig.json",
         "test:e2e:homelab": "NO_PROXY=192.168.1.19,localhost,127.0.0.1 no_proxy=192.168.1.19,localhost,127.0.0.1 E2E_BASE_URL=http://192.168.1.19:8460 E2E_MAILPIT_URL=http://192.168.1.19:18460 playwright test"
     },
     "dependencies": {

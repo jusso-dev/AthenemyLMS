@@ -121,6 +121,52 @@ pub async fn due_dates() -> laravel::Result<usize> {
     Ok(recorded)
 }
 
+/// Records one `course.overdue` event per enrolment and UTC day while an active enrolment is past
+/// its due date, so escalation rules fire at most once a day per learner and course.
+pub async fn overdue() -> laravel::Result<usize> {
+    let now = laravel::now().timestamp();
+    let day = now.to_string().chars().take(10).collect::<String>();
+
+    let candidates = db::query!(
+        "SELECT e.id AS enrollment_id, e.user_id, e.course_id, c.title, c.slug, e.due_at AS moment,
+                c.organization_id
+         FROM enrollments e
+         JOIN courses c ON c.id = e.course_id
+         WHERE c.organization_id IS NOT NULL AND e.status = 'active'
+           AND e.due_at IS NOT NULL AND e.due_at <= {now}"
+    )
+    .select()
+    .await?;
+
+    let mut recorded = 0;
+    for row in candidates {
+        let enrollment_id: i64 = row.try_get("enrollment_id")?;
+        let course_id: i64 = row.try_get("course_id")?;
+        let due_at: Timestamp = row.try_get("moment")?;
+        let key = format!("course.overdue:{enrollment_id}:{day}");
+        let days_overdue = now.diff_in_days(&due_at).abs();
+
+        events::record(NewEvent {
+            kind: "course.overdue",
+            organization_id: row.try_get("organization_id")?,
+            user_id: Some(row.try_get("user_id")?),
+            course_id: Some(course_id),
+            payload: json!({
+                "enrollment_id": enrollment_id,
+                "course": { "id": course_id, "title": row.try_get::<String>("title")?, "slug": row.try_get::<String>("slug")? },
+                "due_at": due_at.to_string(),
+                "days_overdue": days_overdue,
+                "dedupe_key": key,
+            }),
+            idempotency_key: Some(key.clone()),
+        })
+        .await?;
+        recorded += 1;
+    }
+
+    Ok(recorded)
+}
+
 async fn enabled_rules(event_type: &str) -> laravel::Result<Vec<AutomationRule>> {
     AutomationRule::query()
         .filter(AutomationRule::enabled.eq(true))

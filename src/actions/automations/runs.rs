@@ -4,13 +4,16 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::actions::automations::preferences::{self, Channel};
 use crate::actions::automations::{config_i64, config_str};
 use crate::actions::developer::webhooks;
 use crate::actions::{audit, enrollments};
 use crate::mail::automations::{LifecycleEmail, is_template};
 use crate::models::{
-    AutomationRule, AutomationRun, Cohort, Course, LearningEvent, NotificationDelivery, User, WebhookEndpoint,
+    AutomationRule, AutomationRun, Cohort, Course, LearningEvent, NotificationDelivery, OrganizationMembership,
+    OrganizationRole, User, WebhookEndpoint,
 };
+use crate::support::developer::notification_category;
 
 pub const MAX_ATTEMPTS: i32 = 5;
 const LEASE_SECONDS: i64 = 300;
@@ -73,15 +76,17 @@ pub async fn due(limit: i64) -> laravel::Result<Vec<i64>> {
 }
 
 /// Executes one attempt of a run, recording success, a skip, or a failure with its next retry.
-pub async fn execute(run_id: i64) -> laravel::Result<()> {
+/// Returns the delay before the next attempt when the run should be retried.
+pub async fn execute(run_id: i64) -> laravel::Result<Option<i64>> {
     let Some(attempts) = claim(run_id).await? else {
-        return Ok(());
+        return Ok(None);
     };
 
     let mut run = AutomationRun::find_or_fail(run_id).await?;
     let outcome = perform(&run).await;
 
     let now = laravel::now().timestamp();
+    let mut delay = None;
     match outcome {
         Ok(Outcome::Succeeded(result)) => {
             let metadata = merge(run.metadata.clone(), json!({ "result": result }));
@@ -105,7 +110,8 @@ pub async fn execute(run_id: i64) -> laravel::Result<()> {
         }
         Err(failure) => {
             let retry = failure.retryable && attempts < MAX_ATTEMPTS;
-            let next_retry_at = retry.then(|| (laravel::now() + retry_delay(attempts).seconds()).timestamp());
+            delay = retry.then(|| retry_delay(attempts));
+            let next_retry_at = delay.map(|delay| (laravel::now() + delay.seconds()).timestamp());
             update!(run {
                 status: if retry { "retrying" } else { "failed" },
                 error: failure.message,
@@ -116,7 +122,7 @@ pub async fn execute(run_id: i64) -> laravel::Result<()> {
         }
     }
 
-    Ok(())
+    Ok(delay)
 }
 
 /// Queues a fresh attempt for a finished run. A succeeded run is only re-executed when forced,
@@ -193,6 +199,7 @@ async fn perform(run: &AutomationRun) -> Result<Outcome, Failure> {
     match rule.action_type.as_str() {
         "send_email" => send_email(run, &rule, &event, &context).await,
         "in_app" => notify_in_app(run, &rule, &event, &context).await,
+        "notify_admins" => notify_admins(run, &rule, &event, &context).await,
         "enroll_in_course" => enroll(&rule, &context).await,
         "add_to_cohort" => add_to_cohort(&rule, &context).await,
         "webhook" => send_webhook(&rule, &event).await,
@@ -233,8 +240,12 @@ async fn send_email(
     if !is_template(template) {
         return Err(Failure::permanent(format!("Unknown email template `{template}`.")));
     }
+    let category = notification_category(&event.kind);
+    if !preferences::allows(user.id, category, Channel::Email).await? {
+        return Ok(Outcome::Skipped(format!("The learner turned off {category} emails.")));
+    }
 
-    let email = lifecycle_email(template, rule, event, user, context.course.as_ref());
+    let email = lifecycle_email(template, rule, event.into(), user, context.course.as_ref(), category)?;
     let key = notification_key(run, event, "email");
     let Some(mut delivery) = record_notification(run, "email", user, template, &email.subject, &key, event).await?
     else {
@@ -273,6 +284,12 @@ async fn notify_in_app(
     let Some(user) = &context.user else {
         return Ok(Outcome::Skipped("The event has no learner to notify.".into()));
     };
+    let category = notification_category(&event.kind);
+    if !preferences::allows(user.id, category, Channel::InApp).await? {
+        return Ok(Outcome::Skipped(format!(
+            "The learner turned off {category} notifications."
+        )));
+    }
 
     let course_title = context
         .course
@@ -293,6 +310,76 @@ async fn notify_in_app(
     .await?;
 
     Ok(Outcome::Succeeded(json!({ "notification_delivery_id": delivery.id })))
+}
+
+/// Emails every owner and admin of the organisation about the event's learner (escalations).
+async fn notify_admins(
+    run: &AutomationRun,
+    rule: &AutomationRule,
+    event: &LearningEvent,
+    context: &Context,
+) -> Result<Outcome, Failure> {
+    let template = config_str(&rule.config, "template").unwrap_or("overdue_escalation");
+    if !is_template(template) {
+        return Err(Failure::permanent(format!("Unknown email template `{template}`.")));
+    }
+    let admin_ids: Vec<i64> = OrganizationMembership::query()
+        .filter(OrganizationMembership::organization_id.eq(rule.organization_id))
+        .filter(OrganizationMembership::role.is_in([OrganizationRole::Owner, OrganizationRole::Admin]))
+        .pluck(OrganizationMembership::user_id)
+        .await?;
+    let admins = User::query().filter(User::id.is_in(admin_ids)).get().await?;
+    if admins.is_empty() {
+        return Ok(Outcome::Skipped("The organisation has no owners or admins.".into()));
+    }
+
+    let category = notification_category(&event.kind);
+    let mut sent = Vec::new();
+    let mut failed = false;
+    for admin in admins
+        .iter()
+        .filter(|admin| context.user.as_ref().is_none_or(|learner| learner.id != admin.id))
+    {
+        if !preferences::allows(admin.id, category, Channel::Email).await? {
+            continue;
+        }
+        let mut email = lifecycle_email(template, rule, event.into(), admin, context.course.as_ref(), category)?;
+        email.subject_name = context.user.as_ref().map(|learner| learner.name.clone());
+        if let Some(course) = &context.course {
+            email.action_url = absolute(&format!("/dashboard/courses/{}/participants", course.slug));
+        }
+        let key = format!("{}:admin:{}", notification_key(run, event, "email"), admin.id);
+        let Some(mut delivery) =
+            record_notification(run, "email", admin, template, &email.subject, &key, event).await?
+        else {
+            continue;
+        };
+        match mail::to(admin).send(email).await {
+            Ok(_) => {
+                update!(delivery {
+                    status: "sent",
+                    sent_at: laravel::now(),
+                    error: None::<String>
+                })
+                .await?;
+                sent.push(delivery.id);
+            }
+            Err(error) => {
+                laravel::report(error);
+                update!(delivery {
+                    status: "failed",
+                    error: "The mail provider rejected or failed the message."
+                })
+                .await?;
+                failed = true;
+            }
+        }
+    }
+
+    if failed {
+        return Err(Failure::transient("At least one escalation email failed."));
+    }
+    Ok(Outcome::Succeeded(json!({ "notification_delivery_ids": sent })))
 }
 
 async fn enroll(rule: &AutomationRule, context: &Context) -> Result<Outcome, Failure> {
@@ -399,7 +486,7 @@ async fn record_notification(
     let metadata = json!({
         "event_type": event.kind,
         "course_id": event.course_id,
-        "url": action_url(event),
+        "url": action_url(event.into()),
     });
 
     let delivery = create!(NotificationDelivery {
@@ -451,13 +538,30 @@ fn replays(run: &AutomationRun) -> i64 {
         .unwrap_or(0)
 }
 
-fn lifecycle_email(
+/// The parts of an event that templates read; real events and dry-run samples both provide one.
+#[derive(Clone, Copy)]
+pub struct EventView<'a> {
+    pub kind: &'a str,
+    pub payload: &'a Value,
+}
+
+impl<'a> From<&'a LearningEvent> for EventView<'a> {
+    fn from(event: &'a LearningEvent) -> Self {
+        Self {
+            kind: &event.kind,
+            payload: &event.payload,
+        }
+    }
+}
+
+pub(crate) fn lifecycle_email(
     template: &str,
     rule: &AutomationRule,
-    event: &LearningEvent,
+    event: EventView<'_>,
     user: &User,
     course: Option<&Course>,
-) -> LifecycleEmail {
+    category: &str,
+) -> laravel::Result<LifecycleEmail> {
     let course_title = course.map_or_else(|| "your course".to_owned(), |course| course.title.clone());
     let due_at = event
         .payload
@@ -471,7 +575,12 @@ fn lifecycle_email(
         config_str(&rule.config, "subject"),
     );
 
-    LifecycleEmail {
+    let unsubscribe_url = laravel::url::signed_route(
+        crate::http::handlers::automations::notification_preferences::unsubscribe,
+        (user.id, category),
+    )?;
+
+    Ok(LifecycleEmail {
         template: template.to_owned(),
         subject,
         learner_name: user.name.clone(),
@@ -489,10 +598,14 @@ fn lifecycle_email(
             other => other.to_string(),
         }),
         intro: config_str(&rule.config, "intro").map(str::to_owned),
-    }
+        days_overdue: event.payload.get("days_overdue").and_then(Value::as_i64),
+        subject_name: None,
+        unsubscribe_url: Some(unsubscribe_url),
+        preferences_url: Some(absolute("/dashboard/notifications/preferences")),
+    })
 }
 
-fn action_url(event: &LearningEvent) -> String {
+fn action_url(event: EventView<'_>) -> String {
     let slug = event
         .payload
         .get("course")
@@ -501,7 +614,7 @@ fn action_url(event: &LearningEvent) -> String {
         .and_then(Value::as_str);
 
     match (
-        event.kind.as_str(),
+        event.kind,
         event.payload.get("certificate_number").and_then(Value::as_str),
         slug,
     ) {
@@ -522,6 +635,10 @@ fn default_in_app_title(event_type: &str, course_title: &str) -> String {
         "certificate.issued" => format!("Your certificate for {course_title} is ready"),
         "learner.inactive" => format!("Pick up where you left off in {course_title}"),
         "enrollment.due_soon" => format!("{course_title} is due soon"),
+        "course.overdue" => format!("{course_title} is overdue"),
+        "required_course.assigned" => format!("You've been assigned {course_title}"),
+        "discussion.replied" => format!("New reply in {course_title}"),
+        "live_session.scheduled" => format!("Live session scheduled for {course_title}"),
         "assessment.graded" => format!("Your assessment in {course_title} was graded"),
         _ => format!("Update about {course_title}"),
     }
@@ -535,4 +652,86 @@ fn merge(existing: Option<Value>, extra: Value) -> Value {
         }
     }
     merged
+}
+
+/// What a rule would do for a sample event, without sending, enrolling, or recording anything.
+pub async fn dry_run(rule: &AutomationRule, actor: &User) -> laravel::Result<Value> {
+    let course = Course::query()
+        .filter(Course::organization_id.eq(rule.organization_id))
+        .filter(match crate::actions::automations::condition_course_id(&rule.config) {
+            Some(course_id) => Course::id.eq(course_id),
+            None => Course::id.gt(0),
+        })
+        .order_by(Course::id)
+        .first()
+        .await?;
+    let payload = sample_payload(rule, actor, course.as_ref());
+    let event = EventView {
+        kind: &rule.event_type,
+        payload: &payload,
+    };
+    let category = notification_category(event.kind);
+
+    let preview = match rule.action_type.as_str() {
+        "send_email" | "notify_admins" => {
+            let template = config_str(&rule.config, "template").unwrap_or("welcome");
+            if !is_template(template) {
+                json!({ "error": format!("Unknown email template `{template}`.") })
+            } else {
+                let mut email = lifecycle_email(template, rule, event, actor, course.as_ref(), category)?;
+                if rule.action_type == "notify_admins" {
+                    email.subject_name = Some("Sample Learner".into());
+                }
+                let rendered = mail::render(email.clone())?;
+                json!({
+                    "channel": "email",
+                    "recipient": if rule.action_type == "notify_admins" { "Organisation owners and admins".to_owned() } else { actor.email.clone() },
+                    "subject": rendered.subject(),
+                    "html": rendered.html(),
+                    "text": rendered.text(),
+                })
+            }
+        }
+        "in_app" => {
+            let course_title = course.as_ref().map_or("your course", |course| course.title.as_str());
+            let title = config_str(&rule.config, "title")
+                .map(|title| title.replace("{course}", course_title))
+                .unwrap_or_else(|| default_in_app_title(event.kind, course_title));
+            json!({ "channel": "in_app", "recipient": actor.name, "title": title, "url": action_url(event) })
+        }
+        "enroll_in_course" => {
+            json!({ "would": "enrol the learner", "course_id": config_i64(&rule.config, "course_id") })
+        }
+        "add_to_cohort" => {
+            json!({ "would": "add the learner to a cohort", "cohort_id": config_i64(&rule.config, "cohort_id") })
+        }
+        "webhook" => json!({
+            "would": "queue a signed webhook delivery",
+            "webhook_endpoint_id": config_i64(&rule.config, "webhook_endpoint_id"),
+            "payload": webhooks::payload(event.kind, "dry_run", rule.organization_id, payload.clone()),
+        }),
+        other => json!({ "error": format!("Unsupported action type `{other}`.") }),
+    };
+
+    Ok(json!({
+        "rule_id": rule.id,
+        "enabled": rule.enabled,
+        "event": { "type": event.kind, "payload": payload, "course_id": course.as_ref().map(|course| course.id) },
+        "preview": preview,
+    }))
+}
+
+fn sample_payload(rule: &AutomationRule, actor: &User, course: Option<&Course>) -> Value {
+    let course_json = course.map(|course| json!({ "id": course.id, "title": course.title, "slug": course.slug }));
+    let due = (laravel::now() + 3.days()).timestamp().to_string();
+    json!({
+        "sample": true,
+        "course": course_json,
+        "user": { "id": actor.id, "name": actor.name, "email": actor.email },
+        "due_at": due,
+        "days_inactive": config_i64(&rule.config, "inactive_days").unwrap_or(7),
+        "days_overdue": 2,
+        "certificate_number": "ATH-SAMPLE-0001",
+        "score": 92,
+    })
 }

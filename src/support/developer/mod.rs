@@ -9,29 +9,72 @@ use sha2::{Digest, Sha256};
 
 /// Scopes an API key may be granted; `*` is never issued from the UI.
 pub const SCOPES: &[(&str, &str)] = &[
-    ("courses:read", "List and read courses and the public portal catalogue"),
+    ("courses:read", "List and read courses and categories"),
     ("enrollments:read", "List enrolments"),
     ("enrollments:write", "Create and cancel enrolments"),
     ("progress:read", "Read learner progress"),
     ("certificates:read", "List and verify certificates"),
+    ("members:read", "List organisation members and invitations"),
+    ("members:write", "Invite, remove, and change the role of members"),
+    ("assessments:read", "Read assessments, submissions, and grades"),
+    ("analytics:read", "Read organisation and course analytics summaries"),
+    ("cohorts:read", "List cohorts and their members"),
+    ("live_sessions:read", "List scheduled live sessions"),
     ("webhooks:write", "Manage webhook endpoints"),
     ("portal:read", "Read the published portal"),
 ];
 
 /// Event types a webhook endpoint or automation rule may subscribe to.
 pub const EVENT_TYPES: &[&str] = &[
+    "user.registered",
+    "user.invited",
+    "member.joined",
+    "member.removed",
     "enrollment.created",
+    "enrollment.cancelled",
+    "required_course.assigned",
     "lesson.completed",
     "course.completed",
+    "certificate.issued",
     "assessment.submitted",
     "assessment.graded",
-    "certificate.issued",
     "payment.succeeded",
+    "payment.failed",
     "payment.refunded",
-    "member.joined",
+    "discussion.replied",
+    "live_session.scheduled",
     "learner.inactive",
     "enrollment.due_soon",
+    "course.overdue",
 ];
+
+/// Notification categories learners can opt out of, per channel.
+pub const NOTIFICATION_CATEGORIES: &[(&str, &str)] = &[
+    ("enrollment", "Enrolments and assigned courses"),
+    ("progress", "Completions and certificates"),
+    ("assessments", "Assessment submissions and grades"),
+    ("reminders", "Reminders about inactivity and due dates"),
+    ("community", "Discussion replies and live sessions"),
+    ("billing", "Payments and refunds"),
+    ("account", "Account and organisation membership"),
+];
+
+/// The notification category an event belongs to, for per-user preferences.
+pub fn notification_category(event_type: &str) -> &'static str {
+    match event_type {
+        "enrollment.created" | "enrollment.cancelled" | "required_course.assigned" => "enrollment",
+        "lesson.completed" | "course.completed" | "certificate.issued" => "progress",
+        "assessment.submitted" | "assessment.graded" => "assessments",
+        "learner.inactive" | "enrollment.due_soon" | "course.overdue" => "reminders",
+        "discussion.replied" | "live_session.scheduled" => "community",
+        "payment.succeeded" | "payment.failed" | "payment.refunded" => "billing",
+        _ => "account",
+    }
+}
+
+pub fn is_notification_category(category: &str) -> bool {
+    NOTIFICATION_CATEGORIES.iter().any(|(name, _)| *name == category)
+}
 
 pub fn is_scope(scope: &str) -> bool {
     SCOPES.iter().any(|(name, _)| *name == scope)

@@ -33,6 +33,7 @@ pub async fn store(auth: Auth<User>, Valid(form): Valid<Register>) -> laravel::R
     .await?;
 
     actions::invitations::accept_pending_for(&user).await?;
+    actions::lifecycle::user_registered(&user).await?;
     auth.login(&user).await?;
 
     Ok(redirect!(dashboard::show).with("status", "Welcome to Athenemy!"))

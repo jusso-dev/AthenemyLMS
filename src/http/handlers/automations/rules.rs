@@ -186,7 +186,7 @@ async fn config(organization_id: i64, form: &RuleForm) -> laravel::Result<Value>
     }
 
     match form.action_type.as_str() {
-        "send_email" => {
+        "send_email" | "notify_admins" => {
             let template = form.template.as_deref().unwrap_or_default();
             if !is_template(template) {
                 laravel::validation::invalid!(template => "Choose an email template.");

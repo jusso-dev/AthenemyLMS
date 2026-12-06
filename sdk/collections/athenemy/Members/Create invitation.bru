@@ -1,0 +1,22 @@
+meta {
+  name: Create invitation
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/invitations
+  body: json
+  auth: inherit
+}
+
+headers {
+  Idempotency-Key: invite-{{$timestamp}}
+}
+
+body:json {
+  {
+    "email": "new.member@example.com",
+    "role": "member"
+  }
+}
