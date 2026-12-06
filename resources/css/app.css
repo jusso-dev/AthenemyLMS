@@ -1,4 +1,8 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/newsreader/opsz.css';
 @import 'tailwindcss';
+@import './tokens.css';
 
 @source '../js';
 
@@ -8,58 +12,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-    --background: #f8fafc;
-    --foreground: #0b1630;
-    --card: #ffffff;
-    --card-foreground: #0b1630;
-    --primary: #071a3d;
-    --primary-foreground: #f8fafc;
-    --primary-dark: #041027;
-    --secondary: #d4af37;
-    --secondary-foreground: #071a3d;
-    --muted: #f1f5f9;
-    --muted-foreground: #475569;
-    --accent: #f7edc7;
-    --accent-foreground: #071a3d;
-    --gold: #d4af37;
-    --gold-ink: #7a5f0c;
-    --navy: #071a3d;
-    --destructive: #dc2626;
-    --destructive-foreground: #f8fafc;
-    --success: #059669;
-    --border: #e2e8f0;
-    --input: #cbd5e1;
-    --ring: #071a3d;
-    --radius: 0.5rem;
-}
-
-.dark {
-    --background: #061226;
-    --foreground: #f8fafc;
-    --card: #0b1730;
-    --card-foreground: #f8fafc;
-    --primary: #d4af37;
-    --primary-foreground: #071a3d;
-    --primary-dark: #b99022;
-    --secondary: #071a3d;
-    --secondary-foreground: #f8fafc;
-    --muted: #111e38;
-    --muted-foreground: #a7b4c8;
-    --gold-ink: #e5c76b;
-    --accent: #211d10;
-    --accent-foreground: #f6d56d;
-    --destructive: #f87171;
-    --destructive-foreground: #061226;
-    --success: #34d399;
-    --border: #22314d;
-    --input: #2c3d5e;
-    --ring: #d4af37;
-}
-
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
+    --color-paper-2: var(--paper-2);
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
     --color-primary: var(--primary);
@@ -74,28 +30,71 @@
     --color-gold: var(--gold);
     --color-gold-ink: var(--gold-ink);
     --color-navy: var(--navy);
-    --color-destructive: var(--destructive);
-    --color-destructive-foreground: var(--destructive-foreground);
+    --color-navy-foreground: var(--navy-foreground);
     --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-destructive: var(--destructive);
+    --color-destructive-soft: var(--destructive-soft);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --font-sans:
-        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
-    --font-serif: 'Fraunces', ui-serif, Georgia, serif;
+    --radius-sm: calc(var(--radius) - 2px);
+    --radius-md: var(--radius);
+    --radius-lg: calc(var(--radius) + 2px);
+    --radius-xl: calc(var(--radius) + 4px);
+    --font-sans: var(--font-body);
+    --font-serif: var(--font-display);
+    --font-mono: var(--font-code);
 }
 
 * {
     border-color: var(--border);
 }
 
+html,
+body {
+    overflow-x: clip;
+}
+
 body {
     min-height: 100vh;
     background: var(--background);
     color: var(--foreground);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+:where(.font-serif) {
+    font-optical-sizing: auto;
+    font-style: normal;
+    letter-spacing: -0.012em;
+}
+
+:focus-visible {
+    outline-color: var(--ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 1ms !important;
+        animation-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 ::selection {
@@ -110,17 +109,23 @@ body {
     text-underline-offset: 2px;
 }
 
+.prose-lesson {
+    @apply text-[1.0625rem] leading-[1.7];
+}
+.prose-lesson > * {
+    max-width: 70ch;
+}
 .prose-lesson h1 {
-    @apply mt-6 mb-3 text-2xl font-semibold;
+    @apply mt-10 mb-3 font-serif text-3xl font-medium;
 }
 .prose-lesson h2 {
-    @apply mt-6 mb-2 text-xl font-semibold;
+    @apply mt-10 mb-3 font-serif text-2xl font-medium;
 }
 .prose-lesson h3 {
-    @apply mt-4 mb-2 text-lg font-semibold;
+    @apply mt-8 mb-2 text-lg font-semibold;
 }
 .prose-lesson p {
-    @apply my-3 leading-7;
+    @apply my-4;
 }
 .prose-lesson ul {
     @apply my-3 list-disc pl-6;
@@ -129,7 +134,7 @@ body {
     @apply my-3 list-decimal pl-6;
 }
 .prose-lesson blockquote {
-    @apply my-4 border-l-4 border-gold pl-4 text-muted-foreground italic;
+    @apply my-6 border-l-2 border-gold pl-5 font-serif text-xl leading-snug text-foreground;
 }
 .prose-lesson code {
     @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;

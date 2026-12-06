@@ -298,7 +298,7 @@ export default function GradingQueue({
                                     <Td>
                                         {formatDateTime(row.submitted_at)}
                                         {row.late_minutes > 0 ? (
-                                            <div className="text-xs text-red-700 dark:text-red-300">Late</div>
+                                            <div className="text-xs text-destructive">Late</div>
                                         ) : null}
                                     </Td>
                                     <Td>

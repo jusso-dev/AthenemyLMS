@@ -244,7 +244,7 @@ function PostCard({
         <article
             className={cn(
                 'rounded-lg border bg-card p-4',
-                post.is_answer && 'border-emerald-400 ring-1 ring-emerald-300',
+                post.is_answer && 'border-success/40 ring-1 ring-success/30',
                 post.hidden && 'opacity-70',
             )}
             id={`post-${post.id}`}

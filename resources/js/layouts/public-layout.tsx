@@ -21,17 +21,23 @@ export default function PublicLayout({ title, children }: { title?: string; chil
             >
                 {t('common.skip_to_content')}
             </a>
-            <header className="border-b bg-card/80 backdrop-blur">
+            <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
                 <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
                     <Logo />
-                    <nav aria-label={t('public.nav_label')} className="flex items-center gap-1 text-sm sm:gap-4">
-                        <Link href="/courses" className="rounded px-2 py-1 hover:text-primary">
+                    <nav aria-label={t('public.nav_label')} className="flex items-center gap-1 text-sm sm:gap-5">
+                        <Link href="/courses" className="rounded px-2 py-1 text-foreground/80 hover:text-foreground">
                             {t('public.courses')}
                         </Link>
-                        <Link href="/pricing" className="hidden rounded px-2 py-1 hover:text-primary sm:inline">
+                        <Link
+                            href="/pricing"
+                            className="hidden rounded px-2 py-1 text-foreground/80 hover:text-foreground sm:inline"
+                        >
                             {t('public.pricing')}
                         </Link>
-                        <Link href="/about" className="hidden rounded px-2 py-1 hover:text-primary sm:inline">
+                        <Link
+                            href="/about"
+                            className="hidden rounded px-2 py-1 text-foreground/80 hover:text-foreground sm:inline"
+                        >
                             {t('public.about')}
                         </Link>
                         {auth.user ? (
@@ -40,10 +46,13 @@ export default function PublicLayout({ title, children }: { title?: string; chil
                             </LinkButton>
                         ) : (
                             <>
-                                <Link href="/login" className="rounded px-2 py-1 hover:text-primary">
+                                <Link
+                                    href="/login"
+                                    className="rounded px-2 py-1 text-foreground/80 hover:text-foreground"
+                                >
                                     {t('auth.login.submit')}
                                 </Link>
-                                <LinkButton href="/register" size="sm" variant="gold">
+                                <LinkButton href="/register" size="sm">
                                     {t('public.get_started')}
                                 </LinkButton>
                             </>
@@ -52,15 +61,15 @@ export default function PublicLayout({ title, children }: { title?: string; chil
                 </div>
             </header>
             <main id="main" className="flex-1">
-                <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+                <div className="mx-auto max-w-6xl px-4 sm:px-6 [&:has(>*)]:pt-6">
                     <FlashMessage />
                 </div>
                 {children}
             </main>
-            <footer className="border-t bg-card">
-                <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:justify-between sm:px-6">
+            <footer className="border-t">
+                <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <span>{t('public.footer', { year: new Date().getFullYear() })}</span>
-                    <span className="flex gap-4">
+                    <span className="flex gap-5 [&_a:hover]:text-foreground">
                         <Link href="/courses">{t('public.catalogue')}</Link>
                         <Link href="/certificates/verify">{t('public.verify')}</Link>
                     </span>

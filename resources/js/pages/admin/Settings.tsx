@@ -287,7 +287,7 @@ function TwoFactorCard({ state }: { state: TwoFactorState }) {
                 {state.required && !state.enabled ? (
                     <p
                         role="alert"
-                        className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                        className="rounded-md border border-warning/25 bg-warning-soft p-3 text-sm text-foreground"
                     >
                         An organisation you administer requires two-factor authentication. Set it up to reach its admin
                         pages.

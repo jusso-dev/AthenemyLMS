@@ -109,9 +109,7 @@ function RoleEditor({
                         <legend className="mb-2 text-sm font-medium">Capabilities ({selected.length})</legend>
                         {Object.entries(groups).map(([group, items]) => (
                             <div key={group} className="rounded-md border p-3">
-                                <div className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                    {group}
-                                </div>
+                                <div className="mb-2 text-xs font-medium text-muted-foreground">{group}</div>
                                 <div className="grid gap-1.5">
                                     {items.map((capability) => (
                                         <label key={capability.key} className="flex items-start gap-2 text-sm">

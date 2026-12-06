@@ -84,7 +84,7 @@ export function PdfAnnotator({
         void http.put(saveUrl).then(() => setSavedPage(page));
     }
 
-    if (error) return <p className="text-sm text-red-700 dark:text-red-300">{error}</p>;
+    if (error) return <p className="text-sm text-destructive">{error}</p>;
     if (!doc) return <p className="text-sm text-muted-foreground">Loading PDF…</p>;
 
     return (
@@ -326,7 +326,7 @@ function PdfPageView({
                             item.type === 'stamp' ? (
                                 <span
                                     key={item.id}
-                                    className="pointer-events-none absolute -translate-y-1/2 text-2xl font-bold text-red-700"
+                                    className="pointer-events-none absolute -translate-y-1/2 text-2xl font-bold text-destructive"
                                     style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%` }}
                                     aria-label={`${item.stamp} stamp`}
                                 >

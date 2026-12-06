@@ -24,10 +24,7 @@ export default function PortalShow({ organization, theme, page, courses, signed_
             signedIn={signed_in}
             banner={
                 preview ? (
-                    <div
-                        role="status"
-                        className="bg-amber-400 px-4 py-2 text-center text-sm font-medium text-amber-950"
-                    >
+                    <div role="status" className="bg-gold px-4 py-2 text-center text-sm font-medium text-navy">
                         Draft preview — learners can't see these changes until you publish.
                     </div>
                 ) : null

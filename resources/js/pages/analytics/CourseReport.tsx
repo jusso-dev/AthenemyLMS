@@ -106,7 +106,7 @@ export default function CourseReport({
             <Card className="mb-6">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" /> At-risk learners
+                        <AlertTriangle className="h-5 w-5 text-warning" aria-hidden="true" /> At-risk learners
                     </CardTitle>
                     <CardDescription>
                         Inactive for more than 14 days or past their due date without completing.
@@ -151,7 +151,9 @@ export default function CourseReport({
             </Card>
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">{risk_only ? 'At-risk learners' : 'Learner progress'}</h2>
+                <h2 className="font-serif text-xl font-medium">
+                    {risk_only ? 'At-risk learners' : 'Learner progress'}
+                </h2>
                 {risk_only ? (
                     <Link href={reportUrl} preserveScroll className="text-sm text-primary hover:underline">
                         Show all learners
@@ -206,7 +208,7 @@ export default function CourseReport({
                         </tbody>
                     </Table>
 
-                    <h2 className="mt-8 mb-3 text-lg font-semibold">Activity completion</h2>
+                    <h2 className="mt-8 mb-3 font-serif text-xl font-medium">Activity completion</h2>
                     {lessons.length === 0 ? (
                         <p className="text-sm text-muted-foreground">This course has no visible lessons.</p>
                     ) : (
@@ -237,7 +239,7 @@ export default function CourseReport({
                                                 <Td key={lesson.id} className="text-center">
                                                     {done ? (
                                                         <Check
-                                                            className="mx-auto h-4 w-4 text-emerald-600"
+                                                            className="mx-auto h-4 w-4 text-success"
                                                             aria-label="Completed"
                                                         />
                                                     ) : (

@@ -27,9 +27,9 @@ interface Assertion {
 }
 
 const verdicts = {
-    valid: { icon: CheckCircle2, title: 'Verified badge', tone: 'text-emerald-700 dark:text-emerald-300' },
-    expired: { icon: CircleAlert, title: 'This badge has expired', tone: 'text-amber-700 dark:text-amber-300' },
-    revoked: { icon: CircleX, title: 'This badge was revoked', tone: 'text-red-700 dark:text-red-300' },
+    valid: { icon: CheckCircle2, title: 'Verified badge', tone: 'text-success' },
+    expired: { icon: CircleAlert, title: 'This badge has expired', tone: 'text-warning' },
+    revoked: { icon: CircleX, title: 'This badge was revoked', tone: 'text-destructive' },
 } as const;
 
 export default function Assertion({ assertion }: { assertion: Assertion }) {
@@ -53,7 +53,7 @@ export default function Assertion({ assertion }: { assertion: Assertion }) {
                                 <verdict.icon className="h-5 w-5" aria-hidden="true" />
                                 {verdict.title}
                             </p>
-                            <h1 className="font-serif text-3xl font-semibold">{assertion.badge_name}</h1>
+                            <h1 className="font-serif text-3xl font-medium">{assertion.badge_name}</h1>
                             <p className="text-muted-foreground">{assertion.badge_description}</p>
                             <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
                                 <dt className="text-muted-foreground">Awarded to</dt>

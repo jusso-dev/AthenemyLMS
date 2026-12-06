@@ -92,10 +92,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                 <article className="min-w-0" aria-labelledby="lesson-title">
                     <header className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <h1
-                                id="lesson-title"
-                                className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl"
-                            >
+                            <h1 id="lesson-title" className="font-serif text-2xl font-medium sm:text-3xl">
                                 {lesson.title}
                             </h1>
                             {lesson.duration_minutes > 0 ? (
@@ -105,7 +102,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                             ) : null}
                         </div>
                         {lesson.completed ? (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-sm font-medium text-success">
                                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t('learning.completed')}
                             </span>
                         ) : null}

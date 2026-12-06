@@ -78,7 +78,7 @@ export default function ActivitySettings({ course, activity, modules, groups, gr
         <AppLayout title={`${activity.title} · Settings`}>
             <StructureNav course={course} />
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="flex items-center gap-2 font-serif text-2xl font-semibold">
+                <h1 className="flex items-center gap-2 font-serif text-2xl font-medium">
                     <ActivityIcon name={activity.icon} className="h-5 w-5 text-primary" />
                     {activity.title}
                     <span className="text-sm font-normal text-muted-foreground">{activity.kind_label}</span>

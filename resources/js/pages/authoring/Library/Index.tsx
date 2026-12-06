@@ -58,7 +58,7 @@ export default function Library({ templates, categories, organizations, filters 
                                 aria-current={active ? 'page' : undefined}
                                 className={cn(
                                     'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
-                                    active && 'bg-navy text-white hover:bg-navy hover:text-white',
+                                    active && 'bg-foreground text-background hover:bg-foreground hover:text-background',
                                 )}
                             >
                                 {category ?? 'All'}

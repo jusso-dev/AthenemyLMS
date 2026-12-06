@@ -95,7 +95,7 @@ export default function Statistics({ course, assessment, report }: Props) {
                                     <Td className="text-right tabular-nums">{fmt(question.facility, '%')}</Td>
                                     <Td className="text-right tabular-nums">{fmt(question.standard_deviation)}</Td>
                                     <Td className="text-right tabular-nums">{fmt(question.discrimination, '%')}</Td>
-                                    <Td className="text-xs text-amber-700 dark:text-amber-300">{flag(question)}</Td>
+                                    <Td className="text-xs text-warning">{flag(question)}</Td>
                                 </tr>
                             ))}
                         </tbody>

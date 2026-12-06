@@ -154,13 +154,13 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
     };
 
     return (
-        <nav aria-label={t('nav.label')} className="flex flex-col gap-5">
+        <nav aria-label={t('nav.label')} className="flex flex-col gap-6">
             {groups.map((group) => {
                 const items = group.items.filter((item) => !item.show || item.show(ctx));
                 if (items.length === 0) return null;
                 return (
                     <div key={group.label}>
-                        <div className="mb-1 px-3 text-xs font-medium tracking-wide text-slate-300 uppercase">
+                        <div className="mb-1.5 px-3 text-xs font-medium text-muted-foreground">
                             {t(`nav.groups.${group.label}`)}
                         </div>
                         <ul className="flex flex-col gap-0.5">
@@ -174,18 +174,22 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                                             onClick={onNavigate}
                                             aria-current={active ? 'page' : undefined}
                                             className={cn(
-                                                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white',
-                                                active && 'bg-white/10 text-white ring-1 ring-white/10',
+                                                'relative flex items-center gap-3 rounded-md px-3 py-1.5 text-sm text-foreground/75 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                                active &&
+                                                    'bg-card font-medium text-foreground shadow-[0_0_0_1px_var(--border)] before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-0.5 before:rounded-full before:bg-gold',
                                             )}
                                         >
                                             <item.icon
-                                                className={cn('h-4 w-4', active && 'text-gold')}
+                                                className={cn(
+                                                    'h-4 w-4 text-muted-foreground',
+                                                    active && 'text-foreground',
+                                                )}
                                                 aria-hidden="true"
                                             />
                                             <span className="flex-1">{t(`nav.items.${item.label}`)}</span>
                                             {badge > 0 ? (
                                                 <span
-                                                    className="rounded-full bg-gold px-1.5 text-xs font-semibold text-navy"
+                                                    className="min-w-5 rounded-full bg-navy px-1.5 text-center text-[0.6875rem] leading-5 font-medium text-navy-foreground tabular-nums"
                                                     aria-label={t('nav.unread', { count: badge })}
                                                 >
                                                     {badge}
@@ -221,7 +225,7 @@ export default function AppLayout({
     useDocumentLocale();
 
     return (
-        <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
+        <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_1fr]">
             {title ? <Head title={title} /> : null}
             <a
                 href="#main"
@@ -230,21 +234,21 @@ export default function AppLayout({
                 {t('common.skip_to_content')}
             </a>
             <MessageRealtime poll={fastPoll} />
-            <aside className="hidden flex-col gap-6 bg-navy px-3 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
+            <aside className="hidden flex-col gap-7 border-r bg-paper-2 px-3 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
                 <div className="px-3">
-                    <Logo onNavy />
+                    <Logo />
                 </div>
                 <Nav />
                 <UserCard />
             </aside>
 
             <div className="flex min-w-0 flex-col">
-                <header className="flex h-14 items-center justify-between border-b bg-navy px-4 lg:hidden">
-                    <Logo onNavy />
+                <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur lg:hidden">
+                    <Logo />
                     <button
                         type="button"
                         onClick={() => setOpen(true)}
-                        className="rounded p-2 text-white"
+                        className="rounded-md p-2 text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         aria-label={t('nav.open')}
                         aria-expanded={open}
                     >
@@ -258,14 +262,14 @@ export default function AppLayout({
                         aria-modal="true"
                         aria-label={t('nav.label')}
                     >
-                        <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
-                        <div className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 overflow-y-auto bg-navy px-3 py-5">
+                        <div className="absolute inset-0 bg-navy/40" onClick={() => setOpen(false)} />
+                        <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-7 overflow-y-auto border-r bg-paper-2 px-3 py-5">
                             <div className="flex items-center justify-between px-3">
-                                <Logo onNavy />
+                                <Logo />
                                 <button
                                     type="button"
                                     onClick={() => setOpen(false)}
-                                    className="text-white"
+                                    className="rounded-md p-1.5 text-foreground hover:bg-muted"
                                     aria-label={t('nav.close')}
                                 >
                                     <X className="h-5 w-5" />
@@ -278,7 +282,7 @@ export default function AppLayout({
                 ) : null}
                 <main
                     id="main"
-                    className={cn('w-full flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8', !wide && 'mx-auto max-w-6xl')}
+                    className={cn('w-full flex-1 px-4 py-8 sm:px-8 lg:px-12 lg:py-12', !wide && 'mx-auto max-w-6xl')}
                 >
                     <FlashMessage />
                     {auth.user ? children : null}
@@ -294,18 +298,18 @@ function UserCard() {
     if (!auth.user) return null;
 
     return (
-        <div className="mt-auto flex items-center gap-3 rounded-md border border-white/10 px-3 py-2 text-sm text-slate-200">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold font-semibold text-navy">
+        <div className="mt-auto flex items-center gap-3 border-t px-3 pt-4 text-sm">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy font-serif text-sm text-navy-foreground">
                 {auth.user.name.slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-white">{auth.user.name}</div>
-                <div className="truncate text-xs text-slate-300">{auth.user.email}</div>
+                <div className="truncate font-medium">{auth.user.name}</div>
+                <div className="truncate text-xs text-muted-foreground">{auth.user.email}</div>
             </div>
             <button
                 type="button"
                 onClick={() => router.post('/logout')}
-                className="rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={t('nav.log_out')}
                 title={t('nav.log_out')}
             >

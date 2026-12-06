@@ -40,8 +40,9 @@ export default function Pricing() {
     return (
         <PublicLayout title="Pricing — Athenemy">
             <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-                <p className="text-sm font-medium tracking-wide text-gold-ink uppercase">Pricing</p>
-                <h1 className="mt-1 font-serif text-4xl font-semibold tracking-tight">Simple, honest pricing</h1>
+                <h1 className="font-serif text-[2.5rem] leading-[1.05] font-medium sm:text-[3.25rem]">
+                    Simple, honest pricing
+                </h1>
                 <p className="mt-3 max-w-2xl text-muted-foreground">
                     Athenemy is free to self-host. Hosted plans cover running it for you. Course prices set by
                     instructors are separate.
@@ -66,7 +67,7 @@ export default function Pricing() {
                                     {plan.features.map((feature) => (
                                         <li key={feature} className="flex items-start gap-2">
                                             <Check
-                                                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                                                className="mt-0.5 h-4 w-4 shrink-0 text-success"
                                                 aria-hidden="true"
                                             />
                                             {feature}

@@ -30,11 +30,11 @@ export default function LearnPage({ course, page, activity, sections, learner }:
             <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
                 <article className="min-w-0" aria-labelledby="page-title">
                     <header className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <h1 id="page-title" className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">
+                        <h1 id="page-title" className="font-serif text-2xl font-medium sm:text-3xl">
                             {page.title}
                         </h1>
                         {activity?.completed ? (
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-sm font-medium text-emerald-800">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-sm font-medium text-success">
                                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Completed
                             </span>
                         ) : null}

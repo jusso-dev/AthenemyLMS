@@ -235,7 +235,7 @@ function ActivityRow({
     );
     const status = activity.tracked ? (
         activity.completed ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
         ) : (
             <Circle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         )
@@ -356,7 +356,7 @@ function LessonRow({
             <Icon
                 className={cn(
                     'h-4 w-4 shrink-0',
-                    mode === 'learner' && lesson.completed ? 'text-emerald-600' : 'text-muted-foreground',
+                    mode === 'learner' && lesson.completed ? 'text-success' : 'text-muted-foreground',
                 )}
                 aria-hidden="true"
             />

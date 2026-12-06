@@ -87,7 +87,7 @@ export default function CoursesIndex({ courses, filters, counts, can_manage_cate
                                 aria-current={active ? 'page' : undefined}
                                 className={cn(
                                     'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
-                                    active && 'bg-navy text-white hover:bg-navy hover:text-white',
+                                    active && 'bg-foreground text-background hover:bg-foreground hover:text-background',
                                 )}
                             >
                                 {tab.label} <span className="tabular-nums">({counts[tab.key]})</span>

@@ -1,0 +1,91 @@
+/* Hallmark · genre: editorial (product) · system: Scholarly Ledger · design-system: DESIGN.md
+ * paper: oklch(98.4% 0.007 85) warm ivory · ink: oklch(21% 0.06 262) royal navy
+ * accent: oklch(76% 0.14 86) metallic gold (≤ 5 % of any viewport: progress, current page, certificates)
+ * display: Newsreader Variable · body: Geist Variable · outlier: Geist Mono Variable (codes, IDs, numerals in tables)
+ */
+
+:root {
+    /* Surfaces */
+    --background: oklch(98.4% 0.007 85);
+    --paper-2: oklch(96.6% 0.01 85);
+    --card: oklch(99.6% 0.003 85);
+    --card-foreground: var(--foreground);
+    --muted: oklch(95.4% 0.01 85);
+
+    /* Ink */
+    --foreground: oklch(21% 0.06 262);
+    --muted-foreground: oklch(47% 0.03 262);
+
+    /* Rules */
+    --border: oklch(90.5% 0.012 85);
+    --input: oklch(84% 0.015 85);
+
+    /* Brand */
+    --navy: oklch(21% 0.075 262);
+    --navy-foreground: oklch(96% 0.01 85);
+    --gold: oklch(76% 0.14 86);
+    --gold-ink: oklch(50% 0.1 80);
+
+    --primary: var(--navy);
+    --primary-foreground: oklch(98% 0.006 85);
+    --primary-dark: oklch(15% 0.06 262);
+    --secondary: var(--gold);
+    --secondary-foreground: var(--navy);
+    --accent: oklch(94.5% 0.05 90);
+    --accent-foreground: oklch(32% 0.07 80);
+
+    /* Status: ink is for text and icons, soft is for washes behind ink */
+    --success: oklch(47% 0.11 155);
+    --success-soft: oklch(95.5% 0.035 155);
+    --warning: oklch(50% 0.11 65);
+    --warning-soft: oklch(95.5% 0.05 85);
+    --destructive: oklch(51% 0.19 27);
+    --destructive-soft: oklch(95.5% 0.03 27);
+    --destructive-foreground: oklch(98% 0.006 85);
+    --info: oklch(48% 0.11 245);
+    --info-soft: oklch(95.5% 0.025 245);
+
+    --ring: oklch(45% 0.12 262);
+
+    /* Shape and motion */
+    --radius: 0.375rem;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --dur-short: 160ms;
+    --dur-medium: 240ms;
+
+    /* Type */
+    --font-display: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+    --font-body: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-code: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+}
+
+/* Dark is used by public portals that opt into it; the dashboard stays on paper. */
+.dark {
+    --background: oklch(17% 0.04 262);
+    --paper-2: oklch(19.5% 0.045 262);
+    --card: oklch(21% 0.045 262);
+    --muted: oklch(24% 0.045 262);
+    --foreground: oklch(95% 0.01 85);
+    --muted-foreground: oklch(74% 0.025 262);
+    --border: oklch(30% 0.04 262);
+    --input: oklch(36% 0.04 262);
+    --primary: var(--gold);
+    --primary-foreground: var(--navy);
+    --primary-dark: oklch(70% 0.13 86);
+    --secondary: var(--navy);
+    --secondary-foreground: oklch(96% 0.01 85);
+    --gold-ink: oklch(82% 0.11 88);
+    --accent: oklch(27% 0.05 85);
+    --accent-foreground: oklch(86% 0.11 88);
+    --success: oklch(78% 0.12 155);
+    --success-soft: oklch(26% 0.05 155);
+    --warning: oklch(82% 0.12 80);
+    --warning-soft: oklch(27% 0.05 75);
+    --destructive: oklch(74% 0.15 27);
+    --destructive-soft: oklch(27% 0.06 27);
+    --destructive-foreground: oklch(17% 0.04 262);
+    --info: oklch(78% 0.1 245);
+    --info-soft: oklch(26% 0.05 245);
+    --ring: var(--gold);
+}

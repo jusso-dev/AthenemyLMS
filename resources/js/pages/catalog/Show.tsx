@@ -2,7 +2,6 @@ import { Form } from '@inertiajs/react';
 import { Award, BookOpen, Clock, KeyRound, LibraryBig, ListChecks, ShoppingCart } from 'lucide-react';
 
 import { Curriculum, type OutlineSection } from '@/components/learning/curriculum';
-import { Badge } from '@/components/ui/badge';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/form';
@@ -54,32 +53,35 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
 
     return (
         <PublicLayout title={`${course.title} — Athenemy`}>
-            <section className="bg-navy text-white">
-                <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_340px]">
+            <section className="border-b">
+                <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-12 pb-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16 lg:pt-16">
                     <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="gold">{course.level}</Badge>
+                        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                            <span className="capitalize">{course.level}</span>
                             {course.category ? (
-                                <Badge variant="outline" className="border-white/30 text-white">
-                                    {course.category}
-                                </Badge>
+                                <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{course.category}</span>
+                                </>
                             ) : null}
-                        </div>
-                        <h1 className="mt-4 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+                        </p>
+                        <h1 className="mt-3 font-serif text-[2.5rem] leading-[1.05] font-medium sm:text-[3.25rem]">
                             {course.title}
                         </h1>
                         {course.subtitle ? (
-                            <p className="mt-3 max-w-3xl text-lg text-slate-300">{course.subtitle}</p>
+                            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+                                {course.subtitle}
+                            </p>
                         ) : null}
-                        <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300">
+                        <dl className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm text-muted-foreground">
                             <div className="flex items-center gap-1.5">
                                 <dt className="sr-only">{t('catalog.duration')}</dt>
-                                <Clock className="h-4 w-4 text-gold" aria-hidden="true" />
+                                <Clock className="h-4 w-4" aria-hidden="true" />
                                 <dd>{formatDuration(course.duration_minutes, t)}</dd>
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <dt className="sr-only">{t('catalog.lessons')}</dt>
-                                <BookOpen className="h-4 w-4 text-gold" aria-hidden="true" />
+                                <BookOpen className="h-4 w-4" aria-hidden="true" />
                                 <dd>
                                     {t(lesson_count === 1 ? 'catalog.lesson_one' : 'catalog.lesson_other', {
                                         count: lesson_count,
@@ -89,20 +91,20 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                             {course.certificates_enabled ? (
                                 <div className="flex items-center gap-1.5">
                                     <dt className="sr-only">{t('catalog.certificate')}</dt>
-                                    <Award className="h-4 w-4 text-gold" aria-hidden="true" />
+                                    <Award className="h-4 w-4 text-gold-ink" aria-hidden="true" />
                                     <dd>{t('catalog.certificate_of_completion')}</dd>
                                 </div>
                             ) : null}
                             <div className="flex items-center gap-1.5">
                                 <dt>{t('catalog.instructor_label')}</dt>
-                                <dd className="font-medium text-white">{course.instructor.name}</dd>
+                                <dd className="font-medium text-foreground">{course.instructor.name}</dd>
                             </div>
                         </dl>
                     </div>
 
-                    <Card className="h-fit text-card-foreground lg:sticky lg:top-6">
+                    <Card className="h-fit lg:sticky lg:top-24">
                         <CardHeader>
-                            <CardTitle className="text-3xl">
+                            <CardTitle className="text-4xl tabular-nums">
                                 {free ? t('catalog.free') : formatMoney(course.price_cents, course.currency)}
                             </CardTitle>
                         </CardHeader>
@@ -113,14 +115,14 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                 </div>
             </section>
 
-            <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_340px]">
+            <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
                 <div className="flex flex-col gap-10">
                     {course.description ? (
                         <section aria-labelledby="about-heading">
-                            <h2 id="about-heading" className="font-serif text-2xl font-semibold">
+                            <h2 id="about-heading" className="font-serif text-2xl font-medium">
                                 {t('catalog.about_course')}
                             </h2>
-                            <p className="mt-3 leading-7 whitespace-pre-line text-muted-foreground">
+                            <p className="mt-3 max-w-[65ch] leading-7 whitespace-pre-line text-foreground/85">
                                 {course.description}
                             </p>
                         </section>
@@ -128,7 +130,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
 
                     <section aria-labelledby="curriculum-heading">
                         <div className="flex items-end justify-between gap-4">
-                            <h2 id="curriculum-heading" className="font-serif text-2xl font-semibold">
+                            <h2 id="curriculum-heading" className="font-serif text-2xl font-medium">
                                 {t('catalog.curriculum')}
                             </h2>
                             {previewCount > 0 ? (
@@ -161,11 +163,11 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                 </div>
 
                 <aside aria-labelledby="instructor-heading">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle id="instructor-heading">{t('catalog.your_instructor')}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex flex-col gap-3">
+                    <div className="border-t pt-5">
+                        <h2 id="instructor-heading" className="mb-4 font-serif text-xl font-medium">
+                            {t('catalog.your_instructor')}
+                        </h2>
+                        <div className="flex flex-col gap-3">
                             <div className="flex items-center gap-3">
                                 {course.instructor.image_url ? (
                                     <img
@@ -175,7 +177,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                                     />
                                 ) : (
                                     <div
-                                        className="flex h-12 w-12 items-center justify-center rounded-full bg-navy font-semibold text-gold"
+                                        className="flex h-12 w-12 items-center justify-center rounded-full bg-navy font-serif text-lg text-navy-foreground"
                                         aria-hidden="true"
                                     >
                                         {course.instructor.name.charAt(0)}
@@ -186,8 +188,8 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                             {course.instructor.bio ? (
                                 <p className="text-sm text-muted-foreground">{course.instructor.bio}</p>
                             ) : null}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </div>
                 </aside>
             </div>
         </PublicLayout>

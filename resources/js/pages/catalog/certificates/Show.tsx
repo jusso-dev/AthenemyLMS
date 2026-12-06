@@ -20,7 +20,7 @@ interface Props {
 const states = {
     valid: {
         icon: CircleCheck,
-        tone: 'text-emerald-600',
+        tone: 'text-success',
         title: 'Valid certificate',
         body: 'This certificate was issued by Athenemy and is in good standing.',
     },
@@ -32,7 +32,7 @@ const states = {
     },
     not_found: {
         icon: CircleAlert,
-        tone: 'text-amber-600',
+        tone: 'text-warning',
         title: 'Certificate not found',
         body: 'No public certificate matches this number. Check it and try again.',
     },
@@ -89,7 +89,7 @@ export default function CertificateShow({ certificate }: Props) {
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div>
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
             <dd className="mt-1 font-medium">{value ?? '—'}</dd>
         </div>
     );

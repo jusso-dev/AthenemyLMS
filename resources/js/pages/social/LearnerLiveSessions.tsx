@@ -59,7 +59,7 @@ function SessionList({ title, sessions, course }: { title: string; sessions: Ses
 
     return (
         <section aria-labelledby={`${title}-heading`}>
-            <h2 id={`${title}-heading`} className="mb-3 text-lg font-semibold">
+            <h2 id={`${title}-heading`} className="mb-3 font-serif text-xl font-medium">
                 {title}
             </h2>
             <div className="grid gap-4 md:grid-cols-2">

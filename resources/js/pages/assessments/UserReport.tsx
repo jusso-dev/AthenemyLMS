@@ -108,7 +108,7 @@ export default function UserReport({ course, learner, columns, categories, row, 
                     </CardContent>
                 </Card>
                 <section className="grid gap-2">
-                    <h2 className="text-lg font-semibold">Grade history</h2>
+                    <h2 className="font-serif text-xl font-medium">Grade history</h2>
                     <HistoryTable history={history} showLearner={false} />
                 </section>
             </div>

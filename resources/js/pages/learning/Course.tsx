@@ -105,7 +105,7 @@ export default function LearnCourse({
                         <p className="flex items-center gap-2 font-medium">
                             {completed ? (
                                 <>
-                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />{' '}
+                                    <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />{' '}
                                     {t('learning.course_complete')}
                                 </>
                             ) : (
@@ -270,7 +270,7 @@ function CriteriaChecklist({ criteria, slug, completed }: { criteria: Standing; 
                 {criteria.requirements.map((requirement) => (
                     <li key={requirement.key} className="flex items-center gap-2">
                         {requirement.met ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
                         ) : (
                             <Circle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         )}

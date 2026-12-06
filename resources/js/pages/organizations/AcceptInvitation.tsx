@@ -29,7 +29,7 @@ export default function AcceptInvitation({ invitation, email_matches }: Props) {
                 {!invitation.open ? (
                     <p
                         role="alert"
-                        className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                        className="rounded-md border border-warning/25 bg-warning-soft p-3 text-foreground "
                     >
                         This invitation is no longer available. Ask an organisation admin to send a new one.
                     </p>

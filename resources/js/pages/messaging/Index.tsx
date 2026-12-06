@@ -314,13 +314,13 @@ function Thread({
                             <div
                                 className={cn(
                                     'max-w-[80%] rounded-lg px-3 py-2 text-sm',
-                                    message.mine ? 'bg-navy text-white' : 'border bg-card',
+                                    message.mine ? 'bg-navy text-navy-foreground' : 'border bg-card',
                                 )}
                             >
                                 <p
                                     className={cn(
                                         'text-xs font-medium',
-                                        message.mine ? 'text-slate-200' : 'text-muted-foreground',
+                                        message.mine ? 'text-navy-foreground/70' : 'text-muted-foreground',
                                     )}
                                 >
                                     {message.mine ? t('messaging.you') : message.sender.name} ·{' '}

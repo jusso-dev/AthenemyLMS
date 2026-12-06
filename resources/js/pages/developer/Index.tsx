@@ -93,7 +93,7 @@ export default function DeveloperIndex({
 
             <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
                 <section aria-labelledby="keys-heading" className="space-y-4">
-                    <h2 id="keys-heading" className="text-lg font-semibold">
+                    <h2 id="keys-heading" className="font-serif text-xl font-medium">
                         API keys
                     </h2>
                     {keys.length === 0 ? (
@@ -170,7 +170,7 @@ export default function DeveloperIndex({
                         </Table>
                     )}
 
-                    <h2 id="webhooks-heading" className="pt-4 text-lg font-semibold">
+                    <h2 id="webhooks-heading" className="pt-4 font-serif text-xl font-medium">
                         Webhook endpoints
                     </h2>
                     {endpoints.length === 0 ? (

@@ -106,7 +106,7 @@ export default function TemplateReset({ course, preview }: Props) {
                                 <InputError message={errors.lessons} />
                                 <div
                                     role="note"
-                                    className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                                    className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning-soft p-3 text-sm text-foreground"
                                 >
                                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                                     <Checkbox

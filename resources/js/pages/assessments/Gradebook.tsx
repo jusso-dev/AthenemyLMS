@@ -305,7 +305,7 @@ function GradeCell({ cell, passingScore }: { cell: Cell; passingScore: number })
 
     return (
         <span className="inline-flex flex-col items-end">
-            <span className={cn('tabular-nums', passed ? 'text-foreground' : 'text-red-700 dark:text-red-300')}>
+            <span className={cn('tabular-nums', passed ? 'text-foreground' : 'text-destructive')}>
                 {cell.locked ? <Lock className="mr-1 inline h-3 w-3" aria-label="Locked" /> : null}
                 {cell.scale_label ?? `${cell.score}%`}
                 {cell.overridden ? (

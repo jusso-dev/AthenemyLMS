@@ -58,33 +58,31 @@ export default function LearnerCertificate({ course, certificate, completion }: 
                         <div className="flex h-full flex-col items-center justify-between">
                             <div>
                                 <p className="text-xs font-semibold tracking-[0.3em] sm:text-sm">ATHENEMY</p>
-                                <h2 className="mt-2 font-serif text-2xl font-semibold sm:text-5xl">
+                                <h2 className="mt-2 font-serif text-2xl font-medium sm:text-5xl">
                                     Certificate of Completion
                                 </h2>
                             </div>
                             <div>
-                                <p className="text-sm text-slate-500">This certifies that</p>
-                                <p className="mt-2 border-b border-gold px-8 pb-2 font-serif text-2xl font-semibold sm:text-4xl">
+                                <p className="text-sm text-muted-foreground">This certifies that</p>
+                                <p className="mt-2 border-b border-gold px-8 pb-2 font-serif text-2xl font-medium sm:text-4xl">
                                     {certificate.recipient}
                                 </p>
-                                <p className="mt-3 text-sm text-slate-500">has successfully completed</p>
-                                <p className="mt-2 font-serif text-xl font-semibold sm:text-3xl">
-                                    {certificate.course}
-                                </p>
+                                <p className="mt-3 text-sm text-muted-foreground">has successfully completed</p>
+                                <p className="mt-2 font-serif text-xl font-medium sm:text-3xl">{certificate.course}</p>
                             </div>
                             <div className="grid w-full grid-cols-2 gap-8 text-sm">
                                 <div>
                                     <p className="border-b border-gold pb-1 font-semibold">
                                         {formatDate(certificate.issued_at, { dateStyle: 'long' })}
                                     </p>
-                                    <p className="mt-1 text-xs text-slate-500">Date issued</p>
+                                    <p className="mt-1 text-xs text-muted-foreground">Date issued</p>
                                 </div>
                                 <div>
                                     <p className="border-b border-gold pb-1 font-semibold">{certificate.issuer}</p>
-                                    <p className="mt-1 text-xs text-slate-500">Instructor</p>
+                                    <p className="mt-1 text-xs text-muted-foreground">Instructor</p>
                                 </div>
                             </div>
-                            <p className="font-mono text-[10px] text-slate-500 sm:text-xs">
+                            <p className="font-mono text-[10px] text-muted-foreground sm:text-xs">
                                 Certificate no. {certificate.number} · Verify at {certificate.verify_url}
                             </p>
                         </div>

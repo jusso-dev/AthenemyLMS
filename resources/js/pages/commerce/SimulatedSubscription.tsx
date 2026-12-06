@@ -15,7 +15,7 @@ export default function SimulatedSubscription({ subscription }: Props) {
         <AppLayout title="Simulated subscription">
             <Card className="mx-auto max-w-xl">
                 <CardHeader>
-                    <div className="flex items-center gap-2 text-sm font-medium text-amber-700">
+                    <div className="flex items-center gap-2 text-sm font-medium text-warning">
                         <FlaskConical className="h-4 w-4" aria-hidden="true" />
                         Development only — no real money moves
                     </div>

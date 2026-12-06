@@ -82,7 +82,7 @@ export default function Discussions({
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <section aria-labelledby="threads-heading" className="grid content-start gap-3">
                     <div className="flex flex-wrap items-end justify-between gap-3">
-                        <h2 id="threads-heading" className="text-lg font-semibold">
+                        <h2 id="threads-heading" className="font-serif text-xl font-medium">
                             Threads
                         </h2>
                         <form

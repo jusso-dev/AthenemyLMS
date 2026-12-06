@@ -441,7 +441,7 @@ function Countdown({ deadline, serverNow, onExpire }: { deadline: string; server
             aria-label={`Time remaining ${label}`}
             className={cn(
                 'inline-flex items-center gap-2 rounded-md px-3 py-1.5 font-mono text-sm tabular-nums',
-                urgent ? 'bg-destructive text-destructive-foreground' : 'bg-navy text-white',
+                urgent ? 'bg-destructive text-destructive-foreground' : 'bg-navy text-navy-foreground',
             )}
         >
             <Clock className="h-4 w-4" aria-hidden="true" />

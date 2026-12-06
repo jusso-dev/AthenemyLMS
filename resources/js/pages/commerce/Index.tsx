@@ -136,7 +136,7 @@ export default function CommerceIndex({
             {!payments_available ? (
                 <div
                     role="alert"
-                    className="mb-6 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+                    className="mb-6 flex items-start gap-2 rounded-md border border-warning/25 bg-warning-soft p-4 text-sm text-foreground"
                 >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>

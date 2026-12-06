@@ -52,7 +52,7 @@ export function QuestionSummary({ question, index }: { question: AuthoredQuestio
                     {list.map((option, i) => (
                         <li key={i} className="flex items-center gap-2">
                             {correct.has(String(i)) ? (
-                                <Check className="h-4 w-4 text-emerald-600" aria-label="Correct" />
+                                <Check className="h-4 w-4 text-success" aria-label="Correct" />
                             ) : (
                                 <span className="h-4 w-4" aria-hidden="true" />
                             )}

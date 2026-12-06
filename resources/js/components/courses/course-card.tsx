@@ -1,7 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { formatMoney } from '@/lib/utils';
 
 export interface CourseCardData {
@@ -18,33 +16,51 @@ export interface CourseCardData {
 }
 
 export function CourseCard({ course, href }: { course: CourseCardData; href?: string }) {
+    const price = course.price_cents === 0 ? 'Free' : formatMoney(course.price_cents, course.currency);
+
     return (
         <Link
             href={href ?? `/courses/${course.slug}`}
-            className="group flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="group flex flex-col gap-4 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background focus-visible:outline-none"
         >
-            <div className="flex aspect-video items-center justify-center bg-navy">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-md border bg-paper-2">
                 {course.thumbnail_url ? (
-                    <img src={course.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                    <img
+                        src={course.thumbnail_url}
+                        alt=""
+                        className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02]"
+                    />
                 ) : (
-                    <BookOpen className="h-10 w-10 text-gold" aria-hidden="true" />
+                    <div className="flex h-full flex-col justify-between p-5">
+                        <span className="h-px w-10 bg-gold" aria-hidden="true" />
+                        <span
+                            className="font-serif text-6xl leading-none font-medium text-foreground/85"
+                            aria-hidden="true"
+                        >
+                            {course.title.trim().charAt(0).toUpperCase()}
+                        </span>
+                    </div>
                 )}
             </div>
-            <div className="flex flex-1 flex-col gap-2 p-4">
-                <div className="flex items-center gap-2">
-                    <Badge variant="secondary">{course.level}</Badge>
-                    <Badge variant={course.price_cents === 0 ? 'success' : 'gold'}>
-                        {course.price_cents === 0 ? 'Free' : formatMoney(course.price_cents, course.currency)}
-                    </Badge>
-                </div>
-                <h3 className="font-semibold group-hover:text-primary">{course.title}</h3>
+            <div className="flex flex-1 flex-col gap-1.5">
+                <h3 className="font-serif text-xl leading-snug font-medium decoration-gold decoration-1 underline-offset-4 group-hover:underline">
+                    {course.title}
+                </h3>
                 {course.subtitle ? (
                     <p className="line-clamp-2 text-sm text-muted-foreground">{course.subtitle}</p>
                 ) : null}
-                <div className="mt-auto pt-2 text-xs text-muted-foreground">
-                    {course.instructor?.name ? `${course.instructor.name} · ` : ''}
-                    {course.duration_minutes > 0 ? `${course.duration_minutes} min` : 'Self-paced'}
-                </div>
+                <p className="mt-auto flex flex-wrap items-center gap-x-2 pt-1 text-[0.8125rem] text-muted-foreground">
+                    <span className="capitalize">{course.level}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{course.duration_minutes > 0 ? `${course.duration_minutes} min` : 'Self-paced'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className={course.price_cents === 0 ? 'text-success' : 'font-medium text-foreground'}>
+                        {price}
+                    </span>
+                    {course.instructor?.name ? (
+                        <span className="basis-full text-muted-foreground">{course.instructor.name}</span>
+                    ) : null}
+                </p>
             </div>
         </Link>
     );

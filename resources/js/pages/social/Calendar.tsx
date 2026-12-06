@@ -128,7 +128,7 @@ export default function Calendar({ month, previous_month, next_month, today, tim
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </Link>
-                    <h2 className="min-w-40 text-center text-lg font-semibold" aria-live="polite">
+                    <h2 className="min-w-40 text-center font-serif text-xl font-medium" aria-live="polite">
                         {title}
                     </h2>
                     <Link
@@ -277,8 +277,8 @@ function EventChip({ item, timezone }: { item: Item; timezone: string }) {
             className={cn(
                 'block truncate rounded px-1.5 py-0.5 text-xs',
                 item.kind === 'live_session' && 'bg-primary/10 text-primary',
-                item.kind === 'assessment_due' && 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-                item.kind === 'enrollment_due' && 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+                item.kind === 'assessment_due' && 'bg-warning-soft text-warning',
+                item.kind === 'enrollment_due' && 'bg-destructive-soft text-destructive',
             )}
             title={`${kindLabel[item.kind]}: ${item.title} (${item.course_title})`}
         >

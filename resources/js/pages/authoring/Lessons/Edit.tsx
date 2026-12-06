@@ -204,7 +204,7 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                                     onClick={() => setTab(value)}
                                                     className={cn(
                                                         'rounded px-2.5 py-1 text-xs font-medium capitalize text-muted-foreground',
-                                                        tab === value && 'bg-navy text-white',
+                                                        tab === value && 'bg-foreground text-background',
                                                     )}
                                                 >
                                                     {value}
@@ -322,7 +322,7 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                             onClick={() => setVideoMode(mode)}
                                             className={cn(
                                                 'flex-1 rounded px-2 py-1 text-xs font-medium text-muted-foreground',
-                                                videoMode === mode && 'bg-navy text-white',
+                                                videoMode === mode && 'bg-foreground text-background',
                                             )}
                                         >
                                             {mode === 'url' ? 'Link' : 'Upload'}
@@ -485,7 +485,7 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                                         onClick={() => setResourceMode(mode)}
                                                         className={cn(
                                                             'flex-1 rounded px-2 py-1 text-xs font-medium text-muted-foreground',
-                                                            resourceMode === mode && 'bg-navy text-white',
+                                                            resourceMode === mode && 'bg-foreground text-background',
                                                         )}
                                                     >
                                                         {mode === 'file' ? 'File' : 'Link'}

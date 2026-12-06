@@ -11,9 +11,12 @@ export function Progress({ value, className, label }: { value: number; className
             aria-valuemax={100}
             aria-valuenow={clamped}
             aria-label={label ?? 'Progress'}
-            className={cn('h-2 w-full overflow-hidden rounded-full bg-muted', className)}
+            className={cn('h-1.5 w-full overflow-hidden rounded-full bg-border', className)}
         >
-            <div className="h-full rounded-full bg-gold transition-all" style={{ width: `${clamped}%` }} />
+            <div
+                className="h-full rounded-full bg-gold transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                style={{ width: `${clamped}%` }}
+            />
         </div>
     );
 }
@@ -30,11 +33,15 @@ export function EmptyState({
     icon?: ReactNode;
 }) {
     return (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed bg-card px-6 py-12 text-center">
-            {icon ? <div className="text-muted-foreground">{icon}</div> : null}
-            <h3 className="text-base font-semibold">{title}</h3>
-            {description ? <p className="max-w-md text-sm text-muted-foreground">{description}</p> : null}
-            {action}
+        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center">
+            {icon ? (
+                <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-paper-2 text-muted-foreground [&_svg]:h-5 [&_svg]:w-5">
+                    {icon}
+                </div>
+            ) : null}
+            <h3 className="font-serif text-lg font-medium">{title}</h3>
+            {description ? <p className="max-w-sm text-sm text-muted-foreground">{description}</p> : null}
+            {action ? <div className="mt-2">{action}</div> : null}
         </div>
     );
 }
@@ -51,27 +58,25 @@ export function PageHeader({
     eyebrow?: ReactNode;
 }) {
     return (
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-                {eyebrow ? (
-                    <div className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                        {eyebrow}
-                    </div>
+                {eyebrow ? <p className="mb-2 text-sm text-muted-foreground">{eyebrow}</p> : null}
+                <h1 className="font-serif text-[2rem] leading-[1.1] font-medium sm:text-[2.5rem]">{title}</h1>
+                {description ? (
+                    <p className="mt-2 max-w-2xl text-[0.9375rem] text-muted-foreground">{description}</p>
                 ) : null}
-                <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-                {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
             </div>
-            {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-        </div>
+            {actions ? <div className="flex flex-wrap gap-2 sm:shrink-0">{actions}</div> : null}
+        </header>
     );
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
     return (
-        <div className="rounded-lg border bg-card p-5">
+        <div className="border-t border-foreground/80 pt-3">
             <div className="text-sm text-muted-foreground">{label}</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-            {hint ? <div className="mt-1 text-xs text-muted-foreground">{hint}</div> : null}
+            <div className="mt-1 font-serif text-4xl leading-none font-medium tabular-nums">{value}</div>
+            {hint ? <div className="mt-2 text-xs text-muted-foreground">{hint}</div> : null}
         </div>
     );
 }
@@ -93,12 +98,42 @@ export function Table({ className, 'aria-label': label, ...props }: ComponentPro
 export function Th({ className, ...props }: ComponentProps<'th'>) {
     return (
         <th
-            className={cn('border-b bg-muted/50 px-4 py-2.5 font-medium text-muted-foreground', className)}
+            className={cn(
+                'border-b bg-paper-2 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground',
+                className,
+            )}
             {...props}
         />
     );
 }
 
 export function Td({ className, ...props }: ComponentProps<'td'>) {
-    return <td className={cn('border-b px-4 py-3 align-top', className)} {...props} />;
+    return <td className={cn('border-b px-4 py-3 align-top [tr:last-child>&]:border-b-0', className)} {...props} />;
+}
+
+/** A titled block separated by a hairline rule instead of a card frame. */
+export function Section({
+    title,
+    titleId,
+    actions,
+    children,
+    className,
+}: {
+    title: ReactNode;
+    titleId?: string;
+    actions?: ReactNode;
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <section aria-labelledby={titleId} className={cn('border-t border-foreground/70 pt-4', className)}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 id={titleId} className="font-serif text-xl font-medium">
+                    {title}
+                </h2>
+                {actions}
+            </div>
+            {children}
+        </section>
+    );
 }

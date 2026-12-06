@@ -71,7 +71,8 @@ export default function Participants({ course, participants, filters, groups = [
                                         aria-current={active ? 'page' : undefined}
                                         className={cn(
                                             'rounded-md px-3 py-1.5 text-sm font-medium capitalize text-muted-foreground hover:bg-muted hover:text-foreground',
-                                            active && 'bg-navy text-white hover:bg-navy hover:text-white',
+                                            active &&
+                                                'bg-foreground text-background hover:bg-foreground hover:text-background',
                                         )}
                                     >
                                         {status ?? 'All'}

@@ -45,7 +45,7 @@ export default function Success({ payment, upsell }: Props) {
             <Card className="mx-auto max-w-xl">
                 <CardHeader className="items-center text-center">
                     {paid ? (
-                        <CheckCircle2 className="h-10 w-10 text-emerald-600" aria-hidden="true" />
+                        <CheckCircle2 className="h-10 w-10 text-success" aria-hidden="true" />
                     ) : pending ? (
                         <Clock className="h-10 w-10 animate-pulse text-gold" aria-hidden="true" />
                     ) : (

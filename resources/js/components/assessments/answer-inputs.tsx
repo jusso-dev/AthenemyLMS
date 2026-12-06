@@ -312,7 +312,7 @@ export function WordCount({
     const limits = [min ? `at least ${min}` : null, max ? `at most ${max}` : null].filter(Boolean).join(', ');
     return (
         <p
-            className={cn('text-xs tabular-nums', warn ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground')}
+            className={cn('text-xs tabular-nums', warn ? 'text-destructive' : 'text-muted-foreground')}
             aria-live="polite"
         >
             {words} {words === 1 ? 'word' : 'words'}

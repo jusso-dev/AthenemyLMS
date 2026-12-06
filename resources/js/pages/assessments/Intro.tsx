@@ -139,7 +139,7 @@ export default function Intro({ course, assessment, attempts_used, open_attempt,
 
                 {history.length ? (
                     <section aria-labelledby="history-heading" className="grid gap-3">
-                        <h2 id="history-heading" className="text-lg font-semibold">
+                        <h2 id="history-heading" className="font-serif text-xl font-medium">
                             Your attempts
                         </h2>
                         <HistoryTable course={course} assessmentId={assessment.id} history={history} />
@@ -153,7 +153,7 @@ export default function Intro({ course, assessment, attempts_used, open_attempt,
 function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
     return (
         <div className="rounded-lg border bg-card p-4">
-            <dt className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 {icon}
                 {label}
             </dt>
@@ -219,7 +219,7 @@ export function PreviewNotice() {
     return (
         <p
             role="note"
-            className="mb-6 max-w-3xl rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+            className="mb-6 max-w-3xl rounded-md border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-foreground "
         >
             Preview mode: you're viewing this as staff. Preview attempts are graded for you but never count towards
             attempts, the gradebook, or course completion.

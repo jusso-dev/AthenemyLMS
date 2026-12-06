@@ -235,7 +235,7 @@ export default function Result({
 
                 {review.length ? (
                     <section aria-labelledby="review-heading" className="grid gap-3">
-                        <h2 id="review-heading" className="text-lg font-semibold">
+                        <h2 id="review-heading" className="font-serif text-xl font-medium">
                             Your answers
                         </h2>
                         {review.map((item, index) => (
@@ -303,18 +303,18 @@ function ReviewCard({ item, index, answersVisible }: { item: ReviewItem; index: 
                                     key={i}
                                     className={cn(
                                         'flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm',
-                                        isCorrect && 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950',
+                                        isCorrect && 'border-success/40 bg-success-soft',
                                         isChosen &&
                                             answersVisible &&
                                             !isCorrect &&
-                                            'border-red-300 bg-red-50 dark:bg-red-950',
+                                            'border-destructive/30 bg-destructive-soft',
                                     )}
                                 >
                                     {isCorrect ? (
-                                        <Check className="h-4 w-4 text-emerald-600" aria-label="Correct answer" />
+                                        <Check className="h-4 w-4 text-success" aria-label="Correct answer" />
                                     ) : null}
                                     {isChosen && answersVisible && !isCorrect ? (
-                                        <X className="h-4 w-4 text-red-600" aria-label="Incorrect" />
+                                        <X className="h-4 w-4 text-destructive" aria-label="Incorrect" />
                                     ) : null}
                                     <span>{option}</span>
                                     {isChosen ? (

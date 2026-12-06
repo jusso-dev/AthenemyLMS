@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 import type { Readiness } from './types';
 
 const icons = {
-    complete: { icon: CheckCircle2, className: 'text-emerald-600', label: 'Done' },
-    warning: { icon: AlertTriangle, className: 'text-amber-600', label: 'Recommended' },
+    complete: { icon: CheckCircle2, className: 'text-success', label: 'Done' },
+    warning: { icon: AlertTriangle, className: 'text-warning', label: 'Recommended' },
     blocked: { icon: XCircle, className: 'text-destructive', label: 'Required' },
 } as const;
 

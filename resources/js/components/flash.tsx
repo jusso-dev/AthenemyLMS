@@ -17,11 +17,16 @@ export function FlashMessage() {
     return (
         <div
             role="status"
-            className="mb-4 flex items-start gap-3 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
+            className="mb-6 flex items-start gap-3 rounded-md border border-success/25 bg-success-soft px-4 py-3 text-sm text-foreground"
         >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
             <span className="flex-1">{toast}</span>
-            <button type="button" onClick={() => setVisible(false)} aria-label="Dismiss">
+            <button
+                type="button"
+                onClick={() => setVisible(false)}
+                aria-label="Dismiss"
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+            >
                 <X className="h-4 w-4" />
             </button>
         </div>

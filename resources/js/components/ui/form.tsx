@@ -3,10 +3,10 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const control =
-    'w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60';
+    'w-full rounded-md border border-input bg-card px-3 text-sm text-foreground transition-colors duration-150 placeholder:text-muted-foreground/80 hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-destructive/20';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
-    return <input className={cn(control, 'h-10', className)} {...props} />;
+    return <input className={cn(control, 'h-9', className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
@@ -14,17 +14,17 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
 }
 
 export function Select({ className, ...props }: ComponentProps<'select'>) {
-    return <select className={cn(control, 'h-10', className)} {...props} />;
+    return <select className={cn(control, 'h-9', className)} {...props} />;
 }
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {
-    return <label className={cn('text-sm font-medium', className)} {...props} />;
+    return <label className={cn('text-sm font-medium text-foreground', className)} {...props} />;
 }
 
 export function Checkbox({ label, className, ...props }: ComponentProps<'input'> & { label: ReactNode }) {
     return (
         <label className={cn('inline-flex items-center gap-2 text-sm', className)}>
-            <input type="checkbox" className="h-4 w-4 rounded border-input accent-[var(--primary)]" {...props} />
+            <input type="checkbox" className="h-4 w-4 rounded-sm border-input accent-[var(--primary)]" {...props} />
             {label}
         </label>
     );

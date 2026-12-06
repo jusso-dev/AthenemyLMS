@@ -34,10 +34,10 @@ interface Spec {
 }
 
 const methodColours: Record<string, string> = {
-    get: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-    post: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
-    put: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-    delete: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
+    get: 'bg-success-soft text-success',
+    post: 'bg-info-soft text-info',
+    put: 'bg-warning-soft text-warning',
+    delete: 'bg-destructive-soft text-destructive',
 };
 
 const nodeVerify = `import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -73,7 +73,7 @@ function Code({ children, label }: { children: string; label: string }) {
     return (
         <pre
             aria-label={label}
-            className="overflow-x-auto rounded-md bg-navy p-4 font-mono text-xs leading-relaxed text-white"
+            className="overflow-x-auto rounded-md bg-navy p-4 font-mono text-xs leading-relaxed text-navy-foreground"
         >
             <code>{children}</code>
         </pre>
@@ -169,7 +169,7 @@ export default function DeveloperDocs({ spec }: { spec: Spec }) {
 
                     {[...groups.entries()].map(([tag, operations]) => (
                         <section key={tag} id={`tag-${tag}`} aria-labelledby={`heading-${tag}`} className="space-y-3">
-                            <h2 id={`heading-${tag}`} className="text-lg font-semibold">
+                            <h2 id={`heading-${tag}`} className="font-serif text-xl font-medium">
                                 {tag}
                             </h2>
                             {operations.map(({ path, method, operation }) => {

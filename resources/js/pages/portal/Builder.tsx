@@ -205,10 +205,7 @@ function EmbedCard({ organization, catalogPublic }: { organization: Props['organ
             </CardHeader>
             <CardContent className="grid gap-3">
                 {!catalogPublic ? (
-                    <p
-                        role="alert"
-                        className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
-                    >
+                    <p role="alert" className="rounded-md bg-warning-soft p-3 text-sm text-foreground ">
                         The public catalogue is switched off in privacy settings, so the widget will not load.
                     </p>
                 ) : null}

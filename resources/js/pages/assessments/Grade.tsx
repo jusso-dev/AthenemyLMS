@@ -652,7 +652,7 @@ function AnswerView({ item }: { item: ReviewItem }) {
             {options.map((option, i) => (
                 <li key={i} className="flex items-center gap-2">
                     {correct.has(String(i)) ? (
-                        <Check className="h-4 w-4 text-emerald-600" aria-label="Correct" />
+                        <Check className="h-4 w-4 text-success" aria-label="Correct" />
                     ) : (
                         <span className="h-4 w-4" />
                     )}
@@ -715,7 +715,7 @@ function StructuredAnswer({ item }: { item: ReviewItem }) {
                 return (
                     <li key={i} className="flex flex-wrap items-center gap-2">
                         {right ? (
-                            <Check className="h-4 w-4 text-emerald-600" aria-label="Correct" />
+                            <Check className="h-4 w-4 text-success" aria-label="Correct" />
                         ) : (
                             <span className="h-4 w-4" />
                         )}

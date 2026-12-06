@@ -220,10 +220,7 @@ export default function Plan({ plan, learner, rows, proficient, total, comments,
                             <CardContent className="grid gap-3 pt-6">
                                 <div className="flex flex-wrap items-start gap-3">
                                     {row.proficient ? (
-                                        <CheckCircle2
-                                            className="mt-0.5 h-5 w-5 text-emerald-600"
-                                            aria-label="Proficient"
-                                        />
+                                        <CheckCircle2 className="mt-0.5 h-5 w-5 text-success" aria-label="Proficient" />
                                     ) : (
                                         <Circle
                                             className="mt-0.5 h-5 w-5 text-muted-foreground"
@@ -260,7 +257,7 @@ export default function Plan({ plan, learner, rows, proficient, total, comments,
 
                                 {row.courses.length > 0 ? (
                                     <div>
-                                        <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                        <h3 className="mb-1 text-xs font-medium text-muted-foreground">
                                             Courses that build this
                                         </h3>
                                         <ul className="flex flex-wrap gap-2">
