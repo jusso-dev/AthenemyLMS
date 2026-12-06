@@ -6,3 +6,4 @@ pub mod profile;
 pub mod two_factor;
 pub mod user_suspensions;
 pub mod users;
+pub mod locales;

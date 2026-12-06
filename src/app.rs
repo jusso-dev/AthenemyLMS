@@ -3,7 +3,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::SecurityHeaders;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, capture_referral};
+use crate::http::middleware::{HandleInertiaRequests, capture_referral, log_requests};
 use crate::models::User;
 use crate::routes;
 use crate::services::smtp::{SmtpConfig, SmtpTransport};
@@ -59,6 +59,7 @@ pub fn configure() -> ApplicationBuilder {
                     web.prepend(SecurityHeaders);
                     web.append(inertia::middleware(HandleInertiaRequests));
                     web.append(capture_referral);
+                    web.append(log_requests);
                 })
                 .api(|api| {
                     api.prepend(SecurityHeaders);

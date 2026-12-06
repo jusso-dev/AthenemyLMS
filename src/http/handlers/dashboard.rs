@@ -1,9 +1,18 @@
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::actions::timeline::{self, Window};
 use crate::models::{Course, Enrollment, EnrollmentStatus, User};
 use crate::support::progress;
+
+#[laravel::query]
+#[derive(Serialize)]
+pub struct DashboardFilters {
+    #[default]
+    pub timeline: Window,
+}
 
 #[derive(Serialize)]
 struct LearningCard {
@@ -17,7 +26,10 @@ struct LearningCard {
 }
 
 #[laravel::auth::page(home)]
-pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<DashboardFilters>,
+) -> laravel::Result<Page> {
     let enrollments = Enrollment::query()
         .filter(Enrollment::user_id.eq(user.id))
         .filter(Enrollment::status.is_in([EnrollmentStatus::Active, EnrollmentStatus::Completed]))
@@ -47,7 +59,12 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         None
     };
 
-    Ok(inertia::render("Dashboard", props! { learning, teaching }))
+    let timeline_items = timeline::for_user(user.id, filters.timeline).await?;
+
+    Ok(inertia::render(
+        "Dashboard",
+        props! { learning, teaching, timeline => timeline_items, timeline_window => filters.timeline },
+    ))
 }
 
 #[derive(Serialize)]
