@@ -16,6 +16,8 @@ pub struct PendingItem {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Completion {
+    #[serde(skip)]
+    pub has_requirements: bool,
     pub total_lessons: i64,
     pub completed_lessons: i64,
     pub missing_assessments: Vec<PendingItem>,
@@ -24,7 +26,7 @@ pub struct Completion {
 
 impl Completion {
     pub fn is_complete(&self) -> bool {
-        self.total_lessons > 0
+        self.has_requirements
             && self.completed_lessons >= self.total_lessons
             && self.missing_assessments.is_empty()
             && self.missing_packages.is_empty()
@@ -56,6 +58,16 @@ pub async fn completion(user_id: i64, course_id: i64) -> laravel::Result<Complet
     .select_as::<PendingItem>()
     .await?;
 
+    let required_items = db::query!(
+        "SELECT
+            (SELECT COUNT(*) FROM assessments WHERE course_id = {course_id} AND required_for_completion)
+          + (SELECT COUNT(*) FROM external_packages
+             WHERE course_id = {course_id} AND lesson_id IS NOT NULL AND status = 'ready')"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+
     let missing_packages = db::query!(
         "SELECT p.id, p.title FROM external_packages p
          WHERE p.course_id = {course_id} AND p.lesson_id IS NOT NULL AND p.status = 'ready'
@@ -70,6 +82,7 @@ pub async fn completion(user_id: i64, course_id: i64) -> laravel::Result<Complet
     .await?;
 
     Ok(Completion {
+        has_requirements: total_lessons > 0 || required_items > 0,
         total_lessons,
         completed_lessons,
         missing_assessments,

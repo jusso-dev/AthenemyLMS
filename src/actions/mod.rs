@@ -1,6 +1,8 @@
+pub mod assessments;
 pub mod audit;
 pub mod authoring;
 pub mod commerce;
+pub mod completion_hook;
 pub mod enrollments;
 pub mod events;
 pub mod invitations;
