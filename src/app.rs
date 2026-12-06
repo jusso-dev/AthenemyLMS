@@ -42,6 +42,7 @@ pub fn configure() -> ApplicationBuilder {
                 .routes(routes::scorm::content_routes)
                 .web(routes::social::routes)
                 .web(routes::admin::routes)
+                .web(routes::achievements::routes)
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .routes(routes::webhooks::routes)

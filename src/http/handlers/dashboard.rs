@@ -47,7 +47,17 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         None
     };
 
-    Ok(inertia::render("Dashboard", props! { learning, teaching }))
+    let badges = crate::actions::badges::summaries_for(user.id, Some(4)).await?;
+    let badge_count = crate::models::BadgeAward::query()
+        .filter(crate::models::BadgeAward::user_id.eq(user.id) & crate::models::BadgeAward::revoked_at.is_null())
+        .count()
+        .await?;
+    let plans = crate::actions::learning_plans::summaries_for(user.id).await?;
+
+    Ok(inertia::render(
+        "Dashboard",
+        props! { learning, teaching, badges, badge_count, plans },
+    ))
 }
 
 #[derive(Serialize)]

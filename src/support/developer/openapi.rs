@@ -23,7 +23,7 @@ pub fn document() -> Value {
         "tags": [
             { "name": "Account" }, { "name": "Courses" }, { "name": "Enrollments" }, { "name": "Progress" },
             { "name": "Certificates" }, { "name": "Portal" }, { "name": "Members" }, { "name": "Assessments" },
-            { "name": "Analytics" }, { "name": "Community" }, { "name": "Webhooks" },
+            { "name": "Analytics" }, { "name": "Community" }, { "name": "Webhooks" }, { "name": "Recognition" },
         ],
         "paths": {
             "/me": {
@@ -129,7 +129,7 @@ pub fn document() -> Value {
                     "description": format!("Organisation API key. Scopes: {}", scopes.keys().cloned().collect::<Vec<_>>().join(", ")),
                 },
             },
-            "schemas": schemas(),
+            "schemas": merged(schemas(), recognition_schemas()),
         },
         "x-scopes": scopes,
         "x-event-types": EVENT_TYPES,
@@ -210,6 +210,20 @@ fn organization_paths() -> Value {
         "/categories": {
             "get": op("Courses", "listCategories", "Course categories (organisation and platform-wide)", Some("courses:read"), &[],
                 json!({ "200": data_list("Category") })),
+        },
+        "/users/{id}/badges": {
+            "get": op("Recognition", "listUserBadges", "A member's badge awards, including revoked and expired ones", Some("badges:read"),
+                &[path_id("id")], json!({ "200": data_list("BadgeAward"), "404": error_ref() })),
+        },
+        "/competency-frameworks": {
+            "get": op("Recognition", "listCompetencyFrameworks", "Competency frameworks with their scale and competencies", Some("competencies:read"),
+                &[], json!({ "200": data_list("CompetencyFramework") })),
+        },
+        "/learning-plans": {
+            "get": op("Recognition", "listLearningPlans", "Learning plans with competency progress", Some("competencies:read"),
+                &[query("user_id", "Filter by learner", int()),
+                  query("status", "Filter by status", json!({ "type": "string", "enum": ["draft", "in_review", "active", "complete"] }))],
+                json!({ "200": data_list("LearningPlan") })),
         },
     })
 }
@@ -359,6 +373,52 @@ fn schemas() -> Value {
             "created_at": string(), "organization_id": int(), "data": { "type": "object" },
         } },
     })
+}
+
+/// Badge, competency, and learning plan schemas (split out to keep `json!` shallow).
+fn recognition_schemas() -> Value {
+    let timestamp = json!({ "type": ["string", "null"], "format": "date-time" });
+
+    json!({
+        "BadgeAward": { "type": "object", "properties": {
+            "uuid": string(), "state": { "type": "string", "enum": ["valid", "expired", "revoked"] },
+            "method": { "type": "string", "enum": ["auto", "manual"] },
+            "issued_at": { "type": "string", "format": "date-time" }, "expires_at": timestamp, "revoked_at": timestamp,
+            "assertion_url": { "type": "string", "format": "uri" },
+            "badge": { "type": "object", "properties": {
+                "id": int(), "uuid": string(), "name": string(), "description": string(),
+                "scope": { "type": "string", "enum": ["site", "organization", "course"] },
+                "course_id": { "type": ["integer", "null"] }, "image_url": { "type": "string", "format": "uri" },
+            } },
+        } },
+        "CompetencyFramework": { "type": "object", "properties": {
+            "id": int(), "name": string(), "id_number": string(), "description": { "type": ["string", "null"] },
+            "scale": { "type": "object", "properties": {
+                "id": int(), "name": string(), "default_rating": int(),
+                "levels": { "type": "array", "items": { "type": "object", "properties": {
+                    "value": int(), "name": string(), "proficient": { "type": "boolean" },
+                } } },
+            } },
+            "competencies": { "type": "array", "items": { "type": "object", "properties": {
+                "id": int(), "parent_id": { "type": ["integer", "null"] }, "id_number": string(), "short_name": string(),
+                "description": { "type": ["string", "null"] },
+            } } },
+        } },
+        "LearningPlan": { "type": "object", "properties": {
+            "id": int(), "user_id": int(), "template_id": { "type": ["integer", "null"] }, "name": string(),
+            "status": { "type": "string", "enum": ["draft", "in_review", "active", "complete"] },
+            "due_at": timestamp, "completed_at": timestamp,
+            "competency_ids": { "type": "array", "items": int() },
+            "progress": { "type": "object", "properties": { "proficient": int(), "total": int() } },
+        } },
+    })
+}
+
+fn merged(mut base: Value, extra: Value) -> Value {
+    if let (Some(base), Value::Object(extra)) = (base.as_object_mut(), extra) {
+        base.extend(extra);
+    }
+    base
 }
 
 fn op(tag: &str, id: &str, summary: &str, scope: Option<&str>, parameters: &[Value], responses: Value) -> Value {

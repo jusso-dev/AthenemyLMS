@@ -54,6 +54,12 @@ pub const CAPABILITIES: &[Capability] = &[
     capability("discussions.moderate", "Community", "Moderate discussions"),
     capability("discussions.post", "Community", "Post in discussions"),
     capability("learning.access", "Learning", "Access assigned learning"),
+    capability("badges.manage", "Recognition", "Create, award and revoke badges"),
+    capability(
+        "competencies.manage",
+        "Recognition",
+        "Manage competency frameworks and learning plans",
+    ),
 ];
 
 #[derive(Serialize)]
@@ -89,6 +95,8 @@ pub const PRESETS: &[Preset] = &[
             "discussions.moderate",
             "discussions.post",
             "learning.access",
+            "badges.manage",
+            "competencies.manage",
         ],
     },
     Preset {

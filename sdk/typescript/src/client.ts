@@ -1,9 +1,11 @@
 import type {
     Assessment,
     AssessmentDetail,
+    BadgeAward,
     Category,
     Certificate,
     Cohort,
+    CompetencyFramework,
     Course,
     CourseAnalytics,
     CourseDetail,
@@ -13,6 +15,7 @@ import type {
     EnrollmentStatus,
     Invitation,
     InvitationInput,
+    LearningPlan,
     LiveSession,
     Me,
     Member,
@@ -69,6 +72,9 @@ export class Athenemy {
     readonly liveSessions;
     readonly categories;
     readonly webhookEndpoints;
+    readonly badges;
+    readonly competencyFrameworks;
+    readonly learningPlans;
 
     private readonly apiKey: string;
     private readonly baseUrl: string;
@@ -142,6 +148,16 @@ export class Athenemy {
         };
         this.categories = {
             list: () => this.data<Category[]>('GET', '/categories'),
+        };
+        this.badges = {
+            forUser: (userId: number) => this.data<BadgeAward[]>('GET', `/users/${userId}/badges`),
+        };
+        this.competencyFrameworks = {
+            list: () => this.data<CompetencyFramework[]>('GET', '/competency-frameworks'),
+        };
+        this.learningPlans = {
+            list: (params: { user_id?: number; status?: LearningPlan['status'] } = {}) =>
+                this.data<LearningPlan[]>('GET', '/learning-plans', { query: params }),
         };
         this.webhookEndpoints = {
             list: () => this.data<WebhookEndpoint[]>('GET', '/webhook-endpoints'),

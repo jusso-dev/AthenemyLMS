@@ -3,7 +3,7 @@
 
 export const API_VERSION = '1.0.0';
 
-export type Scope = 'analytics:read' | 'assessments:read' | 'certificates:read' | 'cohorts:read' | 'courses:read' | 'enrollments:read' | 'enrollments:write' | 'live_sessions:read' | 'members:read' | 'members:write' | 'portal:read' | 'progress:read' | 'webhooks:write';
+export type Scope = 'analytics:read' | 'assessments:read' | 'badges:read' | 'certificates:read' | 'cohorts:read' | 'competencies:read' | 'courses:read' | 'enrollments:read' | 'enrollments:write' | 'live_sessions:read' | 'members:read' | 'members:write' | 'portal:read' | 'progress:read' | 'webhooks:write';
 
 export type EventType =
     | 'user.registered'
@@ -26,7 +26,9 @@ export type EventType =
     | 'learner.inactive'
     | 'enrollment.due_soon'
     | 'course.overdue'
-    | 'subscription.payment_failed';
+    | 'subscription.payment_failed'
+    | 'badge.awarded'
+    | 'learning_plan.completed';
 
 export interface AnalyticsTotals {
     active_30d: number;
@@ -59,6 +61,25 @@ export type AssessmentDetail = Assessment & {
         submissions: number;
     };
 };
+
+export interface BadgeAward {
+    assertion_url: string;
+    badge: {
+        course_id: number | null;
+        description: string;
+        id: number;
+        image_url: string;
+        name: string;
+        scope: 'site' | 'organization' | 'course';
+        uuid: string;
+    };
+    expires_at: string | null;
+    issued_at: string;
+    method: 'auto' | 'manual';
+    revoked_at: string | null;
+    state: 'valid' | 'expired' | 'revoked';
+    uuid: string;
+}
 
 export interface Category {
     description: string | null;
@@ -97,6 +118,30 @@ export interface Cohort {
     name: string;
     starts_at: string | null;
     status: string;
+}
+
+export interface CompetencyFramework {
+    competencies: ({
+        description: string | null;
+        id: number;
+        id_number: string;
+        parent_id: number | null;
+        short_name: string;
+    })[];
+    description: string | null;
+    id: number;
+    id_number: string;
+    name: string;
+    scale: {
+        default_rating: number;
+        id: number;
+        levels: {
+            name: string;
+            proficient: boolean;
+            value: number;
+        }[];
+        name: string;
+    };
 }
 
 export interface Course {
@@ -185,6 +230,21 @@ export interface Invitation {
 export interface InvitationInput {
     email: string;
     role?: 'admin' | 'instructor' | 'member';
+}
+
+export interface LearningPlan {
+    competency_ids: number[];
+    completed_at: string | null;
+    due_at: string | null;
+    id: number;
+    name: string;
+    progress: {
+        proficient: number;
+        total: number;
+    };
+    status: 'draft' | 'in_review' | 'active' | 'complete';
+    template_id: number | null;
+    user_id: number;
 }
 
 export interface LiveSession {
@@ -301,7 +361,7 @@ export interface WebhookEndpoint {
     created_at: string | null;
     description: string | null;
     /** Empty means every event. */
-    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'badge.awarded' | 'learning_plan.completed')[];
     id: number;
     last_delivery_at: string | null;
     secret_hint: string | null;
@@ -311,7 +371,7 @@ export interface WebhookEndpoint {
 export interface WebhookEndpointInput {
     active?: boolean;
     description?: string;
-    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'badge.awarded' | 'learning_plan.completed')[];
     /** Public HTTPS URL on port 443. */
     url: string;
 }
@@ -327,7 +387,7 @@ export interface WebhookEvent {
     data: Record<string, unknown>;
     id: string;
     organization_id: number;
-    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed';
+    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'badge.awarded' | 'learning_plan.completed';
 }
 
 /** Every documented operation, for tooling and tests. */
@@ -349,12 +409,15 @@ export const OPERATIONS = {
     listCategories: { method: 'GET', path: '/categories', scope: 'courses:read' },
     listCertificates: { method: 'GET', path: '/certificates', scope: 'certificates:read' },
     listCohorts: { method: 'GET', path: '/cohorts', scope: 'cohorts:read' },
+    listCompetencyFrameworks: { method: 'GET', path: '/competency-frameworks', scope: 'competencies:read' },
     listCourses: { method: 'GET', path: '/courses', scope: 'courses:read' },
     listEnrollments: { method: 'GET', path: '/enrollments', scope: 'enrollments:read' },
     listInvitations: { method: 'GET', path: '/invitations', scope: 'members:read' },
+    listLearningPlans: { method: 'GET', path: '/learning-plans', scope: 'competencies:read' },
     listLiveSessions: { method: 'GET', path: '/live-sessions', scope: 'live_sessions:read' },
     listMembers: { method: 'GET', path: '/members', scope: 'members:read' },
     listSubmissions: { method: 'GET', path: '/assessments/{id}/submissions', scope: 'assessments:read' },
+    listUserBadges: { method: 'GET', path: '/users/{id}/badges', scope: 'badges:read' },
     listWebhookEndpoints: { method: 'GET', path: '/webhook-endpoints', scope: 'webhooks:write' },
     removeMember: { method: 'DELETE', path: '/members/{id}', scope: 'members:write' },
     updateMember: { method: 'PATCH', path: '/members/{id}', scope: 'members:write' },

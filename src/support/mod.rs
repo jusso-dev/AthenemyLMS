@@ -1,3 +1,4 @@
+pub mod badges;
 pub mod certificate_pdf;
 pub mod developer;
 pub mod filters;

@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::developer::{api, api_resources as resources};
+use crate::http::handlers::developer::{api, api_achievements as achievements, api_resources as resources};
 use crate::support::developer::api::authenticate;
 
 pub fn routes(route: &mut Router) {
@@ -42,6 +42,10 @@ pub fn routes(route: &mut Router) {
         route.get("/cohorts", resources::cohorts_index);
         route.get("/live-sessions", resources::live_sessions_index);
         route.get("/categories", resources::categories_index);
+
+        route.get("/users/{id}/badges", achievements::user_badges);
+        route.get("/competency-frameworks", achievements::frameworks_index);
+        route.get("/learning-plans", achievements::plans_index);
 
         route.get("/webhook-endpoints", api::webhooks_index);
         route.post("/webhook-endpoints", api::webhooks_store);

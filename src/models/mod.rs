@@ -1,3 +1,4 @@
+mod achievements_extra;
 mod assessment;
 mod authoring_extra;
 mod catalog_extra;
@@ -15,6 +16,7 @@ mod social;
 mod social_extra;
 mod user;
 
+pub use achievements_extra::*;
 pub use assessment::*;
 pub use authoring_extra::*;
 pub use catalog_extra::*;
