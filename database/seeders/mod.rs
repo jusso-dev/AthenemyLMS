@@ -3,6 +3,9 @@ pub mod catalog;
 
 pub use authoring::course_templates;
 pub mod organizations;
+mod community;
+
+pub use community::community;
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -19,6 +22,7 @@ pub async fn database() -> laravel::Result<()> {
     course_templates().await?;
     organizations::seed().await?;
     commerce::commerce().await?;
+    community().await?;
 
     Ok(())
 }

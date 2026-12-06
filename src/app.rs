@@ -38,6 +38,7 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::automations::routes)
                 .web(routes::analytics::routes)
                 .web(routes::scorm::routes)
+                .routes(routes::scorm::content_routes)
                 .web(routes::social::routes)
                 .web(routes::admin::routes)
                 .web(routes::web::routes)

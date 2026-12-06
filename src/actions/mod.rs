@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod assessments;
 pub mod audit;
 pub mod authoring;
@@ -9,3 +10,5 @@ pub mod invitations;
 pub mod learning;
 pub mod organizations;
 pub mod portal;
+pub mod scorm;
+pub mod social;
