@@ -26,7 +26,9 @@ export type EventType =
     | 'learner.inactive'
     | 'enrollment.due_soon'
     | 'course.overdue'
-    | 'subscription.payment_failed';
+    | 'subscription.payment_failed'
+    | 'submission.released'
+    | 'grade.overridden';
 
 export interface AnalyticsTotals {
     active_30d: number;
@@ -285,15 +287,21 @@ export interface Submission {
     feedback: string | null;
     graded_at: string | null;
     id: number;
+    late_penalty: number;
     passed: boolean;
+    raw_score: number | null;
+    released_at: string | null;
+    scale_value: number | null;
     score: number;
     status: 'submitted' | 'graded' | 'returned';
     submitted_at: string | null;
+    team_id: number | null;
     user: {
         email: string;
         id: number;
         name: string;
     };
+    workflow_state: 'not_marked' | 'in_marking' | 'ready_for_review' | 'in_review' | 'ready_for_release' | 'released';
 }
 
 export interface WebhookEndpoint {
@@ -301,7 +309,7 @@ export interface WebhookEndpoint {
     created_at: string | null;
     description: string | null;
     /** Empty means every event. */
-    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden')[];
     id: number;
     last_delivery_at: string | null;
     secret_hint: string | null;
@@ -311,7 +319,7 @@ export interface WebhookEndpoint {
 export interface WebhookEndpointInput {
     active?: boolean;
     description?: string;
-    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden')[];
     /** Public HTTPS URL on port 443. */
     url: string;
 }
@@ -327,7 +335,7 @@ export interface WebhookEvent {
     data: Record<string, unknown>;
     id: string;
     organization_id: number;
-    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed';
+    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'submission.released' | 'grade.overridden';
 }
 
 /** Every documented operation, for tooling and tests. */

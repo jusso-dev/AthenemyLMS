@@ -42,6 +42,8 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 sha1 = "0.11"
 getrandom = "0.3"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+rust_xlsxwriter = { version = "0.95", default-features = false }
+lopdf = { version = "0.35", default-features = false, features = ["nom_parser"] }
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

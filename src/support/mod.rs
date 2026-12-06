@@ -1,9 +1,11 @@
+pub mod annotated_pdf;
 pub mod certificate_pdf;
 pub mod developer;
 pub mod filters;
 pub mod lesson_content;
 pub mod presentation;
 pub mod progress;
+pub mod question_formats;
 pub mod scorm;
 pub mod social;
 pub mod storage;

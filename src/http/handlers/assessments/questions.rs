@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use super::course_assessments;
 use super::{authorize_manage, ensure, invalid};
-use crate::actions::assessments::questions::{Normalized, normalize};
+use crate::actions::assessments::questions::{Draft, Normalized, normalize};
 use crate::models::{Assessment, AssessmentQuestion, Course, QuestionType, User};
 
 #[laravel::input]
@@ -27,14 +27,50 @@ pub struct QuestionForm {
     pub explanation: Option<String>,
     #[validate(required, min_value(0), max_value(1000))]
     pub points: i32,
+    #[serde(default)]
+    #[validate(max_items(20), each(max_length(1000)))]
+    pub stems: Vec<Option<String>>,
+    pub numeric_answer: Option<f64>,
+    pub tolerance: Option<f64>,
+    #[serde(default)]
+    #[validate(max_items(10))]
+    pub units: Vec<UnitInput>,
+    #[validate(min_value(0), max_value(100000))]
+    pub min_words: Option<i32>,
+    #[validate(min_value(0), max_value(100000))]
+    pub max_words: Option<i32>,
+}
+
+#[laravel::input]
+pub struct UnitInput {
+    #[validate(max_length(20))]
+    pub unit: Option<String>,
+    pub multiplier: Option<f64>,
 }
 
 impl QuestionForm {
     pub(crate) fn normalized(&self) -> laravel::Result<Normalized> {
-        let options: Vec<String> = self.options.iter().flatten().cloned().collect();
-        let accepted: Vec<String> = self.accepted_answers.iter().flatten().cloned().collect();
+        normalize(self.kind, &self.draft()).map_err(|(field, message)| invalid(field, message))
+    }
 
-        normalize(self.kind, &options, &self.correct, &accepted).map_err(|(field, message)| invalid(field, message))
+    pub(crate) fn draft(&self) -> Draft {
+        Draft {
+            kind: Some(self.kind),
+            prompt: self.prompt.clone(),
+            options: self.options.iter().flatten().cloned().collect(),
+            correct: self.correct.clone(),
+            accepted: self.accepted_answers.iter().flatten().cloned().collect(),
+            stems: self.stems.iter().flatten().cloned().collect(),
+            numeric_answer: self.numeric_answer,
+            tolerance: self.tolerance,
+            units: self
+                .units
+                .iter()
+                .filter_map(|unit| Some((unit.unit.clone()?, unit.multiplier.unwrap_or(1.0))))
+                .collect(),
+            min_words: self.min_words,
+            max_words: self.max_words,
+        }
     }
 }
 

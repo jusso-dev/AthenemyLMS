@@ -640,6 +640,8 @@ fn default_in_app_title(event_type: &str, course_title: &str) -> String {
         "discussion.replied" => format!("New reply in {course_title}"),
         "live_session.scheduled" => format!("Live session scheduled for {course_title}"),
         "assessment.graded" => format!("Your assessment in {course_title} was graded"),
+        "submission.released" => format!("Your feedback in {course_title} is ready"),
+        "grade.overridden" => format!("Your grade in {course_title} was updated"),
         _ => format!("Update about {course_title}"),
     }
 }

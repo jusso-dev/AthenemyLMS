@@ -1,8 +1,14 @@
 pub mod attempts;
+pub mod cloze;
 pub mod gradebook;
 pub mod grading;
+pub mod overrides;
 pub mod questions;
+pub mod review;
 pub mod scoring;
+pub mod statistics;
+pub mod teams;
+pub mod workflow;
 
 use serde_json::json;
 

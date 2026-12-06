@@ -54,6 +54,12 @@ pub const CAPABILITIES: &[Capability] = &[
     capability("discussions.moderate", "Community", "Moderate discussions"),
     capability("discussions.post", "Community", "Post in discussions"),
     capability("learning.access", "Learning", "Access assigned learning"),
+    capability(
+        "grades.release",
+        "Assessment",
+        "Release marks to learners and reveal blind-marked identities",
+    ),
+    capability("grades.allocate", "Assessment", "Allocate markers to submissions"),
 ];
 
 #[derive(Serialize)]
@@ -89,6 +95,8 @@ pub const PRESETS: &[Preset] = &[
             "discussions.moderate",
             "discussions.post",
             "learning.access",
+            "grades.release",
+            "grades.allocate",
         ],
     },
     Preset {
@@ -106,6 +114,8 @@ pub const PRESETS: &[Preset] = &[
             "discussions.moderate",
             "discussions.post",
             "learning.access",
+            "grades.release",
+            "grades.allocate",
         ],
     },
     Preset {

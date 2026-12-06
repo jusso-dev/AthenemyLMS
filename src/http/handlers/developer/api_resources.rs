@@ -241,6 +241,7 @@ pub async fn assessments_show(client: ApiClient, Params(id): Params<i64>) -> Api
 #[laravel::query]
 pub struct SubmissionFilters {
     user_id: Option<i64>,
+    workflow_state: Option<crate::models::WorkflowState>,
 }
 
 /// Submissions with their grades. Answers are omitted; use the dashboard to review them.
@@ -257,6 +258,9 @@ pub async fn submissions_index(
     if let Some(user_id) = filters.user_id {
         query = query.filter(AssessmentSubmission::user_id.eq(user_id));
     }
+    if let Some(state) = filters.workflow_state {
+        query = query.filter(AssessmentSubmission::workflow_state.eq(state));
+    }
     if let Some(cursor) = paging.cursor {
         query = query.filter(AssessmentSubmission::id.lt(cursor));
     }
@@ -267,11 +271,29 @@ pub async fn submissions_index(
         .get()
         .await?;
 
+    let blind = assessment.is_blind();
+    let mut numbers = std::collections::HashMap::new();
+    if blind {
+        for submission in &rows {
+            numbers.insert(
+                submission.user_id,
+                crate::actions::assessments::workflow::participant_number(assessment.id, submission.user_id).await?,
+            );
+        }
+    }
+
     Ok(Json(page(
         rows,
         paging.take(),
         |submission| submission.id,
-        submission_resource,
+        |submission| {
+            let number = numbers.get(&submission.user_id).copied();
+            let mut resource = submission_resource(submission);
+            if let Some(number) = number {
+                resource["user"] = json!({ "id": null, "name": format!("Participant {number}"), "email": null });
+            }
+            resource
+        },
     )))
 }
 
@@ -475,7 +497,13 @@ fn submission_resource(submission: AssessmentSubmission) -> Value {
         "user": { "id": user.id, "name": user.name, "email": user.email },
         "attempt_number": submission.attempt_number,
         "status": submission.status,
+        "workflow_state": submission.workflow_state,
+        "released_at": submission.released_at,
         "score": submission.score,
+        "raw_score": submission.raw_score,
+        "late_penalty": submission.late_penalty,
+        "scale_value": submission.scale_value,
+        "team_id": submission.team_id,
         "passed": submission.passed,
         "feedback": submission.feedback,
         "graded_at": submission.graded_at,

@@ -13,6 +13,8 @@ pub struct CategoryForm {
     pub name: String,
     #[validate(required, min_value(0), max_value(100))]
     pub weight: i32,
+    #[serde(default)]
+    pub aggregation: crate::models::Aggregation,
 }
 
 pub async fn store(

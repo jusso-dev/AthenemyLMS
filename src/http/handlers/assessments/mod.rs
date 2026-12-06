@@ -1,14 +1,21 @@
 //! Handlers for the `assessments` slice: authoring, attempts, grading, and gradebooks.
 
+pub mod assessment_files;
+pub mod assessment_overrides;
+pub mod attempt_drafts;
 pub mod attempt_submissions;
 pub mod attempts;
 pub mod bank_imports;
 pub mod bank_questions;
+pub mod bank_transfers;
 pub mod course_assessments;
 pub mod grade_categories;
 pub mod grade_letters;
+pub mod grade_overrides;
+pub mod grade_scales;
 pub mod gradebook;
 pub mod gradebook_exports;
+pub mod gradebook_reports;
 pub mod grades;
 pub mod grading;
 pub mod learner_assessments;
@@ -18,6 +25,7 @@ pub mod questions;
 pub mod results;
 pub mod rubric_criteria;
 pub mod submission_files;
+pub mod submission_workflows;
 
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;

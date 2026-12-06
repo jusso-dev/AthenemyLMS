@@ -3,8 +3,8 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use super::{authorize_learner, ensure};
-use crate::actions::assessments::{attempts, scoring};
-use crate::models::{Assessment, AssessmentSubmission, Course, SubmissionStatus, User};
+use crate::actions::assessments::{attempts, overrides, review, teams};
+use crate::models::{Assessment, AssessmentSubmission, Course, User};
 
 /// The intro page: rules, attempts remaining, the open attempt to resume, and past results.
 pub async fn show(
@@ -17,13 +17,27 @@ pub async fn show(
 
     attempts::finalize_expired(&course, &assessment, &user).await?;
 
+    let rules = overrides::effective(&assessment, user.id).await?;
+    let personal = overrides::for_learner(&assessment, user.id).await?;
     let preview = attempts::is_preview_for(&user, &course).await?;
     let used = attempts::attempts_used(assessment.id, user.id).await?;
     let open = attempts::open_attempt(assessment.id, user.id).await?;
     let blocked = match open {
         Some(_) => None,
         None if preview => None,
-        None => attempts::blocked_from_starting(&assessment, used).map(|blocked| blocked.message()),
+        None => match attempts::blocked_from_starting(&personal, used) {
+            Some(blocked) => Some(blocked.message()),
+            None => attempts::blocked_by_history(&personal, user.id)
+                .await?
+                .map(|blocked| blocked.message()),
+        },
+    };
+    let team = if assessment.team_submission {
+        teams::team_for(assessment.id, user.id)
+            .await?
+            .map(|team| json!({ "name": team.name, "members": team.member_ids.len() }))
+    } else {
+        None
     };
 
     let history: Vec<serde_json::Value> = AssessmentSubmission::query()
@@ -45,13 +59,20 @@ pub async fn show(
                 "description": assessment.description,
                 "type": assessment.kind,
                 "passing_score": assessment.passing_score,
-                "max_attempts": assessment.max_attempts,
-                "time_limit_minutes": assessment.time_limit_minutes,
+                "max_attempts": rules.max_attempts,
+                "time_limit_minutes": rules.time_limit_minutes,
                 "opens_at": assessment.opens_at,
-                "closes_at": assessment.closes_at,
+                "closes_at": rules.closes_at,
+                "due_at": rules.due_at,
                 "feedback_mode": assessment.feedback_mode,
                 "grading_method": assessment.grading_method,
+                "late_penalty_per_day": assessment.late_penalty_per_day,
+                "word_limit": assessment.word_limit,
+                "team_submission": assessment.team_submission,
+                "reopen_method": assessment.reopen_method,
+                "has_override": rules.overridden,
             }),
+            team,
             attempts_used => used,
             open_attempt => open.map(|attempt| json!({
                 "id": attempt.id,
@@ -67,8 +88,7 @@ pub async fn show(
 
 /// A past submission as the learner may see it, hiding the score until feedback is released.
 pub(crate) fn summary(assessment: &Assessment, submission: &AssessmentSubmission) -> serde_json::Value {
-    let graded = submission.status != SubmissionStatus::Submitted;
-    let visible = graded && scoring::can_show_result(assessment.feedback_mode, submission.passed, assessment.closes_at);
+    let visible = review::for_submission(assessment, submission, assessment.closes_at).marks;
 
     json!({
         "id": submission.id,

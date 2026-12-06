@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use super::scoring;
 use crate::models::{
-    Assessment, AssessmentSubmission, AssessmentType, Course, Enrollment, GradeCategory, GradeLetter, SubmissionStatus,
+    Aggregation, Assessment, AssessmentSubmission, AssessmentType, Course, Enrollment, GradeCategory, GradeLetter,
+    GradeOverride, GradeScale, SubmissionStatus,
 };
 
 /// The letter scale a course uses until its teacher sets one.
@@ -37,6 +38,10 @@ pub struct Column {
     pub passing_score: i32,
     pub required: bool,
     pub category_id: Option<i64>,
+    pub weight: i32,
+    pub scale: Option<Vec<String>>,
+    pub hidden_until: Option<laravel::time::Timestamp>,
+    pub workflow: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -44,6 +49,7 @@ pub struct Category {
     pub id: Option<i64>,
     pub name: String,
     pub weight: i32,
+    pub aggregation: Aggregation,
 }
 
 #[derive(Clone, Serialize)]
@@ -58,6 +64,12 @@ pub struct Cell {
     pub passed: bool,
     pub pending: bool,
     pub attempts: usize,
+    /// Marked but not yet released to the learner.
+    pub unreleased: bool,
+    pub overridden: bool,
+    pub locked: bool,
+    /// The scale item the score stands for, on scale-graded items.
+    pub scale_label: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -70,6 +82,7 @@ pub struct Row {
     pub categories: Vec<Option<i32>>,
     pub overall: Option<i32>,
     pub letter: Option<String>,
+    pub overall_overridden: bool,
 }
 
 #[derive(Serialize)]
@@ -88,6 +101,7 @@ pub async fn for_course(course: &Course, weighting: Weighting, learners: Learner
     let points = assessment_points(&assessments).await?;
     let categories = categories(course.id, &assessments).await?;
     let letters = letters(course.id).await?;
+    let scales = scales(&assessments).await?;
 
     let (user_ids, total) = learner_ids(course.id, learners).await?;
     let mut enrollments = Enrollment::query()
@@ -112,6 +126,15 @@ pub async fn for_course(course: &Course, weighting: Weighting, learners: Learner
             .push(submission);
     }
     let completion = completion(course.id, &user_ids).await?;
+    let overrides = GradeOverride::query()
+        .filter(GradeOverride::course_id.eq(course.id) & GradeOverride::user_id.is_in(user_ids.clone()))
+        .get()
+        .await?;
+    let override_for = |user_id: i64, key: &str| {
+        overrides
+            .iter()
+            .find(|row| row.user_id == user_id && row.item_key == key)
+    };
 
     let columns: Vec<Column> = assessments
         .iter()
@@ -125,6 +148,13 @@ pub async fn for_course(course: &Course, weighting: Weighting, learners: Learner
             category_id: assessment
                 .grade_category_id
                 .filter(|id| categories.iter().any(|category| category.id == Some(*id))),
+            weight: assessment.grade_weight.max(0),
+            scale: assessment
+                .scale_id
+                .and_then(|id| scales.get(&id))
+                .map(GradeScale::labels),
+            hidden_until: assessment.grades_hidden_until,
+            workflow: assessment.marking_workflow,
         })
         .collect();
 
@@ -138,17 +168,32 @@ pub async fn for_course(course: &Course, weighting: Weighting, learners: Learner
                         .get(&(enrollment.user_id, assessment.id))
                         .map(Vec::as_slice)
                         .unwrap_or(&[]);
-                    cell(assessment, attempts)
+                    let mut cell = cell(assessment, attempts);
+                    if let Some(row) = override_for(enrollment.user_id, &GradeOverride::key_for(Some(assessment.id))) {
+                        cell.locked = row.locked;
+                        if let Some(score) = row.score {
+                            cell.score = Some(score);
+                            cell.passed = score >= assessment.passing_score;
+                            cell.pending = false;
+                            cell.unreleased = false;
+                            cell.overridden = true;
+                        }
+                    }
+                    if let Some(scale) = assessment.scale_id.and_then(|id| scales.get(&id)) {
+                        cell.scale_label = cell.score.and_then(|score| scale.label(scale.nearest(score)));
+                    }
+                    cell
                 })
                 .collect();
             let subtotals: Vec<Option<i32>> = categories
                 .iter()
                 .map(|category| {
                     let (columns, cells) = in_category(&columns, &cells, category.id);
-                    average(&columns, &cells, weighting)
+                    aggregate(&columns, &cells, category.aggregation, weighting)
                 })
                 .collect();
-            let overall = overall(&columns, &cells, &categories, &subtotals, weighting);
+            let course_override = override_for(enrollment.user_id, "course").and_then(|row| row.score);
+            let overall = course_override.or_else(|| overall(&columns, &cells, &categories, &subtotals, weighting));
 
             Row {
                 user_id: enrollment.user_id,
@@ -158,6 +203,7 @@ pub async fn for_course(course: &Course, weighting: Weighting, learners: Learner
                 letter: overall.map(|score| letter_for(&letters, score)),
                 categories: subtotals,
                 overall,
+                overall_overridden: course_override.is_some(),
                 cells,
             }
         })
@@ -231,11 +277,16 @@ pub fn csv_rows(gradebook: &Gradebook) -> String {
     let mut out = String::new();
     for row in &gradebook.rows {
         let mut fields = vec![row.name.clone(), row.email.clone(), row.completion.to_string()];
-        fields.extend(row.cells.iter().map(|cell| match (cell.score, cell.pending) {
-            (Some(score), _) => score.to_string(),
-            (None, true) => "pending".to_owned(),
-            (None, false) => String::new(),
-        }));
+        fields.extend(
+            row.cells
+                .iter()
+                .map(|cell| match (&cell.scale_label, cell.score, cell.pending) {
+                    (Some(label), _, _) => label.clone(),
+                    (None, Some(score), _) => score.to_string(),
+                    (None, None, true) => "pending".to_owned(),
+                    (None, None, false) => String::new(),
+                }),
+        );
         fields.extend(
             row.categories
                 .iter()
@@ -254,6 +305,8 @@ pub fn to_csv(gradebook: &Gradebook) -> String {
     csv_header(gradebook) + &csv_rows(gradebook)
 }
 
+/// A learner's grade on one item from their released submissions. Marks still in the workflow
+/// show as pending (and unreleased) rather than counting toward the course grade.
 fn cell(assessment: &Assessment, attempts: &[&AssessmentSubmission]) -> Cell {
     let graded: Vec<&AssessmentSubmission> = attempts
         .iter()
@@ -270,7 +323,61 @@ fn cell(assessment: &Assessment, attempts: &[&AssessmentSubmission]) -> Cell {
             .iter()
             .any(|submission| submission.status == SubmissionStatus::Submitted),
         attempts: attempts.len(),
+        unreleased: attempts
+            .iter()
+            .any(|submission| submission.status == SubmissionStatus::Submitted && submission.graded_at.is_some()),
+        overridden: false,
+        locked: false,
+        scale_label: None,
     }
+}
+
+/// A category subtotal using the category's own aggregation, or the gradebook toggle when it
+/// inherits.
+fn aggregate(columns: &[&Column], cells: &[&Cell], aggregation: Aggregation, weighting: Weighting) -> Option<i32> {
+    match aggregation {
+        Aggregation::Inherit => average(columns, cells, weighting),
+        Aggregation::Mean => average(columns, cells, Weighting::Equal),
+        Aggregation::Natural => average(columns, cells, Weighting::Points),
+        Aggregation::SimpleWeightedMean => {
+            let graded: Vec<(&&Column, &&Cell)> = columns
+                .iter()
+                .zip(cells)
+                .filter(|(_, cell)| cell.score.is_some())
+                .collect();
+            let (columns, cells): (Vec<&Column>, Vec<&Cell>) = graded.into_iter().map(|(a, b)| (*a, *b)).unzip();
+            average(&columns, &cells, Weighting::Points)
+        }
+        Aggregation::WeightedMean => {
+            if columns.is_empty() || cells.iter().all(|cell| cell.score.is_none()) {
+                return None;
+            }
+            let (mut earned, mut weight) = (0_i64, 0_i64);
+            for (column, cell) in columns.iter().zip(cells) {
+                let w = i64::from(column.weight.max(0));
+                earned += i64::from(cell.score.unwrap_or(0)) * w;
+                weight += w;
+            }
+            (weight > 0).then(|| ((earned + weight / 2) / weight) as i32)
+        }
+    }
+}
+
+async fn scales(assessments: &[Assessment]) -> laravel::Result<HashMap<i64, GradeScale>> {
+    let ids: Vec<i64> = assessments
+        .iter()
+        .filter_map(|assessment| assessment.scale_id)
+        .collect();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(GradeScale::query()
+        .filter(GradeScale::id.is_in(ids))
+        .get()
+        .await?
+        .into_iter()
+        .map(|scale| (scale.id, scale))
+        .collect())
 }
 
 fn in_category<'a>(
@@ -355,6 +462,7 @@ async fn categories(course_id: i64, assessments: &[Assessment]) -> laravel::Resu
             id: Some(category.id),
             name: category.name.clone(),
             weight: category.weight,
+            aggregation: category.aggregation,
         })
         .collect();
     let uncategorised = assessments.iter().any(|assessment| {
@@ -368,6 +476,7 @@ async fn categories(course_id: i64, assessments: &[Assessment]) -> laravel::Resu
             id: None,
             name: "Uncategorised".to_owned(),
             weight: (100 - used).max(0),
+            aggregation: Aggregation::Inherit,
         });
     }
 
@@ -505,6 +614,10 @@ mod tests {
             passing_score: 50,
             required: false,
             category_id,
+            weight: 1,
+            scale: None,
+            hidden_until: None,
+            workflow: false,
         }
     }
 
@@ -514,6 +627,10 @@ mod tests {
             passed: true,
             pending: false,
             attempts: 1,
+            unreleased: false,
+            overridden: false,
+            locked: false,
+            scale_label: None,
         }
     }
 
@@ -526,11 +643,13 @@ mod tests {
                 id: Some(1),
                 name: "Quizzes".into(),
                 weight: 25,
+                aggregation: Aggregation::Inherit,
             },
             Category {
                 id: Some(2),
                 name: "Assignments".into(),
                 weight: 75,
+                aggregation: Aggregation::Inherit,
             },
         ];
         let subtotals = vec![Some(100), Some(60)];
@@ -538,6 +657,47 @@ mod tests {
         assert_eq!(
             overall(&columns, &cells, &categories, &subtotals, Weighting::Equal),
             Some(70)
+        );
+    }
+
+    #[test]
+    fn category_aggregations_differ_on_missing_and_weighted_items() {
+        let mut heavy = column(2, None);
+        heavy.points = 30;
+        heavy.weight = 3;
+        let light = column(1, None);
+        let columns = [&light, &heavy];
+        let missing = Cell {
+            score: None,
+            ..graded(0)
+        };
+        let full = graded(100);
+
+        assert_eq!(
+            aggregate(&columns, &[&full, &missing], Aggregation::Mean, Weighting::Equal),
+            Some(50)
+        );
+        assert_eq!(
+            aggregate(&columns, &[&full, &missing], Aggregation::Natural, Weighting::Equal),
+            Some(25)
+        );
+        assert_eq!(
+            aggregate(
+                &columns,
+                &[&full, &missing],
+                Aggregation::SimpleWeightedMean,
+                Weighting::Equal
+            ),
+            Some(100)
+        );
+        assert_eq!(
+            aggregate(
+                &columns,
+                &[&missing, &full],
+                Aggregation::WeightedMean,
+                Weighting::Equal
+            ),
+            Some(75)
         );
     }
 

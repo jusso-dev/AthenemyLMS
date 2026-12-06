@@ -912,8 +912,30 @@
           "id": {
             "type": "integer"
           },
+          "late_penalty": {
+            "type": "integer"
+          },
           "passed": {
             "type": "boolean"
+          },
+          "raw_score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "released_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scale_value": {
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "score": {
             "type": "integer"
@@ -933,6 +955,12 @@
               "null"
             ]
           },
+          "team_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "user": {
             "properties": {
               "email": {
@@ -946,6 +974,17 @@
               }
             },
             "type": "object"
+          },
+          "workflow_state": {
+            "enum": [
+              "not_marked",
+              "in_marking",
+              "ready_for_review",
+              "in_review",
+              "ready_for_release",
+              "released"
+            ],
+            "type": "string"
           }
         },
         "type": "object"
@@ -992,7 +1031,9 @@
                 "learner.inactive",
                 "enrollment.due_soon",
                 "course.overdue",
-                "subscription.payment_failed"
+                "subscription.payment_failed",
+                "submission.released",
+                "grade.overridden"
               ],
               "type": "string"
             },
@@ -1052,7 +1093,9 @@
                 "learner.inactive",
                 "enrollment.due_soon",
                 "course.overdue",
-                "subscription.payment_failed"
+                "subscription.payment_failed",
+                "submission.released",
+                "grade.overridden"
               ],
               "type": "string"
             },
@@ -1124,7 +1167,9 @@
               "learner.inactive",
               "enrollment.due_soon",
               "course.overdue",
-              "subscription.payment_failed"
+              "subscription.payment_failed",
+              "submission.released",
+              "grade.overridden"
             ],
             "type": "string"
           }
@@ -1512,6 +1557,22 @@
             "name": "user_id",
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by marking workflow state",
+            "in": "query",
+            "name": "workflow_state",
+            "schema": {
+              "enum": [
+                "not_marked",
+                "in_marking",
+                "ready_for_review",
+                "in_review",
+                "ready_for_release",
+                "released"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -3570,7 +3631,9 @@
                 "learner.inactive",
                 "enrollment.due_soon",
                 "course.overdue",
-                "subscription.payment_failed"
+                "subscription.payment_failed",
+                "submission.released",
+                "grade.overridden"
               ],
               "type": "string"
             }
@@ -3623,7 +3686,9 @@
     "learner.inactive",
     "enrollment.due_soon",
     "course.overdue",
-    "subscription.payment_failed"
+    "subscription.payment_failed",
+    "submission.released",
+    "grade.overridden"
   ],
   "x-scopes": {
     "analytics:read": "Read organisation and course analytics summaries",

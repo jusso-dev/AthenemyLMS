@@ -11,6 +11,8 @@ pub struct GradeCategory {
     pub weight: i32,
     #[default]
     pub position: i32,
+    #[default]
+    pub aggregation: crate::models::Aggregation,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

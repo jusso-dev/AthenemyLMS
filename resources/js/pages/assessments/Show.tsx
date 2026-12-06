@@ -1,5 +1,5 @@
 import { Form, router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Eye, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, CalendarClock, Eye, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { CourseTabs } from '@/components/assessments/course-tabs';
@@ -32,9 +32,20 @@ interface Props {
     rubric: RubricCriterion[];
     awaiting_grading: number;
     banks: BankRef[];
+    outcomes: { id: number; short_name: string; full_name: string }[];
+    linked_outcomes: number[];
 }
 
-export default function Show({ course, assessment, questions, rubric, awaiting_grading, banks }: Props) {
+export default function Show({
+    course,
+    assessment,
+    questions,
+    rubric,
+    awaiting_grading,
+    banks,
+    outcomes,
+    linked_outcomes,
+}: Props) {
     const [editing, setEditing] = useState<number | null>(null);
     const base = manageUrl(course, `/assessments/${assessment.id}`);
     const isAssignment = assessment.type === 'assignment';
@@ -66,6 +77,14 @@ export default function Show({ course, assessment, questions, rubric, awaiting_g
                         <LinkButton variant="outline" href={`${base}/edit`}>
                             <Pencil className="h-4 w-4" /> Settings
                         </LinkButton>
+                        <LinkButton variant="outline" href={`${base}/overrides`}>
+                            <CalendarClock className="h-4 w-4" /> Overrides
+                        </LinkButton>
+                        {!isAssignment ? (
+                            <LinkButton variant="outline" href={`${base}/statistics`}>
+                                <BarChart3 className="h-4 w-4" /> Statistics
+                            </LinkButton>
+                        ) : null}
                         <Button variant="destructive" onClick={destroy}>
                             <Trash2 className="h-4 w-4" /> Delete
                         </Button>
@@ -88,6 +107,14 @@ export default function Show({ course, assessment, questions, rubric, awaiting_g
                     <Badge variant="outline">Closes {formatDateTime(assessment.closes_at)}</Badge>
                 ) : null}
                 {assessment.required_for_completion ? <Badge variant="gold">Required for completion</Badge> : null}
+                {assessment.marking_workflow ? <Badge variant="outline">Marking workflow</Badge> : null}
+                {assessment.blind_marking ? (
+                    <Badge variant="outline">
+                        {assessment.identities_revealed_at ? 'Identities revealed' : 'Blind marking'}
+                    </Badge>
+                ) : null}
+                {assessment.team_submission ? <Badge variant="outline">Group submission</Badge> : null}
+                {assessment.due_at ? <Badge variant="outline">Due {formatDateTime(assessment.due_at)}</Badge> : null}
                 {awaiting_grading ? (
                     <LinkButton size="sm" variant="gold" href={manageUrl(course, '/grading')}>
                         {awaiting_grading} awaiting grading
@@ -239,6 +266,52 @@ export default function Show({ course, assessment, questions, rubric, awaiting_g
                     </Card>
 
                     <RubricPanel base={base} rubric={rubric} />
+
+                    {outcomes.length ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Outcomes</CardTitle>
+                                <CardDescription>Outcomes this assessment provides evidence for.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <Form
+                                    action={`${base}/outcomes`}
+                                    method="put"
+                                    options={{ preserveScroll: true }}
+                                    transform={(data) => ({
+                                        outcome_ids: outcomes
+                                            .filter((o) => data[`outcome_${o.id}`] === 'on')
+                                            .map((o) => o.id),
+                                    })}
+                                    className="grid gap-2"
+                                >
+                                    {({ processing }) => (
+                                        <>
+                                            {outcomes.map((outcome) => (
+                                                <label key={outcome.id} className="flex items-start gap-2 text-sm">
+                                                    <input
+                                                        type="checkbox"
+                                                        name={`outcome_${outcome.id}`}
+                                                        defaultChecked={linked_outcomes.includes(outcome.id)}
+                                                        className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
+                                                    />
+                                                    <span>
+                                                        <span className="font-medium">{outcome.short_name}</span>{' '}
+                                                        <span className="text-muted-foreground">
+                                                            {outcome.full_name}
+                                                        </span>
+                                                    </span>
+                                                </label>
+                                            ))}
+                                            <Button type="submit" variant="outline" size="sm" disabled={processing}>
+                                                Save outcomes
+                                            </Button>
+                                        </>
+                                    )}
+                                </Form>
+                            </CardContent>
+                        </Card>
+                    ) : null}
                 </aside>
             </div>
         </AppLayout>

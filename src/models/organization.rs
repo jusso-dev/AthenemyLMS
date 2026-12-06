@@ -48,6 +48,8 @@ const INSTRUCTOR_CAPABILITIES: &[&str] = &[
     "discussions.moderate",
     "discussions.post",
     "learning.access",
+    "grades.release",
+    "grades.allocate",
 ];
 
 const MEMBER_CAPABILITIES: &[&str] = &["learning.access", "discussions.post"];

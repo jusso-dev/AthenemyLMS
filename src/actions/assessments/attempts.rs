@@ -5,10 +5,10 @@ use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use super::questions::{self, Question};
-use super::{after_graded, record_event, scoring};
+use super::{after_graded, overrides, record_event, scoring, teams};
 use crate::models::{
-    Assessment, AssessmentAttempt, AssessmentQuestion, AssessmentSubmission, AssessmentType, Course, Enrollment,
-    QuestionBankQuestion, SubmissionStatus, User,
+    Assessment, AssessmentAttempt, AssessmentFile, AssessmentQuestion, AssessmentSubmission, AssessmentType, Course,
+    Enrollment, FileRole, QuestionBankQuestion, SubmissionStatus, User, WorkflowState,
 };
 
 /// Seconds after the deadline a submission still counts, covering ordinary network latency.
@@ -20,6 +20,8 @@ pub enum Blocked {
     Closed,
     Exhausted,
     NoQuestions,
+    NotReopened,
+    TeamSubmitted,
 }
 
 impl Blocked {
@@ -29,6 +31,8 @@ impl Blocked {
             Self::Closed => "This assessment is closed.",
             Self::Exhausted => "You have used all of your attempts.",
             Self::NoQuestions => "This assessment has no questions yet.",
+            Self::NotReopened => "Your teacher hasn't reopened this for another attempt.",
+            Self::TeamSubmitted => "Your team has already handed this in.",
         }
     }
 }
@@ -39,6 +43,15 @@ pub struct Work {
     pub answers: Value,
     pub response_text: Option<String>,
     pub file_url: Option<String>,
+    pub files: Vec<NewFile>,
+}
+
+/// An upload already stored on the private disk, waiting to be attached to a submission.
+#[derive(Clone)]
+pub struct NewFile {
+    pub path: String,
+    pub name: String,
+    pub size: i64,
 }
 
 pub fn now() -> Timestamp {
@@ -109,6 +122,29 @@ pub async fn open_attempt(assessment_id: i64, user_id: i64) -> laravel::Result<O
         .await
 }
 
+/// Reopen rules and team hand-ins, which depend on what the learner (or their team) already
+/// submitted rather than on the attempt count alone.
+pub async fn blocked_by_history(assessment: &Assessment, user_id: i64) -> laravel::Result<Option<Blocked>> {
+    let history = AssessmentSubmission::query()
+        .filter(AssessmentSubmission::assessment_id.eq(assessment.id) & AssessmentSubmission::user_id.eq(user_id))
+        .filter(AssessmentSubmission::is_preview.eq(false))
+        .get()
+        .await?;
+    if !overrides::reopen_allows(assessment, &history) {
+        return Ok(Some(Blocked::NotReopened));
+    }
+    if assessment.team_submission
+        && let Some(latest) = history.iter().max_by_key(|submission| submission.attempt_number)
+        && latest.team_id.is_some()
+        && latest.reopened_at.is_none()
+        && latest.status == SubmissionStatus::Submitted
+    {
+        return Ok(Some(Blocked::TeamSubmitted));
+    }
+
+    Ok(None)
+}
+
 pub fn blocked_from_starting(assessment: &Assessment, used: i32) -> Option<Blocked> {
     let now = now();
 
@@ -131,6 +167,7 @@ pub async fn start(
     assessment: &Assessment,
     user: &User,
 ) -> laravel::Result<Result<AssessmentAttempt, Blocked>> {
+    let assessment = &overrides::for_learner(assessment, user.id).await?;
     finalize_expired(course, assessment, user).await?;
     let preview = is_preview_for(user, course).await?;
 
@@ -147,6 +184,9 @@ pub async fn start(
 
         let used = attempts_used(assessment.id, user.id).await?;
         if !preview && let Some(blocked) = blocked_from_starting(assessment, used) {
+            return Ok(Err(blocked));
+        }
+        if !preview && let Some(blocked) = blocked_by_history(assessment, user.id).await? {
             return Ok(Err(blocked));
         }
 
@@ -218,6 +258,7 @@ pub async fn submit(
     attempt_id: i64,
     work: Work,
 ) -> laravel::Result<AssessmentSubmission> {
+    let assessment = &overrides::for_learner(assessment, user.id).await?;
     let (submission, fresh) = db::transaction(async |_| {
         let attempt = AssessmentAttempt::query()
             .filter(AssessmentAttempt::id.eq(attempt_id))
@@ -254,6 +295,9 @@ pub async fn submit(
 
     if fresh {
         after_graded(&submission, assessment).await?;
+        for teammate in submit_for_team(course, assessment, &submission).await? {
+            after_graded(&teammate, assessment).await?;
+        }
     }
 
     Ok(submission)
@@ -261,6 +305,7 @@ pub async fn submit(
 
 /// Consumes an expired open attempt, grading whatever was autosaved before the deadline.
 pub async fn finalize_expired(course: &Course, assessment: &Assessment, user: &User) -> laravel::Result<()> {
+    let assessment = &overrides::for_learner(assessment, user.id).await?;
     if let Some(attempt) = open_attempt(assessment.id, user.id).await?
         && is_expired(assessment, &attempt)
     {
@@ -324,16 +369,42 @@ async fn finalize(
     let survey = assessment.kind == AssessmentType::Survey;
     let manual =
         !survey && (assessment.kind == AssessmentType::Assignment || scoring::needs_manual_grading(&questions));
-    let score = if survey {
+    let (late_minutes, late_penalty) = if attempt.is_preview || survey {
+        (0, 0)
+    } else {
+        overrides::lateness(assessment, assessment.due_at, submitted_at)
+    };
+    let raw = if survey {
         0
     } else {
         scoring::percentage(&questions, &question_scores)
     };
+    let score = overrides::apply_penalty(raw, late_penalty);
     let status = if manual {
         SubmissionStatus::Submitted
     } else {
         SubmissionStatus::Graded
     };
+    let team = if assessment.team_submission && !attempt.is_preview {
+        teams::team_for(assessment.id, attempt.user_id).await?
+    } else {
+        None
+    };
+    let mut files = work.files;
+    files.extend(
+        AssessmentFile::query()
+            .filter(AssessmentFile::attempt_id.eq(attempt.id) & AssessmentFile::role.eq(FileRole::Draft))
+            .get()
+            .await?
+            .into_iter()
+            .map(|file| NewFile {
+                path: file.path,
+                name: file.name,
+                size: file.size,
+            }),
+    );
+    let file_url = work.file_url.or_else(|| files.first().map(|file| file.path.clone()));
+    let response_text = work.response_text.or_else(|| attempt.draft_text.clone());
 
     let submission = create!(AssessmentSubmission {
         assessment_id: assessment.id,
@@ -341,16 +412,44 @@ async fn finalize(
         attempt_id: attempt.id,
         attempt_number: attempt.attempt_number,
         answers: work.answers,
-        response_text: work.response_text,
-        file_url: work.file_url,
+        response_text,
+        file_url,
         score,
+        raw_score: (!manual && !survey).then_some(raw),
+        late_minutes,
+        late_penalty,
         passed: survey || (!manual && score >= assessment.passing_score),
         status,
         question_scores,
         graded_at: (!manual).then_some(submitted_at),
         is_preview: attempt.is_preview,
+        workflow_state: if manual {
+            WorkflowState::NotMarked
+        } else {
+            WorkflowState::Released
+        },
+        released_at: (!manual).then_some(submitted_at),
+        team_id: team.as_ref().map(|team| team.id),
     })
     .await?;
+
+    AssessmentFile::query()
+        .filter(AssessmentFile::attempt_id.eq(attempt.id) & AssessmentFile::role.eq(FileRole::Draft))
+        .delete()
+        .await?;
+    for file in files {
+        create!(AssessmentFile {
+            assessment_id: assessment.id,
+            attempt_id: attempt.id,
+            submission_id: submission.id,
+            uploaded_by_id: attempt.user_id,
+            role: FileRole::Submission,
+            path: file.path,
+            name: file.name,
+            size: file.size,
+        })
+        .await?;
+    }
 
     if !submission.is_preview {
         record_event("assessment.submitted", course, assessment, &submission).await?;
@@ -360,6 +459,51 @@ async fn finalize(
     }
 
     Ok(submission)
+}
+
+/// A team hands in once: every teammate gets a linked submission carrying the same work, and
+/// later inherits the team's grade unless a marker overrides it individually.
+async fn submit_for_team(
+    course: &Course,
+    assessment: &Assessment,
+    lead: &AssessmentSubmission,
+) -> laravel::Result<Vec<AssessmentSubmission>> {
+    let Some(team_id) = lead.team_id else {
+        return Ok(Vec::new());
+    };
+
+    let mut created = Vec::new();
+    for member_id in teams::member_ids(team_id).await? {
+        if member_id == lead.user_id {
+            continue;
+        }
+        let attempt_number = attempts_used(assessment.id, member_id).await? + 1;
+        let submission = create!(AssessmentSubmission {
+            assessment_id: assessment.id,
+            user_id: member_id,
+            attempt_number,
+            answers: lead.answers.clone(),
+            response_text: lead.response_text.clone(),
+            file_url: lead.file_url.clone(),
+            score: lead.score,
+            raw_score: lead.raw_score,
+            late_minutes: lead.late_minutes,
+            late_penalty: lead.late_penalty,
+            passed: lead.passed,
+            status: lead.status,
+            question_scores: lead.question_scores.clone(),
+            graded_at: lead.graded_at,
+            workflow_state: lead.workflow_state,
+            released_at: lead.released_at,
+            team_id,
+            team_submission_id: lead.id,
+        })
+        .await?;
+        record_event("assessment.submitted", course, assessment, &submission).await?;
+        created.push(submission);
+    }
+
+    Ok(created)
 }
 
 /// Chooses the attempt's questions from the assessment's own questions plus, when it links a
@@ -378,6 +522,7 @@ async fn select_questions(assessment: &Assessment) -> laravel::Result<Vec<Questi
     if let Some(bank_id) = assessment.question_bank_id {
         let bank = QuestionBankQuestion::query()
             .filter(QuestionBankQuestion::question_bank_id.eq(bank_id))
+            .filter(QuestionBankQuestion::superseded_at.is_null())
             .order_by(QuestionBankQuestion::id.asc())
             .get()
             .await?;

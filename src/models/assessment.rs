@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Course, User};
+use crate::models::{Course, ModerationMethod, ReopenMethod, User, WorkflowState};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -21,6 +21,11 @@ pub enum QuestionType {
     TrueFalse,
     ShortAnswer,
     LongAnswer,
+    Matching,
+    Ordering,
+    Numerical,
+    Cloze,
+    DragDropText,
 }
 
 impl QuestionType {
@@ -85,6 +90,38 @@ pub struct Assessment {
     #[default]
     pub position: i32,
     pub grade_category_id: Option<i64>,
+    #[default]
+    pub marking_workflow: bool,
+    #[default]
+    pub moderation_method: ModerationMethod,
+    #[default]
+    pub blind_marking: bool,
+    pub identities_revealed_at: Option<Timestamp>,
+    #[default]
+    pub team_submission: bool,
+    pub due_at: Option<Timestamp>,
+    pub grading_due_at: Option<Timestamp>,
+    #[default]
+    pub late_penalty_per_day: i32,
+    #[default]
+    pub late_penalty_max: i32,
+    pub submission_statement: Option<String>,
+    pub word_limit: Option<i32>,
+    #[default]
+    pub accepted_file_types: serde_json::Value,
+    #[default]
+    pub max_files: i32,
+    #[default]
+    pub drafts_enabled: bool,
+    #[default]
+    pub reopen_method: ReopenMethod,
+    pub scale_id: Option<i64>,
+    #[default]
+    pub grade_weight: i32,
+    pub grades_hidden_until: Option<Timestamp>,
+    #[default]
+    pub questions_per_page: i32,
+    pub review_options: Option<serde_json::Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -92,6 +129,13 @@ pub struct Assessment {
     pub course: BelongsTo<Course>,
     #[has_many]
     pub questions: HasMany<AssessmentQuestion>,
+}
+
+impl Assessment {
+    /// Blind marking hides who wrote each submission until staff reveal identities.
+    pub fn is_blind(&self) -> bool {
+        self.blind_marking && self.identities_revealed_at.is_none()
+    }
 }
 
 #[model]
@@ -154,6 +198,7 @@ pub struct AssessmentAttempt {
     pub question_snapshot: Option<serde_json::Value>,
     #[default]
     pub is_preview: bool,
+    pub draft_text: Option<String>,
 }
 
 #[model]
@@ -182,6 +227,20 @@ pub struct AssessmentSubmission {
     pub question_scores: serde_json::Value,
     #[default]
     pub is_preview: bool,
+    #[default]
+    pub workflow_state: WorkflowState,
+    pub released_at: Option<Timestamp>,
+    pub team_id: Option<i64>,
+    pub team_submission_id: Option<i64>,
+    #[default]
+    pub team_override: bool,
+    pub raw_score: Option<i32>,
+    #[default]
+    pub late_minutes: i32,
+    #[default]
+    pub late_penalty: i32,
+    pub scale_value: Option<i32>,
+    pub reopened_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -223,8 +282,19 @@ pub struct QuestionBankQuestion {
     #[default]
     pub tags: serde_json::Value,
     pub explanation: Option<String>,
+    #[default]
+    pub version: i32,
+    pub family_id: Option<i64>,
+    pub superseded_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+impl QuestionBankQuestion {
+    /// The id shared by every version of this question.
+    pub fn family(&self) -> i64 {
+        self.family_id.unwrap_or(self.id)
+    }
 }
 
 #[factory(Assessment)]
