@@ -1,0 +1,19 @@
+meta {
+  name: Create webhook endpoint
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/webhook-endpoints
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "url": "https://example.com/athenemy/webhooks",
+    "description": "CRM sync",
+    "event_types": ["enrollment.created", "course.completed", "certificate.issued"]
+  }
+}

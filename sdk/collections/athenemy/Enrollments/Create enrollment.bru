@@ -1,0 +1,18 @@
+meta {
+  name: Create enrollment
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/enrollments
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "course_id": 1,
+    "email": "learner@example.com"
+  }
+}

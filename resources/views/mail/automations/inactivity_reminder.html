@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Ready for your next lesson?</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>
+        Hi {{ email.learner_name }}, it's been
+        {% if email.days_inactive %}{{ email.days_inactive }} days{% else %}a while{% endif %}
+        since you last worked on <strong>{{ email.course_title }}</strong>. Pick up right where you left off.
+    </p>
+    {{ mail.button("Resume course", email.action_url) }}
+{% endblock %}

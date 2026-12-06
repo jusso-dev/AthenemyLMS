@@ -1,0 +1,11 @@
+meta {
+  name: List courses
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/courses?limit=25
+  body: none
+  auth: inherit
+}

@@ -1,0 +1,9 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Congratulations, {{ email.learner_name }}!</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>You've completed <strong>{{ email.course_title }}</strong>. That's a real achievement.</p>
+    {{ mail.button("Review your learning", email.action_url) }}
+{% endblock %}

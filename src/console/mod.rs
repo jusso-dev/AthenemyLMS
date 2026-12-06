@@ -2,7 +2,14 @@ mod inspire;
 
 use laravel::schedule::{self, Schedule};
 
+use crate::jobs::automations::{DispatchLearningEvents, DueDateReminders, RetryDueWork, ScanInactivity};
+
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
+
+    schedule.job(DispatchLearningEvents).every_minute();
+    schedule.job(RetryDueWork).every_minute();
+    schedule.job(ScanInactivity).daily_at("02:00");
+    schedule.job(DueDateReminders).daily_at("07:00");
 }

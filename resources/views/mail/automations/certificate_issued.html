@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your certificate is ready</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>{{ email.learner_name }}, your certificate for <strong>{{ email.course_title }}</strong> has been issued.</p>
+    {% if email.certificate_number %}
+        {% call mail.panel() %}
+            <strong>Certificate number</strong><br>
+            {{ email.certificate_number }}
+        {% endcall %}
+    {% endif %}
+    {{ mail.button("View certificate", email.action_url) }}
+{% endblock %}

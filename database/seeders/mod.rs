@@ -6,6 +6,7 @@ mod community;
 pub mod organizations;
 
 pub use community::community;
+mod developer;
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -23,6 +24,8 @@ pub async fn database() -> laravel::Result<()> {
     organizations::seed().await?;
     commerce::commerce().await?;
     community().await?;
+
+    developer::developer().await?;
 
     Ok(())
 }
