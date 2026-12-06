@@ -1,4 +1,4 @@
-use laravel::model::{BelongsTo, HasMany, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -114,6 +114,9 @@ pub struct AssessmentQuestion {
     pub position: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub assessment: BelongsTo<Assessment>,
 }
 
 #[model(table = "rubric_criteria")]
@@ -144,6 +147,8 @@ pub struct AssessmentAttempt {
     pub started_at: Timestamp,
     pub deadline_at: Option<Timestamp>,
     pub submitted_at: Option<Timestamp>,
+    #[default]
+    pub answers: serde_json::Value,
 }
 
 #[model]
@@ -168,6 +173,8 @@ pub struct AssessmentSubmission {
     pub rubric_scores: Option<serde_json::Value>,
     pub graded_by_id: Option<i64>,
     pub graded_at: Option<Timestamp>,
+    #[default]
+    pub question_scores: serde_json::Value,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -211,4 +218,43 @@ pub struct QuestionBankQuestion {
     pub explanation: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+#[factory(Assessment)]
+pub struct AssessmentFactory;
+
+impl AssessmentFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Assessment> {
+        create!(Assessment {
+            course: Course::factory().published(),
+            title: fake.sentence(),
+        })
+    }
+
+    pub fn assignment(self) -> Self {
+        self.state(|assessment, _| assessment.kind(AssessmentType::Assignment))
+    }
+}
+
+#[factory(AssessmentQuestion)]
+pub struct AssessmentQuestionFactory;
+
+impl AssessmentQuestionFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<AssessmentQuestion> {
+        create!(AssessmentQuestion {
+            assessment: Assessment::factory(),
+            prompt: fake.sentence(),
+            options: serde_json::json!(["Right", "Wrong"]),
+            correct_answers: serde_json::json!([0]),
+        })
+    }
+
+    pub fn essay(self) -> Self {
+        self.state(|question, _| {
+            question
+                .kind(QuestionType::LongAnswer)
+                .options(serde_json::json!([]))
+                .correct_answers(serde_json::json!([]))
+        })
+    }
 }
