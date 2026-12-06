@@ -17,6 +17,7 @@ COPY src ./src
 COPY database ./database
 COPY resources/views ./resources/views
 COPY resources/fonts ./resources/fonts
+COPY resources/js/i18n ./resources/js/i18n
 COPY tests ./tests
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \
