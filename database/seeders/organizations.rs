@@ -3,8 +3,8 @@ use serde_json::json;
 
 use crate::actions::{organizations, portal};
 use crate::models::{
-    Organization, OrganizationMembership, OrganizationRole, PortalBlock, PortalBlockType, PortalPage, PortalPageType,
-    User,
+    Course, Organization, OrganizationMembership, OrganizationRole, PortalBlock, PortalBlockType, PortalPage,
+    PortalPageType, User,
 };
 
 /// Seeds "Athenemy Academy" with the demo users and a published portal.
@@ -13,6 +13,11 @@ pub async fn seed() -> laravel::Result<()> {
         name: "Athenemy Academy",
         slug: "academy",
         support_email: "support@athenemy.test",
+    })
+    .await?;
+
+    update!(Course::query().filter(Course::organization_id.is_null()) {
+        organization_id: organization.id,
     })
     .await?;
 
