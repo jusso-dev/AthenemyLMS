@@ -4,7 +4,7 @@ use laravel::http::Download;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::actions::assessments::gradebook::{self, Weighting};
+use crate::actions::assessments::gradebook::{self, Learners, Weighting};
 use crate::actions::{audit, organizations};
 use crate::http::handlers::organizations::{OrganizationScope, managed};
 use crate::models::{Certificate, Course, Enrollment, OrganizationMembership, User};
@@ -53,7 +53,10 @@ pub async fn show(
         .collect();
     let mut grades: HashMap<(i64, i64), i32> = HashMap::new();
     for course in &courses {
-        for row in gradebook::for_course(course, Weighting::Equal, None).await?.rows {
+        for row in gradebook::for_course(course, Weighting::Equal, Learners::All)
+            .await?
+            .rows
+        {
             if let Some(grade) = row.overall {
                 grades.insert((row.user_id, course.id), grade);
             }
