@@ -54,7 +54,11 @@ pub async fn accept(mut invitation: OrganizationInvitation, user: &User) -> lara
 
 /// Adds a member directly (bulk import), with the same joined event and auto-enrolment as an
 /// accepted invitation.
-pub async fn add_member(organization_id: i64, user: &User, role: OrganizationRole) -> laravel::Result<OrganizationMembership> {
+pub async fn add_member(
+    organization_id: i64,
+    user: &User,
+    role: OrganizationRole,
+) -> laravel::Result<OrganizationMembership> {
     if let Some(existing) = OrganizationMembership::find_for(organization_id, user.id).await? {
         return Ok(existing);
     }

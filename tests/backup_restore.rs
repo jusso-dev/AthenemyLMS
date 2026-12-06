@@ -20,9 +20,12 @@ struct Fixture {
 async fn fixture() -> laravel::Result<Fixture> {
     let teacher = User::factory().instructor().create().await?;
     let learner = create!(User::factory() { email: "learner@example.com" }).await?;
-    let course = create!(Course::factory().published() { instructor: &teacher, title: "Statistics 101", short_name: "STAT101" }).await?;
+    let course =
+        create!(Course::factory().published() { instructor: &teacher, title: "Statistics 101", short_name: "STAT101" })
+            .await?;
     let section = create!(CourseSection::factory() { course: &course, title: "Week 1" }).await?;
-    let lesson = create!(Lesson::factory() { section: &section, title: "Means", content: "The **mean** is..." }).await?;
+    let lesson =
+        create!(Lesson::factory() { section: &section, title: "Means", content: "The **mean** is..." }).await?;
     create!(LessonResource {
         lesson_id: lesson.id,
         title: "Formula sheet",
@@ -30,7 +33,13 @@ async fn fixture() -> laravel::Result<Fixture> {
         file_type: "application/pdf",
     })
     .await?;
-    let quiz = create!(Assessment { course_id: course.id, section_id: section.id, title: "Quiz 1", passing_score: 60 }).await?;
+    let quiz = create!(Assessment {
+        course_id: course.id,
+        section_id: section.id,
+        title: "Quiz 1",
+        passing_score: 60
+    })
+    .await?;
     create!(AssessmentQuestion {
         assessment_id: quiz.id,
         kind: QuestionType::TrueFalse,
@@ -40,8 +49,17 @@ async fn fixture() -> laravel::Result<Fixture> {
         points: 1,
     })
     .await?;
-    create!(Enrollment { user_id: learner.id, course_id: course.id }).await?;
-    create!(LessonProgress { user_id: learner.id, lesson_id: lesson.id, completed_at: laravel::now() }).await?;
+    create!(Enrollment {
+        user_id: learner.id,
+        course_id: course.id
+    })
+    .await?;
+    create!(LessonProgress {
+        user_id: learner.id,
+        lesson_id: lesson.id,
+        completed_at: laravel::now()
+    })
+    .await?;
     create!(AssessmentSubmission {
         assessment_id: quiz.id,
         user_id: learner.id,
@@ -52,7 +70,11 @@ async fn fixture() -> laravel::Result<Fixture> {
     })
     .await?;
 
-    Ok(Fixture { teacher, learner, course })
+    Ok(Fixture {
+        teacher,
+        learner,
+        course,
+    })
 }
 
 #[laravel::test]
@@ -81,7 +103,11 @@ async fn a_backup_restores_into_a_new_course_with_user_data(app: Application) ->
         .form([("include_user_data", "1")])
         .await
         .assert_redirect();
-    let backup = CourseBackup::query().filter(CourseBackup::kind.eq("backup")).first().await?.unwrap();
+    let backup = CourseBackup::query()
+        .filter(CourseBackup::kind.eq("backup"))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(backup.status, "completed");
     assert_eq!(backup.report["submissions"], 1);
 
@@ -90,7 +116,10 @@ async fn a_backup_restores_into_a_new_course_with_user_data(app: Application) ->
         .await
         .assert_ok()
         .assert_download(&backup.filename);
-    let archive = storage::disk("local")?.get(&backup.storage_path.clone().unwrap()).await?.to_vec();
+    let archive = storage::disk("local")?
+        .get(&backup.storage_path.clone().unwrap())
+        .await?
+        .to_vec();
     let files = backups::read_archive(archive.clone()).await?;
     let manifest: serde_json::Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
     assert_eq!(manifest["format"], "athenemy.backup");
@@ -109,24 +138,63 @@ async fn a_backup_restores_into_a_new_course_with_user_data(app: Application) ->
         .await
         .assert_redirect();
 
-    let restore = CourseBackup::query().filter(CourseBackup::kind.eq("restore")).first().await?.unwrap();
+    let restore = CourseBackup::query()
+        .filter(CourseBackup::kind.eq("restore"))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(restore.status, "completed", "restore failed: {:?}", restore.error);
     let restored = Course::find_or_fail(restore.course_id.unwrap()).await?;
     assert_ne!(restored.id, f.course.id);
     assert_eq!(restored.title, "Statistics 101");
     assert!(!restored.is_published(), "restores land as drafts");
 
-    let section = CourseSection::query().filter(CourseSection::course_id.eq(restored.id)).first().await?.unwrap();
-    let lesson = Lesson::query().filter(Lesson::section_id.eq(section.id)).first().await?.unwrap();
+    let section = CourseSection::query()
+        .filter(CourseSection::course_id.eq(restored.id))
+        .first()
+        .await?
+        .unwrap();
+    let lesson = Lesson::query()
+        .filter(Lesson::section_id.eq(section.id))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(lesson.content.as_deref(), Some("The **mean** is..."));
-    assert!(LessonResource::query().filter(LessonResource::lesson_id.eq(lesson.id)).exists().await?);
-    let quiz = Assessment::query().filter(Assessment::course_id.eq(restored.id)).first().await?.unwrap();
+    assert!(
+        LessonResource::query()
+            .filter(LessonResource::lesson_id.eq(lesson.id))
+            .exists()
+            .await?
+    );
+    let quiz = Assessment::query()
+        .filter(Assessment::course_id.eq(restored.id))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(quiz.section_id, Some(section.id));
-    assert_eq!(AssessmentQuestion::query().filter(AssessmentQuestion::assessment_id.eq(quiz.id)).count().await?, 1);
+    assert_eq!(
+        AssessmentQuestion::query()
+            .filter(AssessmentQuestion::assessment_id.eq(quiz.id))
+            .count()
+            .await?,
+        1
+    );
 
-    assert!(Enrollment::has_access(f.learner.id, restored.id).await?, "the learner was matched by email");
-    assert!(LessonProgress::query().filter(LessonProgress::lesson_id.eq(lesson.id) & LessonProgress::user_id.eq(f.learner.id)).exists().await?);
-    let submission = AssessmentSubmission::query().filter(AssessmentSubmission::assessment_id.eq(quiz.id)).first().await?.unwrap();
+    assert!(
+        Enrollment::has_access(f.learner.id, restored.id).await?,
+        "the learner was matched by email"
+    );
+    assert!(
+        LessonProgress::query()
+            .filter(LessonProgress::lesson_id.eq(lesson.id) & LessonProgress::user_id.eq(f.learner.id))
+            .exists()
+            .await?
+    );
+    let submission = AssessmentSubmission::query()
+        .filter(AssessmentSubmission::assessment_id.eq(quiz.id))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!((submission.user_id, submission.score), (f.learner.id, 100));
     assert_eq!(restore.report["users_matched"], 1);
 
@@ -140,7 +208,7 @@ async fn restores_can_merge_into_an_existing_course_without_user_data(_app: Appl
     let target = create!(Course::factory() { instructor: &f.teacher, title: "Existing course" }).await?;
     create!(CourseSection::factory() { course: &target, title: "Already here" }).await?;
 
-    let report = backups::restore(&archive, &f.teacher, Target::Merge(target.clone()), false).await?;
+    let report = backups::restore(&archive, &f.teacher, Target::Merge(Box::new(target.clone())), false).await?;
     assert_eq!(report.course_id, Some(target.id));
 
     let sections: Vec<String> = CourseSection::query()
@@ -149,7 +217,12 @@ async fn restores_can_merge_into_an_existing_course_without_user_data(_app: Appl
         .pluck(CourseSection::title)
         .await?;
     assert_eq!(sections, ["Already here", "Week 1"]);
-    assert!(!Enrollment::query().filter(Enrollment::course_id.eq(target.id)).exists().await?);
+    assert!(
+        !Enrollment::query()
+            .filter(Enrollment::course_id.eq(target.id))
+            .exists()
+            .await?
+    );
 
     Ok(())
 }
@@ -166,7 +239,16 @@ async fn backups_from_newer_versions_and_junk_files_are_rejected(_app: Applicati
         .unwrap_err();
     assert!(error.to_string().contains("newer Athenemy") || format!("{error:?}").contains("newer Athenemy"));
 
-    assert!(backups::restore(b"not a zip", &teacher, Target::NewCourse { organization_id: None }, false).await.is_err());
+    assert!(
+        backups::restore(
+            b"not a zip",
+            &teacher,
+            Target::NewCourse { organization_id: None },
+            false
+        )
+        .await
+        .is_err()
+    );
 
     Ok(())
 }
@@ -188,18 +270,47 @@ async fn moodle_backups_import_structure_and_report_what_was_skipped(_app: Appli
         .await?;
     assert_eq!(sections, ["General", "Atoms"]);
 
-    let lesson = Lesson::query().filter(Lesson::title.eq("What is an atom?")).first().await?.unwrap();
+    let lesson = Lesson::query()
+        .filter(Lesson::title.eq("What is an atom?"))
+        .first()
+        .await?
+        .unwrap();
     assert!(lesson.content.unwrap().contains("**smallest**"));
 
-    let quiz = Assessment::query().filter(Assessment::course_id.eq(course.id)).first().await?.unwrap();
+    let quiz = Assessment::query()
+        .filter(Assessment::course_id.eq(course.id))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(quiz.title, "Atoms quiz");
-    let questions = AssessmentQuestion::query().filter(AssessmentQuestion::assessment_id.eq(quiz.id)).get().await?;
+    let questions = AssessmentQuestion::query()
+        .filter(AssessmentQuestion::assessment_id.eq(quiz.id))
+        .get()
+        .await?;
     assert_eq!(questions.len(), 2);
-    assert!(questions.iter().any(|question| question.kind == QuestionType::MultipleChoice));
-    assert!(questions.iter().any(|question| question.kind == QuestionType::TrueFalse));
+    assert!(
+        questions
+            .iter()
+            .any(|question| question.kind == QuestionType::MultipleChoice)
+    );
+    assert!(
+        questions
+            .iter()
+            .any(|question| question.kind == QuestionType::TrueFalse)
+    );
 
-    assert!(report.skipped.iter().any(|note| note.starts_with("forum \"Class forum\"")));
-    assert!(report.skipped.iter().any(|note| note.contains("calculated question skipped")));
+    assert!(
+        report
+            .skipped
+            .iter()
+            .any(|note| note.starts_with("forum \"Class forum\""))
+    );
+    assert!(
+        report
+            .skipped
+            .iter()
+            .any(|note| note.contains("calculated question skipped"))
+    );
 
     Ok(())
 }

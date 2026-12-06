@@ -47,10 +47,7 @@ pub async fn contact_ids(user: &User) -> laravel::Result<HashSet<i64>> {
     .select()
     .await?;
 
-    let mut ids: HashSet<i64> = rows
-        .iter()
-        .filter_map(|row| row.try_get::<i64>("id").ok())
-        .collect();
+    let mut ids: HashSet<i64> = rows.iter().filter_map(|row| row.try_get::<i64>("id").ok()).collect();
     ids.remove(&user.id);
 
     for blocked in blocked_either_way(user.id).await? {
@@ -196,7 +193,10 @@ pub async fn send(conversation: &mut Conversation, sender: &User, body: &str) ->
     })
     .await?;
     let now = laravel::now().timestamp();
-    update!(conversation { last_message_at: Some(now) }).await?;
+    update!(conversation {
+        last_message_at: Some(now)
+    })
+    .await?;
     mark_read(conversation.id, sender.id).await?;
 
     let recipients: Vec<i64> = participant_ids(conversation.id)
@@ -294,7 +294,13 @@ async fn blocked_either_way(user_id: i64) -> laravel::Result<HashSet<i64>> {
 
     Ok(blocks
         .iter()
-        .map(|block| if block.blocker_id == user_id { block.blocked_id } else { block.blocker_id })
+        .map(|block| {
+            if block.blocker_id == user_id {
+                block.blocked_id
+            } else {
+                block.blocker_id
+            }
+        })
         .collect())
 }
 
@@ -345,7 +351,10 @@ pub async fn send_digests() -> laravel::Result<usize> {
                 conversation_url: format!("{app_url}/dashboard/messages/{}", message.conversation_id),
             });
         }
-        update!(participant { digested_at: Some(cutoff) }).await?;
+        update!(participant {
+            digested_at: Some(cutoff)
+        })
+        .await?;
     }
 
     let mut sent = 0;

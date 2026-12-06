@@ -14,6 +14,7 @@ import {
     LibraryBig,
     LogOut,
     Menu,
+    MessageSquare,
     Settings,
     ShieldCheck,
     Store,
@@ -25,11 +26,14 @@ import { useState, type ReactNode } from 'react';
 
 import { FlashMessage } from '@/components/flash';
 import { Logo } from '@/components/logo';
+import { MessageRealtime } from '@/components/messaging/realtime';
+import { useDocumentLocale, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 interface NavItem {
     href: string;
+    /** A catalog key under `nav.` */
     label: string;
     icon: LucideIcon;
     exact?: boolean;
@@ -47,6 +51,11 @@ interface NavGroup {
     items: NavItem[];
 }
 
+const badges: Record<string, keyof Pick<SharedProps, 'unread_notifications' | 'unread_messages'>> = {
+    '/dashboard/notifications': 'unread_notifications',
+    '/dashboard/messages': 'unread_messages',
+};
+
 const organisationCapabilities = [
     'organization.manage',
     'members.manage',
@@ -58,59 +67,60 @@ const organisationCapabilities = [
 
 const groups: NavGroup[] = [
     {
-        label: 'Learn',
+        label: 'learn',
         items: [
-            { href: '/dashboard', label: 'Overview', icon: Home, exact: true },
-            { href: '/dashboard/my-courses', label: 'My courses', icon: GraduationCap },
-            { href: '/dashboard/calendar', label: 'Calendar', icon: CalendarDays },
-            { href: '/dashboard/grades', label: 'Grades', icon: ClipboardCheck },
-            { href: '/dashboard/notifications', label: 'Notifications', icon: Bell },
+            { href: '/dashboard', label: 'overview', icon: Home, exact: true },
+            { href: '/dashboard/my-courses', label: 'my_courses', icon: GraduationCap },
+            { href: '/dashboard/calendar', label: 'calendar', icon: CalendarDays },
+            { href: '/dashboard/grades', label: 'grades', icon: ClipboardCheck },
+            { href: '/dashboard/messages', label: 'messages', icon: MessageSquare },
+            { href: '/dashboard/notifications', label: 'notifications', icon: Bell },
         ],
     },
     {
-        label: 'Teach',
+        label: 'teach',
         items: [
-            { href: '/dashboard/courses', label: 'Manage courses', icon: BookOpen, show: (c) => c.teach },
-            { href: '/dashboard/library', label: 'Course library', icon: LibraryBig, show: (c) => c.teach },
+            { href: '/dashboard/courses', label: 'manage_courses', icon: BookOpen, show: (c) => c.teach },
+            { href: '/dashboard/library', label: 'course_library', icon: LibraryBig, show: (c) => c.teach },
             {
                 href: '/dashboard/analytics',
-                label: 'Analytics',
+                label: 'analytics',
                 icon: BarChart3,
                 show: (c) => c.teach || c.can('reports.view'),
             },
         ],
     },
     {
-        label: 'Organisation',
+        label: 'organisation',
         items: [
             {
                 href: '/dashboard/organization',
-                label: 'Organisation',
+                label: 'organisation',
                 icon: Building2,
                 show: (c) => organisationCapabilities.some(c.can),
             },
-            { href: '/dashboard/site', label: 'Portal', icon: LayoutTemplate, show: (c) => c.can('portal.manage') },
+            { href: '/dashboard/site', label: 'portal', icon: LayoutTemplate, show: (c) => c.can('portal.manage') },
             {
                 href: '/dashboard/automations',
-                label: 'Automations',
+                label: 'automations',
                 icon: Workflow,
                 show: (c) => c.can('automations.manage'),
             },
-            { href: '/dashboard/commerce', label: 'Commerce', icon: Store, show: (c) => c.can('billing.manage') },
+            { href: '/dashboard/commerce', label: 'commerce', icon: Store, show: (c) => c.can('billing.manage') },
             {
                 href: '/dashboard/developer',
-                label: 'Developer',
+                label: 'developer',
                 icon: KeyRound,
                 show: (c) => c.can('developer.manage'),
             },
         ],
     },
     {
-        label: 'Account',
+        label: 'account',
         items: [
-            { href: '/dashboard/admin', label: 'Site admin', icon: ShieldCheck, show: (c) => c.admin },
-            { href: '/dashboard/billing', label: 'Billing', icon: CreditCard },
-            { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+            { href: '/dashboard/admin', label: 'site_admin', icon: ShieldCheck, show: (c) => c.admin },
+            { href: '/dashboard/billing', label: 'billing', icon: CreditCard },
+            { href: '/dashboard/settings', label: 'settings', icon: Settings },
         ],
     },
 ];
@@ -122,6 +132,7 @@ function isActive(url: string, item: NavItem) {
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
     const { props, url } = usePage<SharedProps>();
+    const t = useT();
     const user = props.auth.user;
     const admin = user?.role === 'admin';
     const ctx: NavContext = {
@@ -131,18 +142,19 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
     };
 
     return (
-        <nav aria-label="Dashboard" className="flex flex-col gap-5">
+        <nav aria-label={t('nav.label')} className="flex flex-col gap-5">
             {groups.map((group) => {
                 const items = group.items.filter((item) => !item.show || item.show(ctx));
                 if (items.length === 0) return null;
                 return (
                     <div key={group.label}>
-                        <div className="mb-1 px-3 text-xs font-medium tracking-wide text-slate-400 uppercase">
-                            {group.label}
+                        <div className="mb-1 px-3 text-xs font-medium tracking-wide text-slate-300 uppercase">
+                            {t(`nav.groups.${group.label}`)}
                         </div>
                         <ul className="flex flex-col gap-0.5">
                             {items.map((item) => {
                                 const active = isActive(url, item);
+                                const badge = badges[item.href] ? props[badges[item.href]] : 0;
                                 return (
                                     <li key={item.href}>
                                         <Link
@@ -158,11 +170,13 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                                                 className={cn('h-4 w-4', active && 'text-gold')}
                                                 aria-hidden="true"
                                             />
-                                            <span className="flex-1">{item.label}</span>
-                                            {item.href === '/dashboard/notifications' &&
-                                            props.unread_notifications > 0 ? (
-                                                <span className="rounded-full bg-gold px-1.5 text-xs font-semibold text-navy">
-                                                    {props.unread_notifications}
+                                            <span className="flex-1">{t(`nav.items.${item.label}`)}</span>
+                                            {badge > 0 ? (
+                                                <span
+                                                    className="rounded-full bg-gold px-1.5 text-xs font-semibold text-navy"
+                                                    aria-label={t('nav.unread', { count: badge })}
+                                                >
+                                                    {badge}
                                                 </span>
                                             ) : null}
                                         </Link>
@@ -181,13 +195,18 @@ export default function AppLayout({
     title,
     children,
     wide = false,
+    fastPoll = false,
 }: {
     title?: string;
     children: ReactNode;
     wide?: boolean;
+    /** Poll for new messages every few seconds (an open conversation) instead of every half-minute. */
+    fastPoll?: boolean;
 }) {
     const { auth } = usePage<SharedProps>().props;
     const [open, setOpen] = useState(false);
+    const t = useT();
+    useDocumentLocale();
 
     return (
         <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
@@ -196,8 +215,9 @@ export default function AppLayout({
                 href="#main"
                 className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2"
             >
-                Skip to content
+                {t('common.skip_to_content')}
             </a>
+            <MessageRealtime poll={fastPoll} />
             <aside className="hidden flex-col gap-6 bg-navy px-3 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
                 <div className="px-3">
                     <Logo onNavy />
@@ -213,7 +233,7 @@ export default function AppLayout({
                         type="button"
                         onClick={() => setOpen(true)}
                         className="rounded p-2 text-white"
-                        aria-label="Open navigation"
+                        aria-label={t('nav.open')}
                         aria-expanded={open}
                     >
                         <Menu className="h-5 w-5" />
@@ -224,7 +244,7 @@ export default function AppLayout({
                         className="fixed inset-0 z-40 lg:hidden"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Navigation"
+                        aria-label={t('nav.label')}
                     >
                         <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
                         <div className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 overflow-y-auto bg-navy px-3 py-5">
@@ -234,7 +254,7 @@ export default function AppLayout({
                                     type="button"
                                     onClick={() => setOpen(false)}
                                     className="text-white"
-                                    aria-label="Close navigation"
+                                    aria-label={t('nav.close')}
                                 >
                                     <X className="h-5 w-5" />
                                 </button>
@@ -258,6 +278,7 @@ export default function AppLayout({
 
 function UserCard() {
     const { auth } = usePage<SharedProps>().props;
+    const t = useT();
     if (!auth.user) return null;
 
     return (
@@ -267,14 +288,14 @@ function UserCard() {
             </div>
             <div className="min-w-0 flex-1">
                 <div className="truncate font-medium text-white">{auth.user.name}</div>
-                <div className="truncate text-xs text-slate-400">{auth.user.email}</div>
+                <div className="truncate text-xs text-slate-300">{auth.user.email}</div>
             </div>
             <button
                 type="button"
                 onClick={() => router.post('/logout')}
                 className="rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white"
-                aria-label="Log out"
-                title="Log out"
+                aria-label={t('nav.log_out')}
+                title={t('nav.log_out')}
             >
                 <LogOut className="h-4 w-4" />
             </button>

@@ -121,7 +121,9 @@ pub async fn begin_launch(
 
     let target = match (message_type, &tool.deep_link_url) {
         (DEEP_LINKING, Some(url)) => url.clone(),
-        _ => link.and_then(|link| link.url.clone()).unwrap_or_else(|| tool.launch_url.clone()),
+        _ => link
+            .and_then(|link| link.url.clone())
+            .unwrap_or_else(|| tool.launch_url.clone()),
     };
     let mut login = url::Url::parse(&tool.login_url).map_err(|_| laravel::abort(422))?;
     login
@@ -193,12 +195,13 @@ pub async fn authorize(user: &User, request: AuthRequest<'_>) -> Result<LaunchFo
     }
 
     let mut claimed = launch.clone();
-    let claimed_rows = update!(LtiLaunch::query().filter(LtiLaunch::id.eq(launch.id) & LtiLaunch::consumed_at.is_null()) {
-        consumed_at: Some(laravel::now().timestamp()),
-        nonce: Some(request.nonce),
-    })
-    .await
-    .map_err(|error| error.to_string())?;
+    let claimed_rows =
+        update!(LtiLaunch::query().filter(LtiLaunch::id.eq(launch.id) & LtiLaunch::consumed_at.is_null()) {
+            consumed_at: Some(laravel::now().timestamp()),
+            nonce: Some(request.nonce),
+        })
+        .await
+        .map_err(|error| error.to_string())?;
     if claimed_rows == 0 {
         return Err("invalid_request".into());
     }
@@ -301,11 +304,18 @@ async fn id_token_claims(tool: &LtiTool, launch: &LtiLaunch, user: &User, nonce:
                     "https://purl.imsglobal.org/spec/lti/claim/resource_link".into(),
                     json!({ "id": link.resource_link_id, "title": link.title, "description": link.description }),
                 );
-                object.insert("https://purl.imsglobal.org/spec/lti/claim/custom".into(), link.custom.clone());
+                object.insert(
+                    "https://purl.imsglobal.org/spec/lti/claim/custom".into(),
+                    link.custom.clone(),
+                );
             }
             object.insert(
                 "https://purl.imsglobal.org/spec/lti/claim/target_link_uri".into(),
-                json!(link.as_ref().and_then(|link| link.url.clone()).unwrap_or_else(|| tool.launch_url.clone())),
+                json!(
+                    link.as_ref()
+                        .and_then(|link| link.url.clone())
+                        .unwrap_or_else(|| tool.launch_url.clone())
+                ),
             );
         }
     }
@@ -323,7 +333,10 @@ async fn id_token_claims(tool: &LtiTool, launch: &LtiLaunch, user: &User, nonce:
         {
             endpoint["lineitem"] = json!(url(&format!("/lti/ags/{}/lineitems/{}", course.id, item.id)));
         }
-        object.insert("https://purl.imsglobal.org/spec/lti-ags/claim/endpoint".into(), endpoint);
+        object.insert(
+            "https://purl.imsglobal.org/spec/lti-ags/claim/endpoint".into(),
+            endpoint,
+        );
     }
     if tool.offers("nrps") {
         object.insert(
@@ -384,7 +397,9 @@ pub async fn complete_deep_linking(hint: &str, jwt_token: &str, actor: &User) ->
             NewLink {
                 title,
                 description: item["text"].as_str(),
-                url: item["url"].as_str().filter(|url| url.starts_with("https://") || url.starts_with("http://")),
+                url: item["url"]
+                    .as_str()
+                    .filter(|url| url.starts_with("https://") || url.starts_with("http://")),
                 custom: item.get("custom").cloned().filter(Value::is_object),
                 section_id: None,
             },
@@ -451,7 +466,11 @@ pub async fn line_item(
     let assessment = create!(Assessment {
         course_id: course.id,
         section_id: link.and_then(|link| link.section_id),
-        title: if label.is_empty() { "External activity".to_owned() } else { label.clone() },
+        title: if label.is_empty() {
+            "External activity".to_owned()
+        } else {
+            label.clone()
+        },
         description: format!("Graded by the external tool {}.", tool.name),
         kind: AssessmentType::Assignment,
         passing_score: 0,
@@ -488,10 +507,7 @@ pub async fn verify_tool_jwt(tool: &LtiTool, token: &str, audience: &str) -> lar
         Value::Array(auds) => auds.iter().any(|aud| aud == audience),
         _ => false,
     };
-    if claims["iss"] != tool.client_id.as_str()
-        || !audience_ok
-        || claims["exp"].as_i64().is_none_or(|exp| exp < now)
-    {
+    if claims["iss"] != tool.client_id.as_str() || !audience_ok || claims["exp"].as_i64().is_none_or(|exp| exp < now) {
         laravel::abort!(400, "The tool's token is invalid or expired.");
     }
 
@@ -671,7 +687,12 @@ pub async fn record_score(item: &LtiLineItem, course: &Course, score: &Value) ->
             "assessment_id": assessment.id,
             "score": percent,
         }),
-        idempotency_key: Some(format!("lti.score_received:{}:{}:{}", item.id, user_id, now.as_second())),
+        idempotency_key: Some(format!(
+            "lti.score_received:{}:{}:{}",
+            item.id,
+            user_id,
+            now.as_second()
+        )),
     })
     .await?;
 
@@ -707,7 +728,11 @@ pub async fn memberships(course: &Course) -> laravel::Result<Vec<Value>> {
         if enrollment.user_id == instructor.id {
             continue;
         }
-        let role = if enrollment.role == "student" { ROLE_LEARNER } else { ROLE_INSTRUCTOR };
+        let role = if enrollment.role == "student" {
+            ROLE_LEARNER
+        } else {
+            ROLE_INSTRUCTOR
+        };
         members.push(json!({
             "status": if enrollment.status.grants_access() { "Active" } else { "Inactive" },
             "user_id": enrollment.user_id.to_string(),

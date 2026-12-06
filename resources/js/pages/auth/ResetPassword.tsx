@@ -2,11 +2,14 @@ import { Form } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
+import { useT } from '@/i18n';
 import AuthLayout from '@/layouts/auth-layout';
 
 export default function ResetPassword({ token, email }: { token: string; email: string }) {
+    const t = useT();
+
     return (
-        <AuthLayout title="Choose a new password">
+        <AuthLayout title={t('auth.reset.title')}>
             <Form
                 action="/reset-password"
                 method="post"
@@ -16,7 +19,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                 {({ errors, processing }) => (
                     <>
                         <input type="hidden" name="token" value={token} />
-                        <Field label="Email" htmlFor="email" error={errors.email}>
+                        <Field label={t('auth.email')} htmlFor="email" error={errors.email}>
                             <Input
                                 id="email"
                                 name="email"
@@ -26,7 +29,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                                 autoComplete="username"
                             />
                         </Field>
-                        <Field label="New password" htmlFor="password" error={errors.password}>
+                        <Field label={t('auth.new_password')} htmlFor="password" error={errors.password}>
                             <Input
                                 id="password"
                                 name="password"
@@ -37,7 +40,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                             />
                         </Field>
                         <Field
-                            label="Confirm password"
+                            label={t('auth.confirm_password')}
                             htmlFor="password_confirmation"
                             error={errors.password_confirmation}
                         >
@@ -50,7 +53,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                             />
                         </Field>
                         <Button type="submit" disabled={processing} className="w-full">
-                            Reset password
+                            {t('auth.reset.submit')}
                         </Button>
                     </>
                 )}

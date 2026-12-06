@@ -18,7 +18,10 @@ pub struct ImportFilters {
 }
 
 /// The import page: upload, preview, and recent imports with their progress.
-pub async fn index(Authenticated(user): Authenticated<User>, Query(filters): Query<ImportFilters>) -> laravel::Result<Page> {
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<ImportFilters>,
+) -> laravel::Result<Page> {
     let organizations = importable_organizations(&user).await?;
     laravel::abort_unless(user.is_admin() || !organizations.is_empty(), 403)?;
 
@@ -57,7 +60,10 @@ pub struct UploadImport {
 }
 
 /// Uploads a CSV and returns its dry-run preview; nothing is written until it's committed.
-pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<UploadImport>) -> laravel::Result<Page> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<UploadImport>,
+) -> laravel::Result<Page> {
     let kind = Kind::parse(&form.kind).ok_or_else(|| laravel::abort(422))?;
     let scope = Scope::authorize(user.clone(), form.organization_id).await?;
     let bytes = form.file.bytes().await?;
@@ -83,11 +89,17 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
     })
     .await?;
 
-    Ok(inertia::render("bulk/Preview", props! { import, preview, kind => kind.as_str() }))
+    Ok(inertia::render(
+        "bulk/Preview",
+        props! { import, preview, kind => kind.as_str() },
+    ))
 }
 
 /// Commits a previewed import: small files inline, large ones on the queue.
-pub async fn update(Authenticated(user): Authenticated<User>, mut bulk_import: BulkImport) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    mut bulk_import: BulkImport,
+) -> laravel::Result<Redirect> {
     laravel::abort_unless(bulk_import.user_id == user.id, 404)?;
     laravel::abort_unless(bulk_import.status == "previewed", 409)?;
     Scope::authorize(user.clone(), bulk_import.organization_id).await?;
@@ -105,10 +117,15 @@ pub async fn update(Authenticated(user): Authenticated<User>, mut bulk_import: B
 
     if bulk_import.total_rows as usize <= INLINE_ROWS {
         bulk_import::commit(&mut bulk_import).await?;
-        return Ok(Redirect::to(format!("/dashboard/admin/imports/{}", bulk_import.id))
-            .with("status", "Import complete."));
+        return Ok(
+            Redirect::to(format!("/dashboard/admin/imports/{}", bulk_import.id)).with("status", "Import complete.")
+        );
     }
-    RunBulkImport { import_id: bulk_import.id }.dispatch().await?;
+    RunBulkImport {
+        import_id: bulk_import.id,
+    }
+    .dispatch()
+    .await?;
 
     Ok(Redirect::to(format!("/dashboard/admin/imports/{}", bulk_import.id))
         .with("status", "Import queued. This page updates as it runs."))
@@ -123,7 +140,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, bulk_import: BulkImp
 pub async fn template(Params(kind): Params<String>) -> laravel::Result<Download> {
     let kind = Kind::parse(&kind).ok_or_else(|| laravel::abort(404))?;
 
-    Ok(Download::new(format!("{}-template.csv", kind.as_str()), bulk_import::template(kind)))
+    Ok(Download::new(
+        format!("{}-template.csv", kind.as_str()),
+        bulk_import::template(kind),
+    ))
 }
 
 async fn importable_organizations(user: &User) -> laravel::Result<Vec<serde_json::Value>> {

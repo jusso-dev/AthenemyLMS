@@ -104,7 +104,9 @@ fn rsa_key(jwk: &Value) -> Result<PublicKey, String> {
 }
 
 fn decode_segment(segment: &str) -> Result<Value, String> {
-    let bytes = URL_SAFE_NO_PAD.decode(segment).map_err(|_| "a token segment isn't base64url")?;
+    let bytes = URL_SAFE_NO_PAD
+        .decode(segment)
+        .map_err(|_| "a token segment isn't base64url")?;
     serde_json::from_slice(&bytes).map_err(|_| "a token segment isn't JSON".to_owned())
 }
 

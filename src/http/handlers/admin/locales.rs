@@ -14,14 +14,20 @@ pub struct LocaleForm {
 }
 
 /// The user's own language; empty means "use my organisation's default".
-pub async fn update(Authenticated(mut user): Authenticated<User>, Valid(form): Valid<LocaleForm>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(mut user): Authenticated<User>,
+    Valid(form): Valid<LocaleForm>,
+) -> laravel::Result<Redirect> {
     let locale = form.locale.filter(|code| !code.is_empty());
     if let Some(code) = &locale
         && !i18n::is_supported(code)
     {
         laravel::validation::invalid!(locale => "Choose one of the listed languages.");
     }
-    update!(user { locale: locale.as_deref() }).await?;
+    update!(user {
+        locale: locale.as_deref()
+    })
+    .await?;
     let message = i18n::t(&i18n::resolve(&user).await?, "settings.language.saved", &[]);
 
     Ok(Redirect::back().with("status", message))
@@ -41,7 +47,10 @@ pub async fn organization_update(
         laravel::validation::invalid!(locale => "Choose one of the listed languages.");
     }
     let before = organization.default_locale.clone();
-    update!(organization { default_locale: locale.as_deref() }).await?;
+    update!(organization {
+        default_locale: locale.as_deref()
+    })
+    .await?;
     audit::log(
         Some(organization.id),
         Some(user.id),

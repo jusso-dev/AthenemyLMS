@@ -6,6 +6,7 @@ import { Curriculum, type OutlineSection } from '@/components/learning/curriculu
 import { Button, LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/misc';
+import { useT } from '@/i18n';
 import AppLayout from '@/layouts/app-layout';
 import PublicLayout from '@/layouts/public-layout';
 import { formatDateTime } from '@/lib/utils';
@@ -41,6 +42,7 @@ function formatBytes(bytes: number | null) {
 
 export default function LessonPlayer(props: Props) {
     const { course, access } = props;
+    const t = useT();
 
     if (access === 'preview') {
         return (
@@ -48,11 +50,11 @@ export default function LessonPlayer(props: Props) {
                 <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
                     <div className="mb-6 flex flex-col gap-3 rounded-lg border border-gold/50 bg-accent p-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="flex items-center gap-2 text-sm">
-                            <Eye className="h-4 w-4" aria-hidden="true" /> You're watching a free preview of{' '}
+                            <Eye className="h-4 w-4" aria-hidden="true" /> {t('learning.preview_of')}{' '}
                             <strong>{course.title}</strong>.
                         </p>
                         <LinkButton href={`/courses/${course.slug}`} size="sm">
-                            Enrol to unlock every lesson
+                            {t('learning.enrol_to_unlock')}
                         </LinkButton>
                     </div>
                     <LessonBody {...props} />
@@ -71,6 +73,7 @@ export default function LessonPlayer(props: Props) {
 function LessonBody({ course, lesson, sections, resources, previous, next, access, progress }: Props) {
     const learner = access === 'enrolled';
     const href = (id: number) => `/learn/${course.slug}/lessons/${id}`;
+    const t = useT();
 
     return (
         <>
@@ -95,12 +98,14 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                                 {lesson.title}
                             </h1>
                             {lesson.duration_minutes > 0 ? (
-                                <p className="mt-1 text-sm text-muted-foreground">{lesson.duration_minutes} min</p>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    {t('catalog.minutes', { minutes: lesson.duration_minutes })}
+                                </p>
                             ) : null}
                         </div>
                         {lesson.completed ? (
                             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Completed
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t('learning.completed')}
                             </span>
                         ) : null}
                     </header>
@@ -109,7 +114,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                         <Card>
                             <CardContent className="flex items-center gap-3 p-6 text-sm">
                                 <CalendarClock className="h-5 w-5 text-gold" aria-hidden="true" />
-                                This lesson opens {formatDateTime(lesson.available_from)}.
+                                {t('learning.opens_at', { date: formatDateTime(lesson.available_from) })}
                             </CardContent>
                         </Card>
                     ) : (
@@ -121,7 +126,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                                     dangerouslySetInnerHTML={{ __html: lesson.html }}
                                 />
                             ) : !lesson.video ? (
-                                <p className="text-muted-foreground">This lesson has no content yet.</p>
+                                <p className="text-muted-foreground">{t('learning.no_content')}</p>
                             ) : null}
                         </>
                     )}
@@ -129,7 +134,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                     {resources.length > 0 ? (
                         <section aria-labelledby="resources-heading" className="mt-8">
                             <h2 id="resources-heading" className="mb-3 font-semibold">
-                                Resources
+                                {t('learning.resources')}
                             </h2>
                             <ul className="flex flex-col gap-2">
                                 {resources.map((resource) => (
@@ -148,7 +153,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                                                 </span>
                                             ) : null}
                                             <Download className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                                            <span className="sr-only">(opens in a new tab)</span>
+                                            <span className="sr-only">{t('common.new_tab')}</span>
                                         </a>
                                     </li>
                                 ))}
@@ -172,19 +177,19 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                                         className="w-full sm:w-auto"
                                     >
                                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                        {processing ? 'Saving…' : 'Mark lesson complete'}
+                                        {processing ? t('common.saving') : t('learning.mark_complete')}
                                     </Button>
                                 )}
                             </Form>
                         ) : null}
                         <nav
-                            aria-label="Lesson navigation"
+                            aria-label={t('learning.lesson_navigation')}
                             className="flex flex-col gap-2 sm:flex-row sm:justify-between"
                         >
                             {previous ? (
                                 <NavLink
                                     href={href(previous.id)}
-                                    direction="Previous"
+                                    direction={t('learning.previous')}
                                     title={previous.title}
                                     icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
                                 />
@@ -194,27 +199,27 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                             {next ? (
                                 <NavLink
                                     href={href(next.id)}
-                                    direction="Next"
+                                    direction={t('learning.next')}
                                     title={next.title}
                                     icon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
                                     trailing
                                 />
                             ) : learner ? (
                                 <LinkButton href={`/learn/${course.slug}`} variant="outline">
-                                    Back to course home
+                                    {t('learning.back_to_course')}
                                 </LinkButton>
                             ) : null}
                         </nav>
                     </footer>
                 </article>
 
-                <aside aria-label="Course contents" className="lg:sticky lg:top-6 lg:self-start">
+                <aside aria-label={t('learning.contents')} className="lg:sticky lg:top-6 lg:self-start">
                     <Card>
                         <CardHeader className="pb-3">
-                            <CardTitle className="text-base">Course contents</CardTitle>
+                            <CardTitle className="text-base">{t('learning.contents')}</CardTitle>
                             {learner ? (
                                 <div className="flex items-center gap-2">
-                                    <Progress value={progress} label="Course progress" />
+                                    <Progress value={progress} label={t('learning.course_progress')} />
                                     <span className="text-xs text-muted-foreground tabular-nums">{progress}%</span>
                                 </div>
                             ) : null}

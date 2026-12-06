@@ -3,8 +3,8 @@
 //! and deep-linking responses with its own RSA key.
 
 use app::models::{
-    Assessment, AssessmentSubmission, Course, CourseSection, Enrollment, LtiLineItem, LtiLink, LtiTool, SubmissionStatus,
-    User,
+    Assessment, AssessmentSubmission, Course, CourseSection, Enrollment, LtiLineItem, LtiLink, LtiTool,
+    SubmissionStatus, User,
 };
 use app::support::jwt;
 use laravel::http::client;
@@ -21,7 +21,9 @@ struct MockTool {
 
 impl MockTool {
     fn new() -> Self {
-        Self { key: jwt::generate("tool-key").expect("tool key") }
+        Self {
+            key: jwt::generate("tool-key").expect("tool key"),
+        }
     }
 
     fn jwks(&self) -> Value {
@@ -52,7 +54,11 @@ async fn fixture() -> laravel::Result<Fixture> {
     let teacher = User::factory().instructor().create().await?;
     let learner = User::factory().create().await?;
     let course = create!(Course::factory().published() { instructor: &teacher }).await?;
-    create!(Enrollment { user_id: learner.id, course_id: course.id }).await?;
+    create!(Enrollment {
+        user_id: learner.id,
+        course_id: course.id
+    })
+    .await?;
     let tool = create!(LtiTool {
         name: "Mock Tool",
         client_id: CLIENT_ID,
@@ -66,7 +72,12 @@ async fn fixture() -> laravel::Result<Fixture> {
     })
     .await?;
 
-    Ok(Fixture { teacher, learner, course, tool })
+    Ok(Fixture {
+        teacher,
+        learner,
+        course,
+        tool,
+    })
 }
 
 fn query_param(url: &str, name: &str) -> String {
@@ -94,16 +105,27 @@ async fn the_platform_publishes_a_jwks_and_rotates_keys(app: Application) -> lar
     let kid = first.json()["keys"][0]["kid"].as_str().unwrap().to_owned();
     assert_eq!(first.json()["keys"][0]["alg"], "RS256");
 
-    app.post("/dashboard/admin/lti-keys").acting_as(&admin).await.assert_redirect();
+    app.post("/dashboard/admin/lti-keys")
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
 
     let rotated = app.get("/.well-known/jwks.json").await.json();
-    let kids: Vec<&str> = rotated["keys"].as_array().unwrap().iter().map(|key| key["kid"].as_str().unwrap()).collect();
+    let kids: Vec<&str> = rotated["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|key| key["kid"].as_str().unwrap())
+        .collect();
     assert_eq!(kids.len(), 2, "the retired key stays published for in-flight launches");
     assert!(kids.contains(&kid.as_str()));
     assert_ne!(kids[0], kid);
 
     let student = User::factory().create().await?;
-    app.post("/dashboard/admin/lti-keys").acting_as(&student).await.assert_forbidden();
+    app.post("/dashboard/admin/lti-keys")
+        .acting_as(&student)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }
@@ -113,7 +135,10 @@ async fn admins_register_tools_with_validation(app: Application) -> laravel::Res
     let admin = User::factory().admin().create().await?;
     let student = User::factory().create().await?;
 
-    app.get("/dashboard/admin/lti-tools").acting_as(&student).await.assert_forbidden();
+    app.get("/dashboard/admin/lti-tools")
+        .acting_as(&student)
+        .await
+        .assert_forbidden();
     app.post("/dashboard/admin/lti-tools")
         .acting_as(&admin)
         .form([("name", "Bad"), ("client_id", "x"), ("issuer", "not a url")])
@@ -136,7 +161,11 @@ async fn admins_register_tools_with_validation(app: Application) -> laravel::Res
         .await
         .assert_redirect();
 
-    let tool = LtiTool::query().filter(LtiTool::client_id.eq("quiz-engine")).first().await?.unwrap();
+    let tool = LtiTool::query()
+        .filter(LtiTool::client_id.eq("quiz-engine"))
+        .first()
+        .await?
+        .unwrap();
     assert!(tool.offers("ags") && tool.offers("nrps") && !tool.offers("deep_linking"));
 
     Ok(())
@@ -156,7 +185,11 @@ async fn a_learner_launch_completes_oidc_with_a_signed_id_token(app: Application
         ])
         .await
         .assert_redirect();
-    let link = LtiLink::query().filter(LtiLink::course_id.eq(f.course.id)).first().await?.unwrap();
+    let link = LtiLink::query()
+        .filter(LtiLink::course_id.eq(f.course.id))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(link.section_id, Some(section.id));
 
     let outsider = User::factory().create().await?;
@@ -188,10 +221,16 @@ async fn a_learner_launch_completes_oidc_with_a_signed_id_token(app: Application
         .await
         .assert_status(400);
 
-    let response = app.get(authorize("n1", "https://tool.test/launch")).acting_as(&f.learner).await;
+    let response = app
+        .get(authorize("n1", "https://tool.test/launch"))
+        .acting_as(&f.learner)
+        .await;
     response.assert_ok();
     let html = response.text().to_string();
-    assert!(html.contains("action=\"https://tool.test/launch\"") || html.contains("action=\"https:&#x2f;&#x2f;tool.test&#x2f;launch\""));
+    assert!(
+        html.contains("action=\"https://tool.test/launch\"")
+            || html.contains("action=\"https:&#x2f;&#x2f;tool.test&#x2f;launch\"")
+    );
     assert_eq!(hidden_field(&html, "state"), "s1");
 
     let platform_jwks = app.get("/.well-known/jwks.json").await.json();
@@ -199,11 +238,25 @@ async fn a_learner_launch_completes_oidc_with_a_signed_id_token(app: Application
     assert_eq!(claims["aud"], CLIENT_ID);
     assert_eq!(claims["nonce"], "n1");
     assert_eq!(claims["sub"], f.learner.id.to_string());
-    assert_eq!(claims["https://purl.imsglobal.org/spec/lti/claim/message_type"], "LtiResourceLinkRequest");
-    assert_eq!(claims["https://purl.imsglobal.org/spec/lti/claim/resource_link"]["id"], link.resource_link_id);
-    assert!(claims["https://purl.imsglobal.org/spec/lti/claim/roles"][0].as_str().unwrap().ends_with("#Learner"));
+    assert_eq!(
+        claims["https://purl.imsglobal.org/spec/lti/claim/message_type"],
+        "LtiResourceLinkRequest"
+    );
+    assert_eq!(
+        claims["https://purl.imsglobal.org/spec/lti/claim/resource_link"]["id"],
+        link.resource_link_id
+    );
+    assert!(
+        claims["https://purl.imsglobal.org/spec/lti/claim/roles"][0]
+            .as_str()
+            .unwrap()
+            .ends_with("#Learner")
+    );
     assert!(claims["https://purl.imsglobal.org/spec/lti-ags/claim/endpoint"]["lineitem"].is_string());
-    assert!(claims["https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice"]["context_memberships_url"].is_string());
+    assert!(
+        claims["https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice"]["context_memberships_url"]
+            .is_string()
+    );
 
     app.get(authorize("n2", "https://tool.test/launch"))
         .acting_as(&f.learner)
@@ -230,7 +283,10 @@ async fn tools_post_scores_into_the_gradebook_and_read_the_roster(app: Applicati
     app.post("/lti/token")
         .form([
             ("grant_type", "client_credentials"),
-            ("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"),
+            (
+                "client_assertion_type",
+                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            ),
             ("client_assertion", &mock.assertion("https://wrong.test/token")),
             ("scope", app::actions::lti::SCOPE_SCORE),
         ])
@@ -242,7 +298,10 @@ async fn tools_post_scores_into_the_gradebook_and_read_the_roster(app: Applicati
         .post("/lti/token")
         .form([
             ("grant_type", "client_credentials"),
-            ("client_assertion_type", "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"),
+            (
+                "client_assertion_type",
+                "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            ),
             ("client_assertion", &mock.assertion(&token_url)),
             (
                 "scope",
@@ -260,7 +319,9 @@ async fn tools_post_scores_into_the_gradebook_and_read_the_roster(app: Applicati
     let access = token.json()["access_token"].as_str().unwrap().to_owned();
     http.assert_sent(|request| request.url() == TOOL_JWKS);
 
-    app.get(format!("/lti/ags/{}/lineitems", f.course.id)).await.assert_unauthorized();
+    app.get(format!("/lti/ags/{}/lineitems", f.course.id))
+        .await
+        .assert_unauthorized();
 
     let other_course = Course::factory().create().await?;
     app.get(format!("/lti/nrps/{}/memberships", other_course.id))
@@ -268,11 +329,22 @@ async fn tools_post_scores_into_the_gradebook_and_read_the_roster(app: Applicati
         .await
         .assert_not_found();
 
-    let roster = app.get(format!("/lti/nrps/{}/memberships", f.course.id)).token(&access).await;
+    let roster = app
+        .get(format!("/lti/nrps/{}/memberships", f.course.id))
+        .token(&access)
+        .await;
     roster.assert_ok();
     let members = roster.json()["members"].as_array().unwrap().clone();
-    assert!(members.iter().any(|member| member["user_id"] == f.learner.id.to_string()));
-    assert!(members.iter().any(|member| member["roles"][0].as_str().unwrap().ends_with("#Instructor")));
+    assert!(
+        members
+            .iter()
+            .any(|member| member["user_id"].as_str() == Some(f.learner.id.to_string().as_str()))
+    );
+    assert!(
+        members
+            .iter()
+            .any(|member| member["roles"][0].as_str().unwrap().ends_with("#Instructor"))
+    );
 
     let created = app
         .post(format!("/lti/ags/{}/lineitems", f.course.id))
@@ -281,7 +353,11 @@ async fn tools_post_scores_into_the_gradebook_and_read_the_roster(app: Applicati
         .await;
     created.assert_created();
     let item_url = created.json()["id"].as_str().unwrap().to_owned();
-    let item = LtiLineItem::query().filter(LtiLineItem::course_id.eq(f.course.id)).first().await?.unwrap();
+    let item = LtiLineItem::query()
+        .filter(LtiLineItem::course_id.eq(f.course.id))
+        .first()
+        .await?
+        .unwrap();
     assert!(item_url.ends_with(&format!("/lineitems/{}", item.id)));
 
     app.post(format!("/lti/ags/{}/lineitems/{}/scores", f.course.id, item.id))
@@ -306,7 +382,10 @@ async fn tools_post_scores_into_the_gradebook_and_read_the_roster(app: Applicati
         .expect("score lands in the gradebook");
     assert_eq!(submission.score, 75);
     assert_eq!(submission.status, SubmissionStatus::Graded);
-    assert_eq!(Assessment::find_or_fail(item.assessment_id).await?.course_id, f.course.id);
+    assert_eq!(
+        Assessment::find_or_fail(item.assessment_id).await?.course_id,
+        f.course.id
+    );
 
     let results = app
         .get(format!("/lti/ags/{}/lineitems/{}/results", f.course.id, item.id))
@@ -353,7 +432,10 @@ async fn deep_linking_creates_activities_from_the_tools_signed_response(app: App
     let request = jwt::verify(&hidden_field(&form.text(), "id_token"), &platform_jwks).unwrap();
     let settings = &request["https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings"];
     let return_url = settings["deep_link_return_url"].as_str().unwrap().to_owned();
-    assert_eq!(request["https://purl.imsglobal.org/spec/lti/claim/message_type"], "LtiDeepLinkingRequest");
+    assert_eq!(
+        request["https://purl.imsglobal.org/spec/lti/claim/message_type"],
+        "LtiDeepLinkingRequest"
+    );
 
     let now = laravel::now().timestamp().as_second();
     let response_jwt = mock.sign(json!({
@@ -385,10 +467,19 @@ async fn deep_linking_creates_activities_from_the_tools_signed_response(app: App
         .await
         .assert_redirect_to(format!("/dashboard/courses/{}/lti", f.course.slug));
 
-    let link = LtiLink::query().filter(LtiLink::course_id.eq(f.course.id)).first().await?.unwrap();
+    let link = LtiLink::query()
+        .filter(LtiLink::course_id.eq(f.course.id))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(link.title, "Chapter 1 quiz");
     assert_eq!(link.url.as_deref(), Some("https://tool.test/launch/quiz-1"));
-    assert!(LtiLineItem::query().filter(LtiLineItem::lti_link_id.eq(link.id)).exists().await?);
+    assert!(
+        LtiLineItem::query()
+            .filter(LtiLineItem::lti_link_id.eq(link.id))
+            .exists()
+            .await?
+    );
 
     Ok(())
 }

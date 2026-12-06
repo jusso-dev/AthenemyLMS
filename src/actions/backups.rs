@@ -104,13 +104,13 @@ pub struct ResourceData {
     pub file_size: Option<i64>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct AssessmentData {
     pub key: String,
     pub section_key: Option<String>,
     pub title: String,
     pub description: Option<String>,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default = "quiz")]
     pub kind: AssessmentType,
     #[serde(default)]
     pub passing_score: i32,
@@ -134,12 +134,6 @@ pub struct QuestionData {
     pub explanation: Option<String>,
     #[serde(default = "one")]
     pub points: i32,
-}
-
-impl Default for AssessmentType {
-    fn default() -> Self {
-        Self::Quiz
-    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -209,7 +203,7 @@ pub struct Report {
 
 pub enum Target {
     NewCourse { organization_id: Option<i64> },
-    Merge(Course),
+    Merge(Box<Course>),
 }
 
 /// Runs a queued backup or restore job.
@@ -219,7 +213,11 @@ pub async fn process(mut backup: CourseBackup) -> laravel::Result<()> {
     match backup.kind.as_str() {
         "backup" => {
             let course = Course::find_or_fail(backup.course_id.ok_or_else(|| laravel::abort(422))?).await?;
-            let path = format!("backups/{}-{}.zip", course.slug, laravel::str::random(12).to_lowercase());
+            let path = format!(
+                "backups/{}-{}.zip",
+                course.slug,
+                laravel::str::random(12).to_lowercase()
+            );
             let (bytes, counts) = build(&course, backup.include_user_data).await?;
             storage::disk(&private())?.put(&path, bytes.clone()).await?;
             update!(backup {
@@ -241,10 +239,12 @@ pub async fn process(mut backup: CourseBackup) -> laravel::Result<()> {
         }
         "restore" | "moodle" => {
             let path = backup.storage_path.clone().ok_or_else(|| laravel::abort(422))?;
-            let bytes = storage::disk(&private())?.get_with_limit(&path, MAX_ARCHIVE_BYTES).await?;
+            let bytes = storage::disk(&private())?
+                .get_with_limit(&path, MAX_ARCHIVE_BYTES)
+                .await?;
             let actor = User::find_or_fail(backup.user_id).await?;
             let target = match backup.course_id {
-                Some(id) => Target::Merge(Course::find_or_fail(id).await?),
+                Some(id) => Target::Merge(Box::new(Course::find_or_fail(id).await?)),
                 None => Target::NewCourse {
                     organization_id: backup.report["organization_id"].as_i64(),
                 },
@@ -401,7 +401,10 @@ pub async fn build(course: &Course, include_user_data: bool) -> laravel::Result<
 
     let mut counts = HashMap::new();
     counts.insert("sections".into(), data.sections.len());
-    counts.insert("lessons".into(), data.sections.iter().map(|section| section.lessons.len()).sum());
+    counts.insert(
+        "lessons".into(),
+        data.sections.iter().map(|section| section.lessons.len()).sum(),
+    );
     counts.insert("assessments".into(), data.assessments.len());
     counts.insert("files".into(), files.len());
     if let Some(user_data) = &user_data {
@@ -424,10 +427,25 @@ pub async fn build(course: &Course, include_user_data: bool) -> laravel::Result<
             zip.start_file(name, options).map_err(|error| error.to_string())?;
             zip.write_all(contents).map_err(|error| error.to_string())
         };
-        add("manifest.json", serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?.as_bytes())?;
-        add("course.json", serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?.as_bytes())?;
+        add(
+            "manifest.json",
+            serde_json::to_string_pretty(&manifest)
+                .map_err(|e| e.to_string())?
+                .as_bytes(),
+        )?;
+        add(
+            "course.json",
+            serde_json::to_string_pretty(&data)
+                .map_err(|e| e.to_string())?
+                .as_bytes(),
+        )?;
         if let Some(user_data) = &user_data {
-            add("userdata.json", serde_json::to_string_pretty(user_data).map_err(|e| e.to_string())?.as_bytes())?;
+            add(
+                "userdata.json",
+                serde_json::to_string_pretty(user_data)
+                    .map_err(|e| e.to_string())?
+                    .as_bytes(),
+            )?;
         }
         for (name, contents) in &files {
             add(name, contents)?;
@@ -440,7 +458,11 @@ pub async fn build(course: &Course, include_user_data: bool) -> laravel::Result<
     Ok((bytes, counts))
 }
 
-async fn collect_user_data(course: &Course, sections: &[CourseSection], assessments: &[Assessment]) -> laravel::Result<UserData> {
+async fn collect_user_data(
+    course: &Course,
+    sections: &[CourseSection],
+    assessments: &[Assessment],
+) -> laravel::Result<UserData> {
     let enrollments = Enrollment::query()
         .filter(Enrollment::course_id.eq(course.id))
         .with(Enrollment::user)
@@ -451,7 +473,10 @@ async fn collect_user_data(course: &Course, sections: &[CourseSection], assessme
     let mut data = UserData::default();
     for enrollment in &enrollments {
         emails.insert(enrollment.user_id, enrollment.user.email.clone());
-        data.users.push(UserRecord { email: enrollment.user.email.clone(), name: enrollment.user.name.clone() });
+        data.users.push(UserRecord {
+            email: enrollment.user.email.clone(),
+            name: enrollment.user.name.clone(),
+        });
         data.enrollments.push(EnrollmentRecord {
             email: enrollment.user.email.clone(),
             status: enrollment.status,
@@ -461,7 +486,10 @@ async fn collect_user_data(course: &Course, sections: &[CourseSection], assessme
         });
     }
 
-    let lesson_ids: Vec<i64> = sections.iter().flat_map(|section| section.lessons.iter().map(|lesson| lesson.id)).collect();
+    let lesson_ids: Vec<i64> = sections
+        .iter()
+        .flat_map(|section| section.lessons.iter().map(|lesson| lesson.id))
+        .collect();
     for progress in LessonProgress::query()
         .filter(LessonProgress::lesson_id.is_in(lesson_ids))
         .filter(LessonProgress::user_id.is_in(emails.keys().copied().collect::<Vec<_>>()))
@@ -507,8 +535,12 @@ async fn collect_user_data(course: &Course, sections: &[CourseSection], assessme
 /// Reads an Athenemy backup and restores it; `with_user_data` also restores learner records.
 pub async fn restore(bytes: &[u8], actor: &User, target: Target, with_user_data: bool) -> laravel::Result<Report> {
     let archive = read_archive(bytes.to_vec()).await?;
-    let manifest: Manifest = serde_json::from_slice(archive.get("manifest.json").ok_or_else(|| invalid("manifest.json is missing"))?)
-        .map_err(|_| invalid("manifest.json is unreadable"))?;
+    let manifest: Manifest = serde_json::from_slice(
+        archive
+            .get("manifest.json")
+            .ok_or_else(|| invalid("manifest.json is missing"))?,
+    )
+    .map_err(|_| invalid("manifest.json is unreadable"))?;
     if manifest.format != FORMAT {
         return Err(invalid("this isn't an Athenemy course backup"));
     }
@@ -518,8 +550,12 @@ pub async fn restore(bytes: &[u8], actor: &User, target: Target, with_user_data:
             manifest.version
         )));
     }
-    let data: CourseData = serde_json::from_slice(archive.get("course.json").ok_or_else(|| invalid("course.json is missing"))?)
-        .map_err(|error| invalid(&format!("course.json is unreadable: {error}")))?;
+    let data: CourseData = serde_json::from_slice(
+        archive
+            .get("course.json")
+            .ok_or_else(|| invalid("course.json is missing"))?,
+    )
+    .map_err(|error| invalid(&format!("course.json is unreadable: {error}")))?;
     let user_data: Option<UserData> = match (with_user_data, archive.get("userdata.json")) {
         (true, Some(bytes)) => Some(serde_json::from_slice(bytes).map_err(|_| invalid("userdata.json is unreadable"))?),
         _ => None,
@@ -538,18 +574,29 @@ pub async fn apply(
 ) -> laravel::Result<Report> {
     let mut report = Report::default();
     let course = match target {
-        Target::Merge(course) => course,
+        Target::Merge(course) => *course,
         Target::NewCourse { organization_id } => {
             let title: String = data.title.trim().chars().take(255).collect();
             let slug = authoring::unique_course_slug(&authoring::slugify(&data.slug, "course")).await?;
             let short_name = match &data.short_name {
-                Some(short_name) if !Course::query().filter(Course::short_name.eq(short_name.as_str())).exists().await? => Some(short_name.clone()),
+                Some(short_name)
+                    if !Course::query()
+                        .filter(Course::short_name.eq(short_name.as_str()))
+                        .exists()
+                        .await? =>
+                {
+                    Some(short_name.clone())
+                }
                 _ => None,
             };
             create!(Course {
                 instructor_id: actor.id,
                 organization_id,
-                title: if title.chars().count() < 3 { "Restored course".to_owned() } else { title },
+                title: if title.chars().count() < 3 {
+                    "Restored course".to_owned()
+                } else {
+                    title
+                },
                 short_name,
                 slug,
                 subtitle: data.subtitle.clone(),
@@ -588,8 +635,12 @@ pub async fn apply(
         report.sections += 1;
 
         for (position, lesson) in section.lessons.iter().enumerate() {
-            let slug = authoring::unique_lesson_slug(created.id, &authoring::slugify(&lesson.slug, "lesson"), None).await?;
-            let video_url = lesson.video_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
+            let slug =
+                authoring::unique_lesson_slug(created.id, &authoring::slugify(&lesson.slug, "lesson"), None).await?;
+            let video_url = lesson
+                .video_url
+                .as_deref()
+                .filter(|url| url.starts_with("https://") || url.starts_with("http://"));
             let video_provider = video_url.and_then(media::video_provider);
             let created_lesson = create!(Lesson {
                 section_id: created.id,
@@ -617,7 +668,10 @@ pub async fn apply(
     for (position, assessment) in data.assessments.iter().enumerate() {
         let created = create!(Assessment {
             course_id: course.id,
-            section_id: assessment.section_key.as_ref().and_then(|key| section_ids.get(key).copied()),
+            section_id: assessment
+                .section_key
+                .as_ref()
+                .and_then(|key| section_ids.get(key).copied()),
             title: truncate(&assessment.title),
             description: assessment.description.clone(),
             kind: assessment.kind,
@@ -663,10 +717,18 @@ async fn restore_resource(
 ) -> laravel::Result<()> {
     if let Some(name) = &resource.file {
         let Some(contents) = files.get(&format!("files/{name}")) else {
-            report.skipped.push(format!("Resource \"{}\": its file is missing from the archive.", resource.title));
+            report.skipped.push(format!(
+                "Resource \"{}\": its file is missing from the archive.",
+                resource.title
+            ));
             return Ok(());
         };
-        let key = format!("courses/{}/resources/{}-{}", course.id, laravel::str::random(12).to_lowercase(), file_name(name));
+        let key = format!(
+            "courses/{}/resources/{}-{}",
+            course.id,
+            laravel::str::random(12).to_lowercase(),
+            file_name(name)
+        );
         media::disk()?.put(&key, contents.clone()).await?;
         let mut created = create!(LessonResource {
             lesson_id: lesson.id,
@@ -683,7 +745,11 @@ async fn restore_resource(
         return Ok(());
     }
 
-    match resource.file_url.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://")) {
+    match resource
+        .file_url
+        .as_deref()
+        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
+    {
         Some(url) => {
             create!(LessonResource {
                 lesson_id: lesson.id,
@@ -694,7 +760,9 @@ async fn restore_resource(
             })
             .await?;
         }
-        None => report.skipped.push(format!("Resource \"{}\": no file or safe link.", resource.title)),
+        None => report
+            .skipped
+            .push(format!("Resource \"{}\": no file or safe link.", resource.title)),
     }
 
     Ok(())
@@ -746,12 +814,17 @@ async fn restore_user_data(
         })
         .await?;
         let id = enrollment.id;
-        db::query!("UPDATE enrollments SET created_at = {created_at} WHERE id = {id}").update().await?;
+        db::query!("UPDATE enrollments SET created_at = {created_at} WHERE id = {id}")
+            .update()
+            .await?;
         report.enrollments += 1;
     }
 
     for record in &data.progress {
-        let (Some(&user_id), Some(&lesson_id)) = (users.get(&record.email.trim().to_lowercase()), lesson_ids.get(&record.lesson_key)) else {
+        let (Some(&user_id), Some(&lesson_id)) = (
+            users.get(&record.email.trim().to_lowercase()),
+            lesson_ids.get(&record.lesson_key),
+        ) else {
             continue;
         };
         let completed_at = record.completed_at;
@@ -766,9 +839,10 @@ async fn restore_user_data(
     }
 
     for record in &data.submissions {
-        let (Some(&user_id), Some(&assessment_id)) =
-            (users.get(&record.email.trim().to_lowercase()), assessment_ids.get(&record.assessment_key))
-        else {
+        let (Some(&user_id), Some(&assessment_id)) = (
+            users.get(&record.email.trim().to_lowercase()),
+            assessment_ids.get(&record.assessment_key),
+        ) else {
             continue;
         };
         create!(AssessmentSubmission {
@@ -806,7 +880,10 @@ fn read_zip<R: Read + Seek>(reader: R) -> Result<HashMap<String, Vec<u8>>, Strin
         if entry.is_dir() {
             continue;
         }
-        let Some(name) = entry.enclosed_name().map(|path| path.to_string_lossy().replace('\\', "/")) else {
+        let Some(name) = entry
+            .enclosed_name()
+            .map(|path| path.to_string_lossy().replace('\\', "/"))
+        else {
             return Err("the archive contains an unsafe path".into());
         };
         total += entry.size();
@@ -830,9 +907,22 @@ fn file_name(path: &str) -> String {
     let name = path.rsplit('/').next().unwrap_or("file");
     let cleaned: String = name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect();
-    cleaned.chars().rev().take(80).collect::<String>().chars().rev().collect()
+    cleaned
+        .chars()
+        .rev()
+        .take(80)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect()
 }
 
 fn truncate(text: &str) -> String {
@@ -854,6 +944,10 @@ fn topics() -> String {
 
 fn yes() -> bool {
     true
+}
+
+fn quiz() -> AssessmentType {
+    AssessmentType::Quiz
 }
 
 fn one() -> i32 {

@@ -61,10 +61,15 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     ))
 }
 
-pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<ToolForm>) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<ToolForm>,
+) -> laravel::Result<Redirect> {
     match form.organization_id {
         Some(organization_id) => {
-            OrganizationPolicy::capable(&user, organization_id, "lti.manage").await?.authorize()?;
+            OrganizationPolicy::capable(&user, organization_id, "lti.manage")
+                .await?
+                .authorize()?;
         }
         None => laravel::abort_unless(user.is_admin(), 403)?,
     }
@@ -99,11 +104,21 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
 pub async fn destroy(Authenticated(user): Authenticated<User>, lti_tool: LtiTool) -> laravel::Result<Redirect> {
     match lti_tool.organization_id {
         Some(organization_id) => {
-            OrganizationPolicy::capable(&user, organization_id, "lti.manage").await?.authorize()?;
+            OrganizationPolicy::capable(&user, organization_id, "lti.manage")
+                .await?
+                .authorize()?;
         }
         None => laravel::abort_unless(user.is_admin(), 404)?,
     }
-    audit::log(lti_tool.organization_id, Some(user.id), "lti.tool_removed", "lti_tool", lti_tool.id, json!({ "name": lti_tool.name })).await?;
+    audit::log(
+        lti_tool.organization_id,
+        Some(user.id),
+        "lti.tool_removed",
+        "lti_tool",
+        lti_tool.id,
+        json!({ "name": lti_tool.name }),
+    )
+    .await?;
     lti_tool.delete().await?;
 
     Ok(Redirect::to("/dashboard/admin/lti-tools").with("status", "External tool removed."))

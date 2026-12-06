@@ -38,7 +38,13 @@ async fn the_log_viewer_merges_events_audit_and_requests_with_filters(app: Appli
     audit::log(None, Some(admin.id), "user.suspended", "user", learner.id, json!({})).await?;
 
     app.get("/dashboard").acting_as(&learner).await.assert_ok();
-    assert!(RequestLog::query().filter(RequestLog::user_id.eq(learner.id)).exists().await?, "requests are logged");
+    assert!(
+        RequestLog::query()
+            .filter(RequestLog::user_id.eq(learner.id))
+            .exists()
+            .await?,
+        "requests are logged"
+    );
 
     app.get("/dashboard/admin/logs")
         .acting_as(&admin)
@@ -79,7 +85,11 @@ async fn participation_and_active_users_reports(app: Application) -> laravel::Re
     let teacher = User::factory().instructor().create().await?;
     let learner = User::factory().create().await?;
     let course = create!(Course::factory() { instructor: &teacher }).await?;
-    create!(Enrollment { user_id: learner.id, course_id: course.id }).await?;
+    create!(Enrollment {
+        user_id: learner.id,
+        course_id: course.id
+    })
+    .await?;
     events::record(NewEvent {
         kind: "lesson.completed",
         organization_id: None,
@@ -116,7 +126,15 @@ async fn participation_and_active_users_reports(app: Application) -> laravel::Re
 #[laravel::test]
 async fn config_changes_and_health_render(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
-    audit::log(None, Some(admin.id), "user.role_changed", "user", admin.id, json!({ "role": "admin" })).await?;
+    audit::log(
+        None,
+        Some(admin.id),
+        "user.role_changed",
+        "user",
+        admin.id,
+        json!({ "role": "admin" }),
+    )
+    .await?;
     audit::log(None, Some(admin.id), "course.backup_requested", "course", 1, json!({})).await?;
 
     app.get("/dashboard/admin/reports/config-changes")
@@ -169,8 +187,18 @@ async fn the_timeline_lists_upcoming_and_overdue_work(app: Application) -> larav
         due_at: (laravel::now() + 20.days()).timestamp(),
     })
     .await?;
-    create!(Assessment { course_id: course.id, title: "Essay", closes_at: (laravel::now() + 3.days()).timestamp() }).await?;
-    create!(Assessment { course_id: course.id, title: "Missed quiz", closes_at: (laravel::now() - 2.days()).timestamp() }).await?;
+    create!(Assessment {
+        course_id: course.id,
+        title: "Essay",
+        closes_at: (laravel::now() + 3.days()).timestamp()
+    })
+    .await?;
+    create!(Assessment {
+        course_id: course.id,
+        title: "Missed quiz",
+        closes_at: (laravel::now() - 2.days()).timestamp()
+    })
+    .await?;
     create!(LiveSession {
         course_id: course.id,
         title: "Office hours",

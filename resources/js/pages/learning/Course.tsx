@@ -1,4 +1,4 @@
-import { Award, CheckCircle2, ClipboardList, PlayCircle } from 'lucide-react';
+import { Award, CheckCircle2, ClipboardList, ExternalLink, PlayCircle } from 'lucide-react';
 
 import { Curriculum, type OutlineSection } from '@/components/learning/curriculum';
 import { type Completion, RemainingWork } from '@/components/learning/remaining-work';
@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, PageHeader, Progress } from '@/components/ui/misc';
+import { useT } from '@/i18n';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ interface Props {
     completion: Completion;
     assessments: AssessmentItem[];
     certificate: string | null;
+    external_tools?: number;
 }
 
 export default function LearnCourse({
@@ -38,21 +40,27 @@ export default function LearnCourse({
     completion,
     assessments,
     certificate,
+    external_tools = 0,
 }: Props) {
     const completed = enrollment.status === 'completed';
     const started = completion.completed_lessons > 0;
+    const t = useT();
 
     return (
         <AppLayout title={course.title}>
             <PageHeader
-                eyebrow="Course"
+                eyebrow={t('learning.course')}
                 title={course.title}
                 description={course.subtitle ?? undefined}
                 actions={
                     next_lesson ? (
                         <LinkButton href={`/learn/${course.slug}/lessons/${next_lesson}`}>
                             <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                            {completed ? 'Review lessons' : started ? 'Continue lesson' : 'Start course'}
+                            {completed
+                                ? t('learning.review_lessons')
+                                : started
+                                  ? t('learning.continue_lesson')
+                                  : t('learning.start_course')}
                         </LinkButton>
                     ) : null
                 }
@@ -64,18 +72,23 @@ export default function LearnCourse({
                         <p className="flex items-center gap-2 font-medium">
                             {completed ? (
                                 <>
-                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Course
-                                    complete
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />{' '}
+                                    {t('learning.course_complete')}
                                 </>
                             ) : (
-                                'Your progress'
+                                t('learning.your_progress')
                             )}
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            {completion.completed_lessons} of {completion.total_lessons} lessons complete
-                            {enrollment.due_at && !completed ? ` · due ${formatDate(enrollment.due_at)}` : ''}
+                            {t('learning.lessons_complete', {
+                                done: completion.completed_lessons,
+                                total: completion.total_lessons,
+                            })}
+                            {enrollment.due_at && !completed
+                                ? ` · ${t('learning.due', { date: formatDate(enrollment.due_at) })}`
+                                : ''}
                             {completed && enrollment.completed_at
-                                ? ` · finished ${formatDate(enrollment.completed_at)}`
+                                ? ` · ${t('learning.finished', { date: formatDate(enrollment.completed_at) })}`
                                 : ''}
                         </p>
                         <p>
@@ -83,7 +96,7 @@ export default function LearnCourse({
                         </p>
                     </div>
                     <div className="w-full sm:max-w-xs">
-                        <Progress value={progress} label="Course progress" />
+                        <Progress value={progress} label={t('learning.course_progress')} />
                         <p className="mt-1.5 text-right text-xs font-medium text-muted-foreground tabular-nums">
                             {progress}%
                         </p>
@@ -96,12 +109,12 @@ export default function LearnCourse({
                     <div className="flex items-center gap-3">
                         <Award className="h-8 w-8 text-gold" aria-hidden="true" />
                         <div>
-                            <p className="font-semibold">Your certificate is ready</p>
+                            <p className="font-semibold">{t('learning.certificate_ready')}</p>
                             <p className="font-mono text-xs text-muted-foreground">{certificate}</p>
                         </div>
                     </div>
                     <LinkButton href={`/learn/${course.slug}/certificate`} variant="gold">
-                        View certificate
+                        {t('learning.view_certificate')}
                     </LinkButton>
                 </div>
             ) : null}
@@ -109,14 +122,14 @@ export default function LearnCourse({
             <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Lessons</CardTitle>
+                        <CardTitle>{t('learning.lessons')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         {sections.length === 0 ? (
                             <EmptyState
                                 icon={<PlayCircle className="h-8 w-8" />}
-                                title="No lessons yet"
-                                description="Your instructor hasn't added lessons yet."
+                                title={t('learning.no_lessons')}
+                                description={t('learning.no_lessons_description')}
                             />
                         ) : (
                             <Curriculum sections={sections} courseSlug={course.slug} mode="learner" />
@@ -128,12 +141,12 @@ export default function LearnCourse({
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <ClipboardList className="h-4 w-4" aria-hidden="true" /> Assessments
+                                <ClipboardList className="h-4 w-4" aria-hidden="true" /> {t('learning.assessments')}
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
                             {assessments.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">This course has no assessments.</p>
+                                <p className="text-sm text-muted-foreground">{t('learning.no_assessments')}</p>
                             ) : (
                                 <ul className="flex flex-col gap-2">
                                     {assessments.map((assessment) => (
@@ -141,17 +154,17 @@ export default function LearnCourse({
                                             <div className="flex items-start justify-between gap-2">
                                                 <span className="font-medium">{assessment.title}</span>
                                                 {assessment.passed ? (
-                                                    <Badge variant="success">Passed</Badge>
+                                                    <Badge variant="success">{t('learning.passed')}</Badge>
                                                 ) : assessment.required ? (
-                                                    <Badge variant="warning">Required</Badge>
+                                                    <Badge variant="warning">{t('learning.required')}</Badge>
                                                 ) : (
-                                                    <Badge variant="secondary">Optional</Badge>
+                                                    <Badge variant="secondary">{t('learning.optional')}</Badge>
                                                 )}
                                             </div>
                                             <p className="mt-1 text-xs text-muted-foreground capitalize">
-                                                {assessment.kind}
+                                                {t(`learning.kinds.${assessment.kind}`)}
                                                 {assessment.closes_at
-                                                    ? ` · closes ${formatDate(assessment.closes_at)}`
+                                                    ? ` · ${t('learning.closes', { date: formatDate(assessment.closes_at) })}`
                                                     : ''}
                                             </p>
                                             <LinkButton
@@ -159,9 +172,9 @@ export default function LearnCourse({
                                                 variant="link"
                                                 size="sm"
                                                 className="mt-1 h-auto"
-                                                aria-label={`${assessment.passed ? 'Review' : 'Open'} ${assessment.title}`}
+                                                aria-label={`${assessment.passed ? t('learning.review') : t('learning.open')} ${assessment.title}`}
                                             >
-                                                {assessment.passed ? 'Review' : 'Open'}
+                                                {assessment.passed ? t('learning.review') : t('learning.open')}
                                             </LinkButton>
                                         </li>
                                     ))}
@@ -170,17 +183,31 @@ export default function LearnCourse({
                         </CardContent>
                     </Card>
 
+                    {external_tools > 0 ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <ExternalLink className="h-4 w-4" aria-hidden="true" />{' '}
+                                    {t('learning.external_tools')}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <LinkButton href={`/learn/${course.slug}/tools`} variant="outline" size="sm">
+                                    {t('learning.open_external_tools', { count: external_tools })}
+                                </LinkButton>
+                            </CardContent>
+                        </Card>
+                    ) : null}
+
                     {course.certificates_enabled && !certificate ? (
                         <Card>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
-                                    <Award className="h-4 w-4" aria-hidden="true" /> Certificate
+                                    <Award className="h-4 w-4" aria-hidden="true" /> {t('learning.certificate')}
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
-                                <p className="text-sm text-muted-foreground">
-                                    Complete every lesson and required assessment to earn your certificate.
-                                </p>
+                                <p className="text-sm text-muted-foreground">{t('learning.certificate_hint')}</p>
                             </CardContent>
                         </Card>
                     ) : null}

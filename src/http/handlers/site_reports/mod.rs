@@ -4,8 +4,8 @@ use laravel::time::civil;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::actions::{audit, site_reports};
 use crate::actions::site_reports::{LogFilters, Source};
+use crate::actions::{audit, site_reports};
 use crate::models::{AdminPolicy, Course, CoursePolicy, User};
 
 #[laravel::query]
@@ -34,7 +34,11 @@ pub async fn logs(Authenticated(user): Authenticated<User>, Query(query): Query<
     let from = if query.live {
         Some((laravel::now() - 5.minutes()).timestamp())
     } else {
-        query.from.map(|date| date.in_tz("UTC")).transpose()?.map(|zoned| zoned.timestamp())
+        query
+            .from
+            .map(|date| date.in_tz("UTC"))
+            .transpose()?
+            .map(|zoned| zoned.timestamp())
     };
     let to = query
         .to
@@ -70,11 +74,17 @@ pub struct ActiveUsersQuery {
     days: i64,
 }
 
-pub async fn active_users(Authenticated(user): Authenticated<User>, Query(query): Query<ActiveUsersQuery>) -> laravel::Result<Page> {
+pub async fn active_users(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<ActiveUsersQuery>,
+) -> laravel::Result<Page> {
     user.authorize(AdminPolicy::administer, ()).await?;
     let series = site_reports::active_users(query.days).await?;
 
-    Ok(inertia::render("reports/ActiveUsers", props! { series, days => query.days }))
+    Ok(inertia::render(
+        "reports/ActiveUsers",
+        props! { series, days => query.days },
+    ))
 }
 
 pub async fn config_changes(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -103,7 +113,10 @@ pub async fn health(Authenticated(user): Authenticated<User>) -> laravel::Result
 }
 
 /// Retries one failed job from the health dashboard.
-pub async fn retry_failed_job(Authenticated(user): Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
+pub async fn retry_failed_job(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<i64>,
+) -> laravel::Result<Redirect> {
     user.authorize(AdminPolicy::administer, ()).await?;
     let retried = site_reports::retry_failed_job(id).await?;
     laravel::abort_unless(retried, 404)?;

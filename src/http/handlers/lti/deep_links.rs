@@ -49,6 +49,8 @@ pub async fn update(
         None => return Ok(Redirect::to("/dashboard/courses").with("status", "The tool didn't return any content.")),
     };
 
-    Ok(Redirect::to(format!("/dashboard/courses/{}/lti", course.slug))
-        .with("status", format!("Added {} activity from the external tool.", links.len())))
+    Ok(Redirect::to(format!("/dashboard/courses/{}/lti", course.slug)).with(
+        "status",
+        format!("Added {} activity from the external tool.", links.len()),
+    ))
 }

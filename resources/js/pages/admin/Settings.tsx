@@ -3,10 +3,12 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, Input, Textarea } from '@/components/ui/form';
+import { Field, Input, Select, Textarea } from '@/components/ui/form';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/misc';
+import { useT } from '@/i18n';
 import AppLayout from '@/layouts/app-layout';
+import type { SharedProps } from '@/types';
 
 interface Props {
     profile: {
@@ -36,16 +38,24 @@ function timezones(current: string) {
 
 export default function Settings({ profile, two_factor }: Props) {
     const [confirmation, setConfirmation] = useState('');
+    const t = useT();
 
     return (
-        <AppLayout title="Settings">
-            <PageHeader eyebrow="Account" title="Settings" description="Manage your profile, password and account." />
+        <AppLayout title={t('settings.title')}>
+            <PageHeader
+                eyebrow={t('settings.eyebrow')}
+                title={t('settings.title')}
+                description={t('settings.description')}
+            />
             <div className="grid max-w-3xl gap-6">
+                <LanguageCard />
                 <TwoFactorCard state={two_factor} />
                 <Card>
                     <CardHeader>
-                        <CardTitle>Profile</CardTitle>
-                        <CardDescription>Signed in as {profile.email}.</CardDescription>
+                        <CardTitle>{t('settings.profile.title')}</CardTitle>
+                        <CardDescription>
+                            {t('settings.profile.signed_in_as', { email: profile.email })}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Form
@@ -60,7 +70,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                         {profile.image_url ? (
                                             <img
                                                 src={profile.image_url}
-                                                alt="Your avatar"
+                                                alt={t('settings.profile.avatar_alt')}
                                                 className="h-16 w-16 rounded-full object-cover"
                                             />
                                         ) : (
@@ -72,11 +82,11 @@ export default function Settings({ profile, two_factor }: Props) {
                                             </div>
                                         )}
                                         <Field
-                                            label="Avatar"
+                                            label={t('settings.profile.avatar')}
                                             htmlFor="avatar"
                                             error={errors.avatar}
                                             className="flex-1"
-                                            hint="PNG, JPEG or WebP up to 2 MB."
+                                            hint={t('settings.profile.avatar_hint')}
                                         >
                                             <Input
                                                 id="avatar"
@@ -87,7 +97,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                             />
                                         </Field>
                                     </div>
-                                    <Field label="Name" htmlFor="name" error={errors.name}>
+                                    <Field label={t('settings.profile.name')} htmlFor="name" error={errors.name}>
                                         <Input
                                             id="name"
                                             name="name"
@@ -96,10 +106,14 @@ export default function Settings({ profile, two_factor }: Props) {
                                             autoComplete="name"
                                         />
                                     </Field>
-                                    <Field label="Bio" htmlFor="bio" error={errors.bio}>
+                                    <Field label={t('settings.profile.bio')} htmlFor="bio" error={errors.bio}>
                                         <Textarea id="bio" name="bio" defaultValue={profile.bio ?? ''} />
                                     </Field>
-                                    <Field label="Website" htmlFor="website_url" error={errors.website_url}>
+                                    <Field
+                                        label={t('settings.profile.website')}
+                                        htmlFor="website_url"
+                                        error={errors.website_url}
+                                    >
                                         <Input
                                             id="website_url"
                                             name="website_url"
@@ -108,7 +122,11 @@ export default function Settings({ profile, two_factor }: Props) {
                                             placeholder="https://"
                                         />
                                     </Field>
-                                    <Field label="Timezone" htmlFor="timezone" error={errors.timezone}>
+                                    <Field
+                                        label={t('settings.profile.timezone')}
+                                        htmlFor="timezone"
+                                        error={errors.timezone}
+                                    >
                                         <Input
                                             id="timezone"
                                             name="timezone"
@@ -124,7 +142,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                     </Field>
                                     <div>
                                         <Button type="submit" disabled={processing}>
-                                            Save profile
+                                            {t('settings.profile.save')}
                                         </Button>
                                     </div>
                                 </>
@@ -135,8 +153,8 @@ export default function Settings({ profile, two_factor }: Props) {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Change password</CardTitle>
-                        <CardDescription>Changing your password signs you out on every other device.</CardDescription>
+                        <CardTitle>{t('settings.password.title')}</CardTitle>
+                        <CardDescription>{t('settings.password.description')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Form
@@ -151,7 +169,7 @@ export default function Settings({ profile, two_factor }: Props) {
                             {({ errors, processing }) => (
                                 <>
                                     <Field
-                                        label="Current password"
+                                        label={t('settings.password.current')}
                                         htmlFor="current_password"
                                         error={errors.current_password}
                                     >
@@ -163,7 +181,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                             required
                                         />
                                     </Field>
-                                    <Field label="New password" htmlFor="password" error={errors.password}>
+                                    <Field label={t('auth.new_password')} htmlFor="password" error={errors.password}>
                                         <Input
                                             id="password"
                                             name="password"
@@ -172,7 +190,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                             required
                                         />
                                     </Field>
-                                    <Field label="Confirm new password" htmlFor="password_confirmation">
+                                    <Field label={t('settings.password.confirm')} htmlFor="password_confirmation">
                                         <Input
                                             id="password_confirmation"
                                             name="password_confirmation"
@@ -183,7 +201,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                     </Field>
                                     <div>
                                         <Button type="submit" disabled={processing}>
-                                            Update password
+                                            {t('settings.password.save')}
                                         </Button>
                                     </div>
                                 </>
@@ -194,11 +212,8 @@ export default function Settings({ profile, two_factor }: Props) {
 
                 <Card className="border-destructive/40">
                     <CardHeader>
-                        <CardTitle className="text-destructive">Delete account</CardTitle>
-                        <CardDescription>
-                            This permanently removes your account, enrolments and progress. Transfer ownership of any
-                            organisation you solely own first.
-                        </CardDescription>
+                        <CardTitle className="text-destructive">{t('settings.delete.title')}</CardTitle>
+                        <CardDescription>{t('settings.delete.description')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Form
@@ -210,7 +225,7 @@ export default function Settings({ profile, two_factor }: Props) {
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <Field label="Password" htmlFor="delete-password" error={errors.password}>
+                                    <Field label={t('auth.password')} htmlFor="delete-password" error={errors.password}>
                                         <Input
                                             id="delete-password"
                                             name="password"
@@ -220,7 +235,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                         />
                                     </Field>
                                     <Field
-                                        label='Type "DELETE" to confirm'
+                                        label={t('settings.delete.confirm')}
                                         htmlFor="confirmation"
                                         error={errors.confirmation}
                                     >
@@ -239,7 +254,7 @@ export default function Settings({ profile, two_factor }: Props) {
                                             variant="destructive"
                                             disabled={processing || confirmation !== 'DELETE'}
                                         >
-                                            Delete my account
+                                            {t('settings.delete.submit')}
                                         </Button>
                                     </div>
                                 </>
@@ -387,6 +402,47 @@ function TwoFactorCard({ state }: { state: TwoFactorState }) {
                         </Button>
                     </div>
                 )}
+            </CardContent>
+        </Card>
+    );
+}
+
+function LanguageCard() {
+    const { auth, locales } = usePage<SharedProps>().props;
+    const t = useT();
+
+    return (
+        <Card id="language">
+            <CardHeader>
+                <CardTitle>{t('settings.language.title')}</CardTitle>
+                <CardDescription>{t('settings.language.description')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form
+                    action="/dashboard/settings/locale"
+                    method="put"
+                    options={{ preserveScroll: true }}
+                    className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label={t('settings.language.label')} htmlFor="locale" error={errors.locale}>
+                                <Select id="locale" name="locale" defaultValue={auth.user?.locale ?? ''}>
+                                    <option value="">{t('settings.language.organisation_default')}</option>
+                                    {locales.map((locale) => (
+                                        <option key={locale.code} value={locale.code} lang={locale.code}>
+                                            {locale.label}
+                                            {locale.machine_translated ? ` — ${t('settings.language.machine')}` : ''}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </Field>
+                            <Button type="submit" disabled={processing}>
+                                {t('settings.language.save')}
+                            </Button>
+                        </>
+                    )}
+                </Form>
             </CardContent>
         </Card>
     );

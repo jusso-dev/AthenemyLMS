@@ -37,7 +37,13 @@ pub fn service_routes(route: &mut Router) {
     route.get("/lti/ags/{course_id}/lineitems", grade_services::index);
     route.post("/lti/ags/{course_id}/lineitems", grade_services::store);
     route.get("/lti/ags/{course_id}/lineitems/{line_item_id}", grade_services::show);
-    route.post("/lti/ags/{course_id}/lineitems/{line_item_id}/scores", grade_services::scores);
-    route.get("/lti/ags/{course_id}/lineitems/{line_item_id}/results", grade_services::results);
+    route.post(
+        "/lti/ags/{course_id}/lineitems/{line_item_id}/scores",
+        grade_services::scores,
+    );
+    route.get(
+        "/lti/ags/{course_id}/lineitems/{line_item_id}/results",
+        grade_services::results,
+    );
     route.get("/lti/nrps/{course_id}/memberships", memberships::index);
 }

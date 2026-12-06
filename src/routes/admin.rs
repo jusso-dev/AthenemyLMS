@@ -24,7 +24,10 @@ pub fn routes(route: &mut Router) {
         route.put("/dashboard/settings/two-factor", two_factor::update);
         route.delete("/dashboard/settings/two-factor", two_factor::destroy);
         route.put("/dashboard/settings/locale", locales::update);
-        route.put("/dashboard/organizations/{organization}/locale", locales::organization_update);
+        route.put(
+            "/dashboard/organizations/{organization}/locale",
+            locales::organization_update,
+        );
 
         route.get("/dashboard/admin/imports", bulk_imports::index);
         route
@@ -47,7 +50,10 @@ pub fn routes(route: &mut Router) {
         route.get("/dashboard/admin/reports/active-users", site_reports::active_users);
         route.get("/dashboard/admin/reports/config-changes", site_reports::config_changes);
         route.get("/dashboard/admin/health", site_reports::health);
-        route.post("/dashboard/admin/health/failed-jobs/{id}/retry", site_reports::retry_failed_job);
+        route.post(
+            "/dashboard/admin/health/failed-jobs/{id}/retry",
+            site_reports::retry_failed_job,
+        );
         route.get("/dashboard/courses/{course}/participation", site_reports::participation);
     });
 }

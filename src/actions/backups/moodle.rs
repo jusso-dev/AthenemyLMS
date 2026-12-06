@@ -9,7 +9,9 @@ use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 use serde_json::json;
 
-use super::{AssessmentData, CourseData, LessonData, QuestionData, Report, ResourceData, SectionData, Target, apply, invalid};
+use super::{
+    AssessmentData, CourseData, LessonData, QuestionData, Report, ResourceData, SectionData, Target, apply, invalid,
+};
 use crate::models::{AssessmentType, QuestionType, User};
 
 const MAX_ENTRY_BYTES: u64 = 100 * 1024 * 1024;
@@ -60,7 +62,10 @@ pub fn parse_xml(xml: &[u8]) -> Result<Node, String> {
     let mut buffer = Vec::new();
 
     loop {
-        match reader.read_event_into(&mut buffer).map_err(|error| format!("invalid XML: {error}"))? {
+        match reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| format!("invalid XML: {error}"))?
+        {
             Event::DocType(_) => return Err("XML with document type declarations isn't accepted".into()),
             Event::Start(element) => {
                 stack.push(element_node(&element)?);
@@ -115,7 +120,10 @@ fn element_node(element: &quick_xml::events::BytesStart<'_>) -> Result<Node, Str
     };
     for attribute in element.attributes().flatten() {
         let key = String::from_utf8_lossy(attribute.key.local_name().as_ref()).into_owned();
-        let value = attribute.unescape_value().map_err(|_| "malformed XML attribute")?.into_owned();
+        let value = attribute
+            .unescape_value()
+            .map_err(|_| "malformed XML attribute")?
+            .into_owned();
         node.attributes.insert(key, value);
     }
     Ok(node)
@@ -139,7 +147,10 @@ pub fn unpack(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
             continue;
         }
         let path = entry.path().map_err(|_| "unreadable path in archive")?.into_owned();
-        if path.components().any(|part| !matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir)) {
+        if path
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_) | std::path::Component::CurDir))
+        {
             return Err("the archive contains an unsafe path".into());
         }
         let size = entry.header().size().unwrap_or(0);
@@ -148,7 +159,9 @@ pub fn unpack(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
             return Err("the backup is too large to import".into());
         }
         let mut contents = Vec::with_capacity(size as usize);
-        entry.read_to_end(&mut contents).map_err(|_| "the .mbz archive is unreadable")?;
+        entry
+            .read_to_end(&mut contents)
+            .map_err(|_| "the .mbz archive is unreadable")?;
         let name = path.to_string_lossy().trim_start_matches("./").replace('\\', "/");
         files.insert(name, contents);
     }
@@ -177,9 +190,18 @@ type Converted = (CourseData, Vec<String>, HashMap<String, Vec<u8>>);
 
 /// Turns the unpacked backup into Athenemy's course data, collecting what couldn't be imported.
 pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
-    let manifest = parse_xml(files.get("moodle_backup.xml").ok_or("moodle_backup.xml is missing — is this a Moodle course backup?")?)?;
-    let information = manifest.child("information").ok_or("moodle_backup.xml has no information block")?;
-    let course_xml = files.get("course/course.xml").map(|bytes| parse_xml(bytes)).transpose()?;
+    let manifest = parse_xml(
+        files
+            .get("moodle_backup.xml")
+            .ok_or("moodle_backup.xml is missing — is this a Moodle course backup?")?,
+    )?;
+    let information = manifest
+        .child("information")
+        .ok_or("moodle_backup.xml has no information block")?;
+    let course_xml = files
+        .get("course/course.xml")
+        .map(|bytes| parse_xml(bytes))
+        .transpose()?;
 
     let title = course_xml
         .as_ref()
@@ -190,9 +212,14 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
         .as_ref()
         .and_then(|course| course.text_of("shortname"))
         .or_else(|| information.text_of("original_course_shortname"));
-    let summary = course_xml.as_ref().and_then(|course| course.text_of("summary")).map(|html| html_to_markdown(&html));
+    let summary = course_xml
+        .as_ref()
+        .and_then(|course| course.text_of("summary"))
+        .map(|html| html_to_markdown(&html));
 
-    let contents = information.child("contents").ok_or("moodle_backup.xml lists no contents")?;
+    let contents = information
+        .child("contents")
+        .ok_or("moodle_backup.xml lists no contents")?;
     let mut skipped = Vec::new();
     let mut attachments: HashMap<String, Vec<u8>> = HashMap::new();
     let file_index = file_index(files)?;
@@ -203,27 +230,52 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
     if let Some(list) = contents.child("sections") {
         for section in list.children_named("section") {
             let id = section.text_of("sectionid").unwrap_or_default();
-            let directory = section.text_of("directory").unwrap_or_else(|| format!("sections/section_{id}"));
-            let detail = files.get(&format!("{directory}/section.xml")).map(|bytes| parse_xml(bytes)).transpose()?;
-            let number = detail.as_ref().and_then(|detail| detail.text_of("number")).unwrap_or_default();
+            let directory = section
+                .text_of("directory")
+                .unwrap_or_else(|| format!("sections/section_{id}"));
+            let detail = files
+                .get(&format!("{directory}/section.xml"))
+                .map(|bytes| parse_xml(bytes))
+                .transpose()?;
+            let number = detail
+                .as_ref()
+                .and_then(|detail| detail.text_of("number"))
+                .unwrap_or_default();
             let title = detail
                 .as_ref()
                 .and_then(|detail| detail.text_of("name"))
                 .or_else(|| section.text_of("title").filter(|title| title != &id))
-                .unwrap_or_else(|| if number == "0" { "General".into() } else { format!("Topic {number}") });
+                .unwrap_or_else(|| {
+                    if number == "0" {
+                        "General".into()
+                    } else {
+                        format!("Topic {number}")
+                    }
+                });
             section_keys.insert(id.clone(), sections.len());
             sections.push(SectionData {
                 key: format!("m{id}"),
                 title,
-                summary: detail.as_ref().and_then(|detail| detail.text_of("summary")).map(|html| html_to_markdown(&html)),
-                visible: detail.as_ref().and_then(|detail| detail.text_of("visible")).is_none_or(|visible| visible != "0"),
+                summary: detail
+                    .as_ref()
+                    .and_then(|detail| detail.text_of("summary"))
+                    .map(|html| html_to_markdown(&html)),
+                visible: detail
+                    .as_ref()
+                    .and_then(|detail| detail.text_of("visible"))
+                    .is_none_or(|visible| visible != "0"),
                 lessons: Vec::new(),
             });
         }
     }
     if sections.is_empty() {
         section_keys.insert(String::new(), 0);
-        sections.push(SectionData { key: "m0".into(), title: "General".into(), visible: true, ..SectionData::default() });
+        sections.push(SectionData {
+            key: "m0".into(),
+            title: "General".into(),
+            visible: true,
+            ..SectionData::default()
+        });
     }
 
     let mut assessments = Vec::new();
@@ -260,30 +312,47 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
                     sections[section_index].lessons.push(lesson(&key, &title, content));
                 }
                 "label" => {
-                    let content = body.text_of("intro").map(|html| html_to_markdown(&html)).unwrap_or_default();
+                    let content = body
+                        .text_of("intro")
+                        .map(|html| html_to_markdown(&html))
+                        .unwrap_or_default();
                     let title = body.text_of("name").unwrap_or(title);
                     sections[section_index].lessons.push(lesson(&key, &title, content));
                 }
                 "book" => {
-                    let mut content = body.text_of("intro").map(|html| html_to_markdown(&html)).unwrap_or_default();
+                    let mut content = body
+                        .text_of("intro")
+                        .map(|html| html_to_markdown(&html))
+                        .unwrap_or_default();
                     if let Some(chapters) = body.child("chapters") {
                         for chapter in chapters.children_named("chapter") {
                             let heading = chapter.text_of("title").unwrap_or_default();
-                            let text = chapter.text_of("content").map(|html| html_to_markdown(&html)).unwrap_or_default();
+                            let text = chapter
+                                .text_of("content")
+                                .map(|html| html_to_markdown(&html))
+                                .unwrap_or_default();
                             content.push_str(&format!("\n\n## {heading}\n\n{text}"));
                         }
                     }
-                    sections[section_index].lessons.push(lesson(&key, &title, content.trim().to_owned()));
+                    sections[section_index]
+                        .lessons
+                        .push(lesson(&key, &title, content.trim().to_owned()));
                 }
                 "lesson" => {
-                    let mut content = body.text_of("intro").map(|html| html_to_markdown(&html)).unwrap_or_default();
+                    let mut content = body
+                        .text_of("intro")
+                        .map(|html| html_to_markdown(&html))
+                        .unwrap_or_default();
                     let mut dropped_questions = 0;
                     if let Some(pages) = body.child("pages") {
                         for page in pages.children_named("page") {
                             let kind = page.text_of("qtype").unwrap_or_default();
                             if kind == "20" {
                                 let heading = page.text_of("title").unwrap_or_default();
-                                let text = page.text_of("contents").map(|html| html_to_markdown(&html)).unwrap_or_default();
+                                let text = page
+                                    .text_of("contents")
+                                    .map(|html| html_to_markdown(&html))
+                                    .unwrap_or_default();
                                 content.push_str(&format!("\n\n## {heading}\n\n{text}"));
                             } else {
                                 dropped_questions += 1;
@@ -291,13 +360,23 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
                         }
                     }
                     if dropped_questions > 0 {
-                        skipped.push(format!("lesson \"{title}\": {dropped_questions} question page(s) kept out; content pages imported."));
+                        skipped.push(format!(
+                            "lesson \"{title}\": {dropped_questions} question page(s) kept out; content pages imported."
+                        ));
                     }
-                    sections[section_index].lessons.push(lesson(&key, &title, content.trim().to_owned()));
+                    sections[section_index]
+                        .lessons
+                        .push(lesson(&key, &title, content.trim().to_owned()));
                 }
                 "url" => {
                     let url = body.text_of("externalurl").unwrap_or_default();
-                    let mut item = lesson(&key, &title, body.text_of("intro").map(|html| html_to_markdown(&html)).unwrap_or_default());
+                    let mut item = lesson(
+                        &key,
+                        &title,
+                        body.text_of("intro")
+                            .map(|html| html_to_markdown(&html))
+                            .unwrap_or_default(),
+                    );
                     if url.starts_with("http://") || url.starts_with("https://") {
                         item.resources.push(ResourceData {
                             title: title.clone(),
@@ -311,9 +390,19 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
                     sections[section_index].lessons.push(item);
                 }
                 "resource" | "folder" => {
-                    let mut item = lesson(&key, &title, body.text_of("intro").map(|html| html_to_markdown(&html)).unwrap_or_default());
+                    let mut item = lesson(
+                        &key,
+                        &title,
+                        body.text_of("intro")
+                            .map(|html| html_to_markdown(&html))
+                            .unwrap_or_default(),
+                    );
                     let mut attached = 0;
-                    for file in file_index.iter().filter(|file| file.context_id == context_id && file.component == format!("mod_{module}") && file.area == "content") {
+                    for file in file_index.iter().filter(|file| {
+                        file.context_id == context_id
+                            && file.component == format!("mod_{module}")
+                            && file.area == "content"
+                    }) {
                         let Some(contents) = files.get(&format!("files/{}/{}", &file.hash[..2], file.hash)) else {
                             continue;
                         };
@@ -346,9 +435,11 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
                         description: body.text_of("intro").map(|html| html_to_markdown(&html)),
                         kind: AssessmentType::Assignment,
                         passing_score: 50,
-                        ..AssessmentData::default()
+                        ..assessment_defaults()
                     });
-                    skipped.push(format!("assign \"{title}\": imported as an assignment; submission settings and rubrics not imported."));
+                    skipped.push(format!(
+                        "assign \"{title}\": imported as an assignment; submission settings and rubrics not imported."
+                    ));
                 }
                 other => skipped.push(format!("{other} \"{title}\": this activity type isn't supported yet.")),
             }
@@ -357,17 +448,24 @@ pub fn convert(files: &HashMap<String, Vec<u8>>) -> Result<Converted, String> {
 
     for (index, section) in sections.iter_mut().enumerate() {
         for (position, lesson) in section.lessons.iter_mut().enumerate() {
-            lesson.slug = format!("{}-{}", crate::actions::authoring::slugify(&lesson.title, "lesson"), index * 1000 + position);
+            lesson.slug = format!(
+                "{}-{}",
+                crate::actions::authoring::slugify(&lesson.title, "lesson"),
+                index * 1000 + position
+            );
         }
     }
     if information.text_of("include_files") != Some("1".into()) && attachments.is_empty() {
         skipped.push("This backup was made without files.".into());
     }
-    if information
-        .child("settings")
-        .is_some_and(|settings| settings.children_named("setting").any(|setting| setting.text_of("name").as_deref() == Some("users") && setting.text_of("value").as_deref() == Some("1")))
-    {
-        skipped.push("User data (enrolments, grades) in Moodle backups isn't imported; re-enrol learners after import.".into());
+    if information.child("settings").is_some_and(|settings| {
+        settings.children_named("setting").any(|setting| {
+            setting.text_of("name").as_deref() == Some("users") && setting.text_of("value").as_deref() == Some("1")
+        })
+    }) {
+        skipped.push(
+            "User data (enrolments, grades) in Moodle backups isn't imported; re-enrol learners after import.".into(),
+        );
     }
 
     Ok((
@@ -443,18 +541,28 @@ fn question_bank(files: &HashMap<String, Vec<u8>>) -> Result<HashMap<String, Nod
         .collect())
 }
 
-fn quiz(key: &str, section_key: &str, title: &str, body: &Node, bank: &HashMap<String, Node>) -> (AssessmentData, Vec<String>) {
+fn quiz(
+    key: &str,
+    section_key: &str,
+    title: &str,
+    body: &Node,
+    bank: &HashMap<String, Node>,
+) -> (AssessmentData, Vec<String>) {
     let mut notes = Vec::new();
     let mut questions = Vec::new();
     let mut references = Vec::new();
     body.descendants("question_instance", &mut references);
 
     for reference in references {
-        let question_id = reference
-            .text_of("questionid")
-            .or_else(|| reference.find(&["question_reference", "questionbankentryid"]).map(|node| node.text.trim().to_owned()));
+        let question_id = reference.text_of("questionid").or_else(|| {
+            reference
+                .find(&["question_reference", "questionbankentryid"])
+                .map(|node| node.text.trim().to_owned())
+        });
         let Some(question) = question_id.as_ref().and_then(|id| bank.get(id)) else {
-            notes.push(format!("quiz \"{title}\": a question couldn't be found in the backup's question bank."));
+            notes.push(format!(
+                "quiz \"{title}\": a question couldn't be found in the backup's question bank."
+            ));
             continue;
         };
         match convert_question(question) {
@@ -472,14 +580,17 @@ fn quiz(key: &str, section_key: &str, title: &str, body: &Node, bank: &HashMap<S
             description: body.text_of("intro").map(|html| html_to_markdown(&html)),
             kind: AssessmentType::Quiz,
             passing_score: passing,
-            max_attempts: body.text_of("attempts").and_then(|attempts| attempts.parse().ok()).filter(|attempts: &i32| *attempts > 0),
+            max_attempts: body
+                .text_of("attempts")
+                .and_then(|attempts| attempts.parse().ok())
+                .filter(|attempts: &i32| *attempts > 0),
             time_limit_minutes: body
                 .text_of("timelimit")
                 .and_then(|seconds| seconds.parse::<i32>().ok())
                 .filter(|seconds| *seconds > 0)
                 .map(|seconds| (seconds + 59) / 60),
             questions,
-            ..AssessmentData::default()
+            ..assessment_defaults()
         },
         notes,
     )
@@ -487,7 +598,10 @@ fn quiz(key: &str, section_key: &str, title: &str, body: &Node, bank: &HashMap<S
 
 fn convert_question(question: &Node) -> Result<QuestionData, String> {
     let kind = question.text_of("qtype").unwrap_or_default();
-    let prompt = question.text_of("questiontext").map(|html| html_to_markdown(&html)).unwrap_or_default();
+    let prompt = question
+        .text_of("questiontext")
+        .map(|html| html_to_markdown(&html))
+        .unwrap_or_default();
     let explanation = question.text_of("generalfeedback").map(|html| html_to_markdown(&html));
     let mut answers = Vec::new();
     question.descendants("answer", &mut answers);
@@ -495,7 +609,10 @@ fn convert_question(question: &Node) -> Result<QuestionData, String> {
         .iter()
         .filter_map(|answer| {
             let text = answer.text_of("answertext")?;
-            let fraction = answer.text_of("fraction").and_then(|fraction| fraction.parse().ok()).unwrap_or(0.0);
+            let fraction = answer
+                .text_of("fraction")
+                .and_then(|fraction| fraction.parse().ok())
+                .unwrap_or(0.0);
             Some((html_to_markdown(&text), fraction))
         })
         .collect();
@@ -505,15 +622,26 @@ fn convert_question(question: &Node) -> Result<QuestionData, String> {
             let single = {
                 let mut options = Vec::new();
                 question.descendants("multichoice", &mut options);
-                options.iter().any(|options| options.text_of("single").as_deref() == Some("1"))
+                options
+                    .iter()
+                    .any(|options| options.text_of("single").as_deref() == Some("1"))
             };
             let options: Vec<String> = answers.iter().map(|(text, _)| text.clone()).collect();
-            let correct: Vec<usize> = answers.iter().enumerate().filter(|(_, (_, fraction))| *fraction > 0.0).map(|(index, _)| index).collect();
+            let correct: Vec<usize> = answers
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, fraction))| *fraction > 0.0)
+                .map(|(index, _)| index)
+                .collect();
             if options.len() < 2 || correct.is_empty() {
                 return Err("multichoice".into());
             }
             Ok(QuestionData {
-                kind: if single { QuestionType::MultipleChoice } else { QuestionType::MultipleSelect },
+                kind: if single {
+                    QuestionType::MultipleChoice
+                } else {
+                    QuestionType::MultipleSelect
+                },
                 prompt,
                 options: json!(options),
                 correct_answers: if single { json!([correct[0]]) } else { json!(correct) },
@@ -536,14 +664,36 @@ fn convert_question(question: &Node) -> Result<QuestionData, String> {
             })
         }
         "shortanswer" => {
-            let accepted: Vec<String> = answers.iter().filter(|(_, fraction)| *fraction >= 1.0).map(|(text, _)| text.clone()).collect();
+            let accepted: Vec<String> = answers
+                .iter()
+                .filter(|(_, fraction)| *fraction >= 1.0)
+                .map(|(text, _)| text.clone())
+                .collect();
             if accepted.is_empty() {
                 return Err("shortanswer".into());
             }
-            Ok(QuestionData { kind: QuestionType::ShortAnswer, prompt, options: json!([]), correct_answers: json!(accepted), explanation, points: 1 })
+            Ok(QuestionData {
+                kind: QuestionType::ShortAnswer,
+                prompt,
+                options: json!([]),
+                correct_answers: json!(accepted),
+                explanation,
+                points: 1,
+            })
         }
-        "essay" => Ok(QuestionData { kind: QuestionType::LongAnswer, prompt, options: json!([]), correct_answers: json!([]), explanation, points: 1 }),
-        other => Err(if other.is_empty() { "unknown".into() } else { other.to_owned() }),
+        "essay" => Ok(QuestionData {
+            kind: QuestionType::LongAnswer,
+            prompt,
+            options: json!([]),
+            correct_answers: json!([]),
+            explanation,
+            points: 1,
+        }),
+        other => Err(if other.is_empty() {
+            "unknown".into()
+        } else {
+            other.to_owned()
+        }),
     }
 }
 
@@ -564,7 +714,12 @@ pub fn html_to_markdown(html: &str) -> String {
             }
             tag.push(next);
         }
-        let name = tag.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("").to_ascii_lowercase();
+        let name = tag
+            .trim_start_matches('/')
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
         let closing = tag.starts_with('/');
         match (name.as_str(), closing) {
             ("p" | "div" | "br" | "tr", _) => out.push('\n'),
@@ -601,6 +756,21 @@ pub fn html_to_markdown(html: &str) -> String {
     cleaned.trim().to_owned()
 }
 
+fn assessment_defaults() -> AssessmentData {
+    AssessmentData {
+        key: String::new(),
+        section_key: None,
+        title: String::new(),
+        description: None,
+        kind: AssessmentType::Quiz,
+        passing_score: 0,
+        required_for_completion: false,
+        max_attempts: None,
+        time_limit_minutes: None,
+        questions: Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -615,7 +785,10 @@ mod tests {
 
     #[test]
     fn xml_parses_into_a_tree() {
-        let node = parse_xml(br#"<?xml version="1.0"?><activity id="3"><page><name>Intro &amp; more</name></page></activity>"#).unwrap();
+        let node = parse_xml(
+            br#"<?xml version="1.0"?><activity id="3"><page><name>Intro &amp; more</name></page></activity>"#,
+        )
+        .unwrap();
         assert_eq!(node.attributes["id"], "3");
         assert_eq!(node.find(&["page"]).unwrap().text_of("name").unwrap(), "Intro & more");
     }

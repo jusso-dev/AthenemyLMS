@@ -216,6 +216,15 @@ export default function EditCourse({
                             >
                                 <Download className="h-4 w-4" aria-hidden="true" /> Export JSON
                             </a>
+                            <LinkButton href={`${base}/backups`} variant="outline" size="sm">
+                                Backups
+                            </LinkButton>
+                            <LinkButton href={`${base}/lti`} variant="outline" size="sm">
+                                External tools
+                            </LinkButton>
+                            <LinkButton href={`${base}/participation`} variant="outline" size="sm">
+                                Participation
+                            </LinkButton>
                         </CardContent>
                     </Card>
 

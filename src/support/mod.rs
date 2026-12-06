@@ -1,6 +1,8 @@
 pub mod certificate_pdf;
 pub mod developer;
 pub mod filters;
+pub mod i18n;
+pub mod jwt;
 pub mod lesson_content;
 pub mod presentation;
 pub mod progress;
@@ -8,5 +10,3 @@ pub mod scorm;
 pub mod social;
 pub mod storage;
 pub mod two_factor;
-pub mod i18n;
-pub mod jwt;

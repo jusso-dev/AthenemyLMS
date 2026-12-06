@@ -4,8 +4,8 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::actions::{messaging, organizations};
-use crate::support::i18n;
 use crate::models::{NotificationDelivery, Organization, OrganizationMembership, OrganizationRole, User};
+use crate::support::i18n;
 
 pub struct HandleInertiaRequests;
 

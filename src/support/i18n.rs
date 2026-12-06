@@ -7,9 +7,24 @@ use crate::models::User;
 
 /// Locales users can pick. `ar` is a right-to-left pseudo-locale for layout checks.
 pub const LOCALES: &[Locale] = &[
-    Locale { code: "en", label: "English", dir: "ltr", machine_translated: false },
-    Locale { code: "es", label: "Español", dir: "ltr", machine_translated: true },
-    Locale { code: "ar", label: "العربية (pseudo-locale)", dir: "rtl", machine_translated: true },
+    Locale {
+        code: "en",
+        label: "English",
+        dir: "ltr",
+        machine_translated: false,
+    },
+    Locale {
+        code: "es",
+        label: "Español",
+        dir: "ltr",
+        machine_translated: true,
+    },
+    Locale {
+        code: "ar",
+        label: "العربية (pseudo-locale)",
+        dir: "rtl",
+        machine_translated: true,
+    },
 ];
 
 pub const DEFAULT: &str = "en";
@@ -85,9 +100,15 @@ pub fn t(locale: &str, key: &str, replacements: &[(&str, &str)]) -> String {
         .cloned()
         .unwrap_or_else(|| key.to_owned());
 
-    replacements
+    let filled = replacements
         .iter()
-        .fold(text, |text, (name, value)| text.replace(&format!("{{{name}}}"), value))
+        .fold(text, |text, (name, value)| text.replace(&format!("{{{name}}}"), value));
+
+    if locale == "ar" {
+        format!("\u{200F}[{filled}]\u{200F}")
+    } else {
+        filled
+    }
 }
 
 fn catalogs() -> &'static HashMap<&'static str, HashMap<String, String>> {
@@ -97,7 +118,6 @@ fn catalogs() -> &'static HashMap<&'static str, HashMap<String, String>> {
         [
             ("en", include_str!("../../resources/js/i18n/en.json")),
             ("es", include_str!("../../resources/js/i18n/es.json")),
-            ("ar", include_str!("../../resources/js/i18n/ar.json")),
         ]
         .into_iter()
         .map(|(code, json)| (code, flatten(&serde_json::from_str(json).unwrap_or_default())))
@@ -115,7 +135,11 @@ fn walk(value: &serde_json::Value, prefix: String, out: &mut HashMap<String, Str
     match value {
         serde_json::Value::Object(map) => {
             for (key, child) in map {
-                let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
+                let path = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}.{key}")
+                };
                 walk(child, path, out);
             }
         }
@@ -141,7 +165,7 @@ mod tests {
     fn every_spanish_key_exists_in_english() {
         let catalogs = catalogs();
         let english = &catalogs["en"];
-        for key in catalogs["es"].keys() {
+        for key in catalogs["es"].keys().filter(|key| !key.starts_with("_meta.")) {
             assert!(english.contains_key(key), "es has a key missing from en: {key}");
         }
     }

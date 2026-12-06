@@ -532,3 +532,29 @@ async fn org_member(client: &ApiClient, id: i64) -> ApiResult<OrganizationMember
         .await?
         .ok_or_else(|| ApiError::not_found("Member"))
 }
+
+/// LTI tools the organisation can place in courses: its own registrations and site-wide ones.
+pub async fn lti_tools_index(client: ApiClient) -> ApiResult<Json<Value>> {
+    client.require("lti:read")?;
+    let tools = crate::models::LtiTool::query()
+        .filter(
+            crate::models::LtiTool::organization_id.is_null()
+                | crate::models::LtiTool::organization_id.eq(client.organization_id),
+        )
+        .order_by(crate::models::LtiTool::name)
+        .get()
+        .await?;
+
+    Ok(Json(json!({
+        "data": tools.iter().map(|tool| json!({
+            "id": tool.id,
+            "name": tool.name,
+            "client_id": tool.client_id,
+            "issuer": tool.issuer,
+            "launch_url": tool.launch_url,
+            "deployment_id": tool.deployment_id,
+            "services": tool.services,
+            "site_wide": tool.organization_id.is_none(),
+        })).collect::<Vec<_>>(),
+    })))
+}

@@ -119,7 +119,10 @@ pub async fn destroy(
 /// Learners see the course's external activities so they can launch them.
 pub async fn learner_index(Authenticated(user): Authenticated<User>, course: Course) -> laravel::Result<Page> {
     let manages = user.can(CoursePolicy::manage, &course).await?;
-    laravel::abort_unless(manages || crate::models::Enrollment::has_access(user.id, course.id).await?, 404)?;
+    laravel::abort_unless(
+        manages || crate::models::Enrollment::has_access(user.id, course.id).await?,
+        404,
+    )?;
 
     let links = LtiLink::query()
         .filter(LtiLink::course_id.eq(course.id))

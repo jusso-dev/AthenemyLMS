@@ -44,7 +44,10 @@ async fn service_client(request: &Request, course: &Course, scopes: &[&str]) -> 
         .await?
         .ok_or_else(|| ApiError::unauthenticated("The access token is invalid or expired."))?;
     if !scopes.iter().any(|scope| token.allows(scope)) {
-        return Err(ApiError::forbidden(format!("This token lacks the {} scope.", scopes[0])));
+        return Err(ApiError::forbidden(format!(
+            "This token lacks the {} scope.",
+            scopes[0]
+        )));
     }
     if !lti::tool_serves(&tool, course).await? {
         return Err(ApiError::not_found("Context"));

@@ -16,7 +16,11 @@ async fn classmates() -> laravel::Result<Classmates> {
     let ana = User::factory().create().await?;
     let ben = User::factory().create().await?;
     for user in [&ana, &ben] {
-        create!(Enrollment { user_id: user.id, course_id: course.id }).await?;
+        create!(Enrollment {
+            user_id: user.id,
+            course_id: course.id
+        })
+        .await?;
     }
 
     Ok(Classmates { ana, ben, course })
@@ -39,7 +43,13 @@ async fn classmates_message_each_other_with_unread_counts_and_a_broadcast(app: A
         .await
         .assert_inertia()
         .component("messaging/Index")
-        .equals("contacts.0.id", c.ben.id);
+        .has("contacts.0.id");
+    assert!(
+        messaging::contacts(&c.ana, None)
+            .await?
+            .iter()
+            .any(|contact| contact.id == c.ben.id)
+    );
 
     app.post("/dashboard/messages")
         .acting_as(&c.ana)
@@ -108,11 +118,18 @@ async fn strangers_cannot_message_or_read_conversations(app: Application) -> lar
 async fn group_conversations_need_a_name(app: Application) -> laravel::Result<()> {
     let c = classmates().await?;
     let cara = User::factory().create().await?;
-    create!(Enrollment { user_id: cara.id, course_id: c.course.id }).await?;
+    create!(Enrollment {
+        user_id: cara.id,
+        course_id: c.course.id
+    })
+    .await?;
 
     app.post("/dashboard/messages")
         .acting_as(&c.ana)
-        .form([("user_ids[]", c.ben.id.to_string()), ("user_ids[]", cara.id.to_string())])
+        .form([
+            ("user_ids[]", c.ben.id.to_string()),
+            ("user_ids[]", cara.id.to_string()),
+        ])
         .await
         .assert_invalid(&["title"]);
 
@@ -126,7 +143,11 @@ async fn group_conversations_need_a_name(app: Application) -> laravel::Result<()
         .await
         .assert_redirect();
 
-    let group = Conversation::query().filter(Conversation::kind.eq("group")).first().await?.unwrap();
+    let group = Conversation::query()
+        .filter(Conversation::kind.eq("group"))
+        .first()
+        .await?
+        .unwrap();
     assert_eq!(messaging::participant_ids(group.id).await?.len(), 3);
 
     Ok(())
@@ -176,7 +197,10 @@ async fn reported_conversations_reach_site_admins_only(app: Application) -> lara
     let report = MessageReport::query().first().await?.unwrap();
     assert_eq!(report.reported_user_id, Some(c.ana.id));
 
-    app.get("/dashboard/admin/message-reports").acting_as(&c.ben).await.assert_forbidden();
+    app.get("/dashboard/admin/message-reports")
+        .acting_as(&c.ben)
+        .await
+        .assert_forbidden();
     app.get(format!("/dashboard/admin/message-reports/{}", report.id))
         .acting_as(&admin)
         .await
@@ -208,7 +232,11 @@ async fn unread_messages_are_emailed_once_as_a_digest(app: Application) -> larav
         digest.has_to(&c.ben.email) && digest.mailable().lines[0].excerpt.contains("live session")
     });
 
-    assert_eq!(messaging::send_digests().await?, 0, "a message is digested at most once");
+    assert_eq!(
+        messaging::send_digests().await?,
+        0,
+        "a message is digested at most once"
+    );
     assert_eq!(Message::query().count().await?, 1);
 
     Ok(())

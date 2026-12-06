@@ -59,7 +59,10 @@ pub async fn logs(filters: &LogFilters) -> laravel::Result<(Vec<LogEntry>, i64)>
     let audit = matches!(filters.source, None | Some(Source::Audit));
     let request = matches!(filters.source, None | Some(Source::Request));
     let (user_id, course_id, from, to) = (filters.user_id, filters.course_id, filters.from, filters.to);
-    let action = filters.action.as_deref().map(|action| format!("%{}%", action.replace(['%', '_'], "")));
+    let action = filters
+        .action
+        .as_deref()
+        .map(|action| format!("%{}%", action.replace(['%', '_'], "")));
     let offset = (filters.page.max(1) - 1) * PER_PAGE;
 
     let total = db::query!(
@@ -206,7 +209,14 @@ pub async fn config_changes() -> laravel::Result<Vec<Value>> {
         .collect()
 }
 
-pub async fn record_request(user_id: Option<i64>, method: &str, path: &str, status: u16, duration_ms: u128, ip: Option<&str>) {
+pub async fn record_request(
+    user_id: Option<i64>,
+    method: &str,
+    path: &str,
+    status: u16,
+    duration_ms: u128,
+    ip: Option<&str>,
+) {
     let path: String = path.chars().take(512).collect();
     let result = laravel::model::create!(RequestLog {
         user_id,
@@ -224,7 +234,10 @@ pub async fn record_request(user_id: Option<i64>, method: &str, path: &str, stat
 
 pub async fn purge_request_logs() -> laravel::Result<u64> {
     let cutoff: Timestamp = (laravel::now() - REQUEST_LOG_DAYS.days()).timestamp();
-    RequestLog::query().filter(RequestLog::created_at.lt(cutoff)).delete().await
+    RequestLog::query()
+        .filter(RequestLog::created_at.lt(cutoff))
+        .delete()
+        .await
 }
 
 pub async fn scheduler_ran() -> laravel::Result<()> {
@@ -261,7 +274,10 @@ pub async fn health() -> laravel::Result<Health> {
         Err(error) => json!({ "connection": connection, "queue": queue_name, "error": error.to_string() }),
     };
 
-    let failed_job_count = db::query!("SELECT COUNT(*) FROM failed_jobs").scalar::<i64>().await?.unwrap_or(0);
+    let failed_job_count = db::query!("SELECT COUNT(*) FROM failed_jobs")
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
     let failed_jobs = db::query!(
         "SELECT id, job_id, queue, LEFT(error, 400) AS error, failed_at, payload::json->>'job' AS job
            FROM failed_jobs ORDER BY id DESC LIMIT 20"
@@ -309,7 +325,11 @@ pub async fn health() -> laravel::Result<Health> {
         scheduler_last_run: cache::get::<String>(SCHEDULER_KEY).await?,
         storage,
         mail,
-        database_bytes: db::query!("SELECT pg_database_size(current_database())").scalar::<i64>().await.ok().flatten(),
+        database_bytes: db::query!("SELECT pg_database_size(current_database())")
+            .scalar::<i64>()
+            .await
+            .ok()
+            .flatten(),
     })
 }
 
@@ -326,7 +346,10 @@ fn queue_name_of(connection: &laravel::config::queue::ConnectionConfig) -> Strin
 /// Retries a failed job through the framework's own `queue:retry`, which re-pushes the stored
 /// payload on its original connection and queue for any driver.
 pub async fn retry_failed_job(id: i64) -> laravel::Result<bool> {
-    let Some(job_id) = db::query!("SELECT job_id FROM failed_jobs WHERE id = {id}").scalar::<String>().await? else {
+    let Some(job_id) = db::query!("SELECT job_id FROM failed_jobs WHERE id = {id}")
+        .scalar::<String>()
+        .await?
+    else {
         return Ok(false);
     };
     let binary = std::env::current_exe()?.to_string_lossy().into_owned();

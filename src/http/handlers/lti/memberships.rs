@@ -8,7 +8,9 @@ use crate::support::developer::api::{ApiError, ApiResult};
 
 /// Names and Role Provisioning Services 2.0: the course roster.
 pub async fn index(Params(course_id): Params<i64>, request: Request) -> ApiResult<Response> {
-    let course = Course::find(course_id).await?.ok_or_else(|| ApiError::not_found("Context"))?;
+    let course = Course::find(course_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("Context"))?;
     service_client(&request, &course, &[SCOPE_NRPS]).await?;
     let members = lti::memberships(&course).await?;
 
@@ -17,6 +19,9 @@ pub async fn index(Params(course_id): Params<i64>, request: Request) -> ApiResul
         "context": lti::context_json(&course),
         "members": members,
     }))
-    .with_header("content-type", "application/vnd.ims.lti-nrps.v2.membershipcontainer+json")
+    .with_header(
+        "content-type",
+        "application/vnd.ims.lti-nrps.v2.membershipcontainer+json",
+    )
     .into_response())
 }

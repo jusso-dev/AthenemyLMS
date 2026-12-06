@@ -46,7 +46,11 @@ impl RunCourseBackup {
 
     async fn failed(self, error: &laravel::Error) -> laravel::Result<()> {
         if let Some(mut backup) = CourseBackup::find(self.backup_id).await? {
-            laravel::model::update!(backup { status: "failed", error: Some(error.to_string()) }).await?;
+            laravel::model::update!(backup {
+                status: "failed",
+                error: Some(error.to_string())
+            })
+            .await?;
         }
         Ok(())
     }

@@ -80,6 +80,7 @@ pub async fn show(
     let conversations = summaries(&user).await?;
     let contacts = messaging::contacts(&user, filters.search.as_deref()).await?;
     let blocked = blocked_contacts(&user).await?;
+    let unread_messages = messaging::unread_count(user.id).await?;
 
     Ok(inertia::render(
         "messaging/Index",
@@ -91,6 +92,7 @@ pub async fn show(
             active => Some(conversation.id),
             messages,
             can_post,
+            unread_messages,
         },
     ))
 }
@@ -138,7 +140,10 @@ pub async fn store(
 }
 
 /// Leaving a group conversation hides it; a direct conversation can't be left, only blocked.
-pub async fn destroy(Authenticated(user): Authenticated<User>, conversation: Conversation) -> laravel::Result<Redirect> {
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    conversation: Conversation,
+) -> laravel::Result<Redirect> {
     let participant = authorize_participant(&user, &conversation).await?;
     laravel::abort_unless(conversation.is_group(), 422)?;
 

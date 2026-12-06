@@ -85,9 +85,14 @@ pub async fn store(
 }
 
 pub async fn show(Authenticated(user): Authenticated<User>, course_backup: CourseBackup) -> laravel::Result<Response> {
-    let course = Course::find(course_backup.course_id.unwrap_or_default()).await?.ok_or_else(|| laravel::abort(404))?;
+    let course = Course::find(course_backup.course_id.unwrap_or_default())
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
     authorize_backup(&user, &course).await?;
-    let path = course_backup.storage_path.clone().filter(|_| course_backup.kind == "backup");
+    let path = course_backup
+        .storage_path
+        .clone()
+        .filter(|_| course_backup.kind == "backup");
     let Some(path) = path else {
         return Err(laravel::abort(404));
     };
@@ -156,11 +161,7 @@ pub async fn update(
     };
 
     let is_moodle = form.file.client_name().to_ascii_lowercase().ends_with(".mbz");
-    let path = form
-        .file
-        .store("restores")
-        .disk(&private())
-        .await?;
+    let path = form.file.store("restores").disk(private()).await?;
     let backup = create!(CourseBackup {
         course_id: merge_into.as_ref().map(|course| course.id),
         user_id: user.id,
@@ -185,12 +186,20 @@ pub async fn update(
     Ok(Redirect::to(format!("/dashboard/restores/{}", backup.id)).with("status", "Restore started."))
 }
 
-pub async fn restore_show(Authenticated(user): Authenticated<User>, course_backup: CourseBackup) -> laravel::Result<Page> {
+pub async fn restore_show(
+    Authenticated(user): Authenticated<User>,
+    course_backup: CourseBackup,
+) -> laravel::Result<Page> {
     laravel::abort_unless(course_backup.user_id == user.id || user.is_admin(), 404)?;
     let course = match course_backup.course_id {
-        Some(id) => Course::find(id).await?.map(|course| json!({ "id": course.id, "title": course.title, "slug": course.slug })),
+        Some(id) => Course::find(id)
+            .await?
+            .map(|course| json!({ "id": course.id, "title": course.title, "slug": course.slug })),
         None => None,
     };
 
-    Ok(inertia::render("backups/RestoreStatus", props! { restore => course_backup, course }))
+    Ok(inertia::render(
+        "backups/RestoreStatus",
+        props! { restore => course_backup, course },
+    ))
 }

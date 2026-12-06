@@ -2,11 +2,14 @@ import { Form, Link } from '@inertiajs/react';
 
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/form';
+import { useT } from '@/i18n';
 import AuthLayout from '@/layouts/auth-layout';
 
 export default function Register() {
+    const t = useT();
+
     return (
-        <AuthLayout title="Create your account" description="Start learning or teaching in minutes.">
+        <AuthLayout title={t('auth.register.title')} description={t('auth.register.description')}>
             <Form
                 action="/register"
                 method="post"
@@ -15,22 +18,22 @@ export default function Register() {
             >
                 {({ errors, processing }) => (
                     <>
-                        <Field label="Full name" htmlFor="name" error={errors.name}>
+                        <Field label={t('auth.full_name')} htmlFor="name" error={errors.name}>
                             <Input id="name" name="name" autoComplete="name" required autoFocus />
                         </Field>
-                        <Field label="Email" htmlFor="email" error={errors.email}>
+                        <Field label={t('auth.email')} htmlFor="email" error={errors.email}>
                             <Input id="email" name="email" type="email" autoComplete="username" required />
                         </Field>
                         <Field
-                            label="Password"
+                            label={t('auth.password')}
                             htmlFor="password"
                             error={errors.password}
-                            hint="At least 8 characters."
+                            hint={t('auth.password_hint')}
                         >
                             <Input id="password" name="password" type="password" autoComplete="new-password" required />
                         </Field>
                         <Field
-                            label="Confirm password"
+                            label={t('auth.confirm_password')}
                             htmlFor="password_confirmation"
                             error={errors.password_confirmation}
                         >
@@ -43,12 +46,12 @@ export default function Register() {
                             />
                         </Field>
                         <Button type="submit" disabled={processing} className="w-full" variant="gold">
-                            {processing ? 'Creating account…' : 'Create account'}
+                            {processing ? t('auth.register.submitting') : t('auth.register.submit')}
                         </Button>
                         <p className="text-center text-sm text-muted-foreground">
-                            Already have an account?{' '}
+                            {t('auth.register.have_account')}{' '}
                             <Link href="/login" className="text-primary hover:underline">
-                                Log in
+                                {t('auth.login.submit')}
                             </Link>
                         </p>
                     </>

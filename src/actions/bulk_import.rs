@@ -9,8 +9,8 @@ use serde_json::json;
 use crate::actions::events::{self, NewEvent};
 use crate::actions::{authoring, enrollments, invitations};
 use crate::models::{
-    BulkImport, Cohort, CohortMembership, Course, CoursePolicy, CourseStatus, CourseVisibility, Enrollment, Organization,
-    OrganizationPolicy, OrganizationRole, User,
+    BulkImport, Cohort, CohortMembership, Course, CoursePolicy, CourseStatus, CourseVisibility, Enrollment,
+    Organization, OrganizationPolicy, OrganizationRole, User,
 };
 
 /// Imports with more rows than this run on the queue; smaller ones commit inline.
@@ -46,8 +46,27 @@ impl Kind {
 
     pub fn columns(self) -> &'static [&'static str] {
         match self {
-            Self::Users => &["email", "name", "password", "role", "course", "course_role", "organization", "org_role", "cohort", "locale"],
-            Self::Courses => &["short_name", "title", "description", "status", "visibility", "price_cents", "organization"],
+            Self::Users => &[
+                "email",
+                "name",
+                "password",
+                "role",
+                "course",
+                "course_role",
+                "organization",
+                "org_role",
+                "cohort",
+                "locale",
+            ],
+            Self::Courses => &[
+                "short_name",
+                "title",
+                "description",
+                "status",
+                "visibility",
+                "price_cents",
+                "organization",
+            ],
             Self::Enrollments => &["email", "course", "role", "action"],
         }
     }
@@ -86,7 +105,10 @@ pub struct Preview {
 type Row = HashMap<String, String>;
 
 pub fn parse(bytes: &[u8], kind: Kind) -> Result<Vec<Row>, String> {
-    let mut reader = csv::ReaderBuilder::new().trim(csv::Trim::All).flexible(true).from_reader(bytes);
+    let mut reader = csv::ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .flexible(true)
+        .from_reader(bytes);
     let headers: Vec<String> = reader
         .headers()
         .map_err(|_| "The file isn't valid CSV.".to_owned())?
@@ -98,11 +120,18 @@ pub fn parse(bytes: &[u8], kind: Kind) -> Result<Vec<Row>, String> {
             return Err(format!("The CSV needs a `{required}` column."));
         }
     }
-    let unknown: Vec<&String> = headers.iter().filter(|header| !kind.columns().contains(&header.as_str())).collect();
+    let unknown: Vec<&String> = headers
+        .iter()
+        .filter(|header| !kind.columns().contains(&header.as_str()))
+        .collect();
     if !unknown.is_empty() {
         return Err(format!(
             "Unknown column(s): {}. Allowed: {}.",
-            unknown.iter().map(|column| column.as_str()).collect::<Vec<_>>().join(", "),
+            unknown
+                .iter()
+                .map(|column| column.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
             kind.columns().join(", ")
         ));
     }
@@ -164,7 +193,10 @@ impl Scope {
         {
             return Ok(None);
         }
-        if !self.actor.can(CoursePolicy::manage, &course).await? && !self.actor.is_admin() && self.organization.is_none() {
+        if !self.actor.can(CoursePolicy::manage, &course).await?
+            && !self.actor.is_admin()
+            && self.organization.is_none()
+        {
             return Ok(None);
         }
 
@@ -175,7 +207,9 @@ impl Scope {
         match (reference, &self.organization) {
             (None, scoped) => Ok(Ok(scoped.clone())),
             (Some(slug), Some(scoped)) if scoped.slug == slug => Ok(Ok(Some(scoped.clone()))),
-            (Some(slug), Some(_)) => Ok(Err(format!("You can only import into your own organisation, not `{slug}`."))),
+            (Some(slug), Some(_)) => Ok(Err(format!(
+                "You can only import into your own organisation, not `{slug}`."
+            ))),
             (Some(slug), None) => Ok(Organization::query()
                 .filter(Organization::slug.eq(slug))
                 .first()
@@ -188,21 +222,20 @@ impl Scope {
 
 /// Validates every row and describes what committing would do, without writing anything.
 pub async fn preview(scope: &Scope, kind: Kind, rows: &[Row]) -> laravel::Result<Preview> {
-    let mut preview = Preview { total: rows.len(), ..Default::default() };
+    let mut preview = Preview {
+        total: rows.len(),
+        ..Default::default()
+    };
     let mut seen: HashMap<String, usize> = HashMap::new();
 
     for (index, row) in rows.iter().enumerate() {
         let line = index + 2;
-        let key = match kind {
-            Kind::Courses => row.get("short_name").cloned().unwrap_or_default().to_lowercase(),
-            _ => format!(
-                "{}|{}",
-                row.get("email").cloned().unwrap_or_default().to_lowercase(),
-                row.get("course").cloned().unwrap_or_default()
-            ),
-        };
+        let key = row_key(kind, row);
         if let Some(first) = seen.insert(key, line) {
-            preview.errors.push(RowError { row: line, message: format!("Duplicate of row {first}.") });
+            preview.errors.push(RowError {
+                row: line,
+                message: format!("Duplicate of row {first}."),
+            });
             continue;
         }
 
@@ -220,6 +253,17 @@ pub async fn preview(scope: &Scope, kind: Kind, rows: &[Row]) -> laravel::Result
     }
 
     Ok(preview)
+}
+
+/// Rows that name the same user (or course, or enrolment) twice are duplicates; only the first
+/// one is applied, in both the preview and the commit.
+fn row_key(kind: Kind, row: &Row) -> String {
+    let get = |name: &str| row.get(name).cloned().unwrap_or_default().to_lowercase();
+    match kind {
+        Kind::Users => get("email"),
+        Kind::Courses => get("short_name"),
+        Kind::Enrollments => format!("{}|{}", get("email"), get("course")),
+    }
 }
 
 async fn plan_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<Result<RowPlan, String>> {
@@ -251,7 +295,9 @@ async fn plan_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<Resul
             if let Some(role) = get("org_role")
                 && parse_org_role(role).is_none()
             {
-                return Ok(Err(format!("Organisation role must be admin, instructor or member, not `{role}`.")));
+                return Ok(Err(format!(
+                    "Organisation role must be admin, instructor or member, not `{role}`."
+                )));
             }
             if get("cohort").is_some() && get("course").is_none() {
                 return Ok(Err("A cohort needs a course column on the same row.".into()));
@@ -284,7 +330,14 @@ async fn plan_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<Resul
             RowPlan {
                 row: 0,
                 action: if exists { "update" } else { "create" }.into(),
-                summary: format!("{email}{}", if notes.is_empty() { String::new() } else { format!(" — {}", notes.join(", ")) }),
+                summary: format!(
+                    "{email}{}",
+                    if notes.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" — {}", notes.join(", "))
+                    }
+                ),
             }
             .into()
         }
@@ -296,12 +349,16 @@ async fn plan_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<Resul
             if let Some(status) = get("status")
                 && !["draft", "published", "archived"].contains(&status)
             {
-                return Ok(Err(format!("Status must be draft, published or archived, not `{status}`.")));
+                return Ok(Err(format!(
+                    "Status must be draft, published or archived, not `{status}`."
+                )));
             }
             if let Some(visibility) = get("visibility")
                 && !["public", "organization", "hidden"].contains(&visibility)
             {
-                return Ok(Err(format!("Visibility must be public, organization or hidden, not `{visibility}`.")));
+                return Ok(Err(format!(
+                    "Visibility must be public, organization or hidden, not `{visibility}`."
+                )));
             }
             if get("price_cents").is_some_and(|price| price.parse::<u32>().is_err()) {
                 return Ok(Err("price_cents must be a whole number of cents.".into()));
@@ -309,19 +366,32 @@ async fn plan_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<Resul
             if let Err(message) = scope.organization(get("organization")).await? {
                 return Ok(Err(message));
             }
-            let existing = Course::query().filter(Course::short_name.eq(short_name)).first().await?;
+            let existing = Course::query()
+                .filter(Course::short_name.eq(short_name))
+                .first()
+                .await?;
             match existing {
                 Some(course) => {
                     if scope.course(short_name).await?.is_none() {
                         return Ok(Err(format!("`{short_name}` belongs to a course you can't manage.")));
                     }
-                    RowPlan { row: 0, action: "update".into(), summary: format!("{short_name} — {}", course.title) }.into()
+                    RowPlan {
+                        row: 0,
+                        action: "update".into(),
+                        summary: format!("{short_name} — {}", course.title),
+                    }
+                    .into()
                 }
                 None => {
                     let Some(title) = get("title").filter(|title| title.chars().count() >= 3) else {
                         return Ok(Err("New courses need a title of at least 3 characters.".into()));
                     };
-                    RowPlan { row: 0, action: "create".into(), summary: format!("{short_name} — {title}") }.into()
+                    RowPlan {
+                        row: 0,
+                        action: "create".into(),
+                        summary: format!("{short_name} — {title}"),
+                    }
+                    .into()
                 }
             }
         }
@@ -346,7 +416,12 @@ async fn plan_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<Resul
             let existing = Enrollment::find_for(user.id, course.id).await?;
             RowPlan {
                 row: 0,
-                action: if existing.is_some() || action == "unenrol" { "update" } else { "create" }.into(),
+                action: if existing.is_some() || action == "unenrol" {
+                    "update"
+                } else {
+                    "create"
+                }
+                .into(),
                 summary: format!("{action} {} in {}", user.email, course.title),
             }
             .into()
@@ -371,16 +446,31 @@ pub async fn commit(import: &mut BulkImport) -> laravel::Result<()> {
         },
         actor,
     };
-    let bytes = storage::disk(&crate::support::storage::private())?.get(&import.storage_path).await?;
+    let bytes = storage::disk(&crate::support::storage::private())?
+        .get(&import.storage_path)
+        .await?;
     let rows = parse(&bytes, kind).map_err(laravel::Error::msg)?;
 
-    update!(import { status: "running", total_rows: rows.len() as i32, processed_rows: 0 }).await?;
+    update!(import {
+        status: "running",
+        total_rows: rows.len() as i32,
+        processed_rows: 0
+    })
+    .await?;
 
     let (mut created, mut updated) = (0, 0);
     let mut errors: Vec<RowError> = Vec::new();
+    let mut seen: HashMap<String, usize> = HashMap::new();
     for (chunk_index, chunk) in rows.chunks(CHUNK).enumerate() {
         for (offset, row) in chunk.iter().enumerate() {
             let line = chunk_index * CHUNK + offset + 2;
+            if let Some(first) = seen.insert(row_key(kind, row), line) {
+                errors.push(RowError {
+                    row: line,
+                    message: format!("Duplicate of row {first}."),
+                });
+                continue;
+            }
             match plan_row(&scope, kind, row).await? {
                 Ok(plan) => {
                     apply_row(&scope, kind, row).await?;
@@ -408,7 +498,9 @@ pub async fn commit(import: &mut BulkImport) -> laravel::Result<()> {
         finished_at: Some(laravel::now().timestamp()),
     })
     .await?;
-    let _ = storage::disk(&crate::support::storage::private())?.delete(&import.storage_path).await;
+    let _ = storage::disk(&crate::support::storage::private())?
+        .delete(&import.storage_path)
+        .await;
 
     events::record(NewEvent {
         kind: "bulk_import.completed",
@@ -445,12 +537,16 @@ async fn apply_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<()> 
                     user
                 }
                 None => {
-                    let password = get("password").map(str::to_owned).unwrap_or_else(|| laravel::str::password(24));
+                    let password = get("password")
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| laravel::str::password(24));
                     create!(User {
                         name: get("name").unwrap_or(&email),
                         email: &email,
                         password: password.as_str(),
-                        role: get("role").and_then(parse_site_role).unwrap_or(crate::models::Role::Student),
+                        role: get("role")
+                            .and_then(parse_site_role)
+                            .unwrap_or(crate::models::Role::Student),
                         locale: get("locale"),
                         email_verified_at: Some(laravel::now().timestamp()),
                     })
@@ -459,7 +555,9 @@ async fn apply_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<()> 
             };
 
             if let Ok(Some(organization)) = scope.organization(get("organization")).await? {
-                let role = get("org_role").and_then(parse_org_role).unwrap_or(OrganizationRole::Member);
+                let role = get("org_role")
+                    .and_then(parse_org_role)
+                    .unwrap_or(OrganizationRole::Member);
                 invitations::add_member(organization.id, &user, role).await?;
             }
             if let Some(reference) = get("course")
@@ -474,23 +572,38 @@ async fn apply_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<()> 
         }
         Kind::Courses => {
             let short_name = get("short_name").unwrap_or_default();
-            let organization_id = scope.organization(get("organization")).await?.ok().flatten().map(|organization| organization.id);
+            let organization_id = scope
+                .organization(get("organization"))
+                .await?
+                .ok()
+                .flatten()
+                .map(|organization| organization.id);
             let status = get("status").and_then(parse_status);
             let visibility = get("visibility").and_then(parse_visibility);
             let price = get("price_cents").and_then(|price| price.parse::<i32>().ok());
 
-            match Course::query().filter(Course::short_name.eq(short_name)).first().await? {
+            match Course::query()
+                .filter(Course::short_name.eq(short_name))
+                .first()
+                .await?
+            {
                 Some(mut course) => {
                     if let Some(title) = get("title") {
                         update!(course { title }).await?;
                     }
                     if let Some(description) = get("description") {
-                        update!(course { description: Some(description) }).await?;
+                        update!(course {
+                            description: Some(description)
+                        })
+                        .await?;
                     }
                     if let Some(status) = status {
                         update!(course { status }).await?;
                         if status == CourseStatus::Published && course.published_at.is_none() {
-                            update!(course { published_at: Some(laravel::now().timestamp()) }).await?;
+                            update!(course {
+                                published_at: Some(laravel::now().timestamp())
+                            })
+                            .await?;
                         }
                     }
                     if let Some(visibility) = visibility {
@@ -532,7 +645,10 @@ async fn apply_row(scope: &Scope, kind: Kind, row: &Row) -> laravel::Result<()> 
                 if let Some(mut enrollment) = Enrollment::find_for(user.id, course.id).await?
                     && enrollment.status.grants_access()
                 {
-                    update!(enrollment { status: crate::models::EnrollmentStatus::Cancelled }).await?;
+                    update!(enrollment {
+                        status: crate::models::EnrollmentStatus::Cancelled
+                    })
+                    .await?;
                     enrollments::record_cancelled(&enrollment, &course, Some(scope.actor.id)).await?;
                 }
             } else {
@@ -575,7 +691,11 @@ async fn join_cohort(course: &Course, user: &User, name: &str) -> laravel::Resul
         .exists()
         .await?;
     if !exists {
-        create!(CohortMembership { cohort_id: cohort.id, user_id: user.id }).await?;
+        create!(CohortMembership {
+            cohort_id: cohort.id,
+            user_id: user.id
+        })
+        .await?;
     }
     Ok(())
 }
@@ -584,7 +704,11 @@ fn is_email(email: &str) -> bool {
     let Some((local, domain)) = email.split_once('@') else {
         return false;
     };
-    !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !email.contains(char::is_whitespace) && email.len() <= 255
+    !local.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !email.contains(char::is_whitespace)
+        && email.len() <= 255
 }
 
 fn parse_site_role(role: &str) -> Option<crate::models::Role> {
@@ -625,8 +749,12 @@ fn parse_visibility(visibility: &str) -> Option<CourseVisibility> {
 /// Sample CSVs offered as templates on the import page.
 pub fn template(kind: Kind) -> &'static str {
     match kind {
-        Kind::Users => "email,name,role,course,course_role,organization,org_role,cohort,locale\nada@example.com,Ada Lovelace,student,LDF101,student,,,,en\n",
-        Kind::Courses => "short_name,title,description,status,visibility,price_cents\nLDF101,Learning Design Foundations,An introduction,draft,public,0\n",
+        Kind::Users => {
+            "email,name,role,course,course_role,organization,org_role,cohort,locale\nada@example.com,Ada Lovelace,student,LDF101,student,,,,en\n"
+        }
+        Kind::Courses => {
+            "short_name,title,description,status,visibility,price_cents\nLDF101,Learning Design Foundations,An introduction,draft,public,0\n"
+        }
         Kind::Enrollments => "email,course,role,action\nada@example.com,LDF101,student,enrol\n",
     }
 }

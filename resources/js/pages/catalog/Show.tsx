@@ -7,6 +7,7 @@ import { Button, LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/form';
 import { EmptyState } from '@/components/ui/misc';
+import { useT } from '@/i18n';
 import PublicLayout from '@/layouts/public-layout';
 import { formatMoney } from '@/lib/utils';
 
@@ -38,17 +39,18 @@ interface Props {
     };
 }
 
-function formatDuration(minutes: number) {
-    if (minutes <= 0) return 'Self-paced';
-    if (minutes < 60) return `${minutes} min`;
+function formatDuration(minutes: number, t: ReturnType<typeof useT>) {
+    if (minutes <= 0) return t('catalog.self_paced');
+    if (minutes < 60) return t('catalog.minutes', { minutes });
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
-    return rest ? `${hours} h ${rest} min` : `${hours} h`;
+    return rest ? t('catalog.hours_minutes', { hours, minutes: rest }) : t('catalog.hours', { hours });
 }
 
 export default function CatalogShow({ course, sections, lesson_count, viewer }: Props) {
     const free = course.price_cents === 0;
     const previewCount = sections.flatMap((section) => section.lessons).filter((lesson) => lesson.preview).length;
+    const t = useT();
 
     return (
         <PublicLayout title={`${course.title} — Athenemy`}>
@@ -71,26 +73,28 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                         ) : null}
                         <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300">
                             <div className="flex items-center gap-1.5">
-                                <dt className="sr-only">Duration</dt>
+                                <dt className="sr-only">{t('catalog.duration')}</dt>
                                 <Clock className="h-4 w-4 text-gold" aria-hidden="true" />
-                                <dd>{formatDuration(course.duration_minutes)}</dd>
+                                <dd>{formatDuration(course.duration_minutes, t)}</dd>
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <dt className="sr-only">Lessons</dt>
+                                <dt className="sr-only">{t('catalog.lessons')}</dt>
                                 <BookOpen className="h-4 w-4 text-gold" aria-hidden="true" />
                                 <dd>
-                                    {lesson_count} {lesson_count === 1 ? 'lesson' : 'lessons'}
+                                    {t(lesson_count === 1 ? 'catalog.lesson_one' : 'catalog.lesson_other', {
+                                        count: lesson_count,
+                                    })}
                                 </dd>
                             </div>
                             {course.certificates_enabled ? (
                                 <div className="flex items-center gap-1.5">
-                                    <dt className="sr-only">Certificate</dt>
+                                    <dt className="sr-only">{t('catalog.certificate')}</dt>
                                     <Award className="h-4 w-4 text-gold" aria-hidden="true" />
-                                    <dd>Certificate of completion</dd>
+                                    <dd>{t('catalog.certificate_of_completion')}</dd>
                                 </div>
                             ) : null}
                             <div className="flex items-center gap-1.5">
-                                <dt>Instructor:</dt>
+                                <dt>{t('catalog.instructor_label')}</dt>
                                 <dd className="font-medium text-white">{course.instructor.name}</dd>
                             </div>
                         </dl>
@@ -99,7 +103,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                     <Card className="h-fit text-card-foreground lg:sticky lg:top-6">
                         <CardHeader>
                             <CardTitle className="text-3xl">
-                                {free ? 'Free' : formatMoney(course.price_cents, course.currency)}
+                                {free ? t('catalog.free') : formatMoney(course.price_cents, course.currency)}
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -114,7 +118,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                     {course.description ? (
                         <section aria-labelledby="about-heading">
                             <h2 id="about-heading" className="font-serif text-2xl font-semibold">
-                                About this course
+                                {t('catalog.about_course')}
                             </h2>
                             <p className="mt-3 leading-7 whitespace-pre-line text-muted-foreground">
                                 {course.description}
@@ -125,11 +129,11 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                     <section aria-labelledby="curriculum-heading">
                         <div className="flex items-end justify-between gap-4">
                             <h2 id="curriculum-heading" className="font-serif text-2xl font-semibold">
-                                Curriculum
+                                {t('catalog.curriculum')}
                             </h2>
                             {previewCount > 0 ? (
                                 <p className="text-sm text-muted-foreground">
-                                    {previewCount} free preview {previewCount === 1 ? 'lesson' : 'lessons'}
+                                    {t('catalog.previews', { count: previewCount })}
                                 </p>
                             ) : null}
                         </div>
@@ -137,8 +141,8 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                             {sections.length === 0 ? (
                                 <EmptyState
                                     icon={<LibraryBig className="h-8 w-8" />}
-                                    title="Curriculum coming soon"
-                                    description="The instructor hasn't published lessons for this course yet."
+                                    title={t('catalog.curriculum_soon')}
+                                    description={t('catalog.curriculum_soon_description')}
                                 />
                             ) : (
                                 <Curriculum
@@ -159,7 +163,7 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
                 <aside aria-labelledby="instructor-heading">
                     <Card>
                         <CardHeader>
-                            <CardTitle id="instructor-heading">Your instructor</CardTitle>
+                            <CardTitle id="instructor-heading">{t('catalog.your_instructor')}</CardTitle>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-3">
                             <div className="flex items-center gap-3">
@@ -192,16 +196,19 @@ export default function CatalogShow({ course, sections, lesson_count, viewer }: 
 
 function EnrolPanel({ course, viewer }: Pick<Props, 'course' | 'viewer'>) {
     const enrolled = viewer.enrollment_status === 'active' || viewer.enrollment_status === 'completed';
+    const t = useT();
 
     if (enrolled) {
         return (
             <div className="flex flex-col gap-3">
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <ListChecks className="h-4 w-4" aria-hidden="true" />
-                    {viewer.enrollment_status === 'completed' ? "You've completed this course." : "You're enrolled."}
+                    {viewer.enrollment_status === 'completed' ? t('catalog.completed') : t('catalog.enrolled')}
                 </p>
                 <LinkButton href={`/learn/${course.slug}`} size="lg" className="w-full">
-                    {viewer.enrollment_status === 'completed' ? 'Review course' : 'Continue learning'}
+                    {viewer.enrollment_status === 'completed'
+                        ? t('catalog.review_course')
+                        : t('catalog.continue_learning')}
                 </LinkButton>
             </div>
         );
@@ -211,9 +218,9 @@ function EnrolPanel({ course, viewer }: Pick<Props, 'course' | 'viewer'>) {
         return (
             <div className="flex flex-col gap-3">
                 <LinkButton href={`/courses/${course.slug}/checkout`} size="lg" className="w-full">
-                    <ShoppingCart className="h-4 w-4" aria-hidden="true" /> Buy course
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" /> {t('catalog.buy')}
                 </LinkButton>
-                <p className="text-center text-xs text-muted-foreground">Secure checkout. Lifetime access.</p>
+                <p className="text-center text-xs text-muted-foreground">{t('catalog.secure_checkout')}</p>
             </div>
         );
     }
@@ -222,21 +229,17 @@ function EnrolPanel({ course, viewer }: Pick<Props, 'course' | 'viewer'>) {
         return (
             <div className="flex flex-col gap-3">
                 <LinkButton href="/login" size="lg" className="w-full">
-                    Log in to enrol
+                    {t('catalog.login_to_enrol')}
                 </LinkButton>
                 <LinkButton href="/register" variant="outline" className="w-full">
-                    Create a free account
+                    {t('catalog.create_free_account')}
                 </LinkButton>
             </div>
         );
     }
 
     if (!course.self_enrollment) {
-        return (
-            <p className="text-sm text-muted-foreground">
-                Enrolment for this course is managed by your instructor or organisation.
-            </p>
-        );
+        return <p className="text-sm text-muted-foreground">{t('catalog.managed_enrolment')}</p>;
     }
 
     return (
@@ -247,12 +250,12 @@ function EnrolPanel({ course, viewer }: Pick<Props, 'course' | 'viewer'>) {
                         <Field
                             label={
                                 <span className="inline-flex items-center gap-1.5">
-                                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Enrolment key
+                                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> {t('catalog.enrolment_key')}
                                 </span>
                             }
                             htmlFor="enrollment_key"
                             error={errors.enrollment_key}
-                            hint="Your instructor shares this key with invited learners."
+                            hint={t('catalog.enrolment_key_hint')}
                         >
                             <Input
                                 id="enrollment_key"
@@ -268,7 +271,7 @@ function EnrolPanel({ course, viewer }: Pick<Props, 'course' | 'viewer'>) {
                         </p>
                     ) : null}
                     <Button type="submit" size="lg" className="w-full" disabled={processing}>
-                        {processing ? 'Enrolling…' : 'Enrol for free'}
+                        {processing ? t('catalog.enrolling') : t('catalog.enrol_free')}
                     </Button>
                 </>
             )}

@@ -22,6 +22,7 @@ pub const SCOPES: &[(&str, &str)] = &[
     ("live_sessions:read", "List scheduled live sessions"),
     ("webhooks:write", "Manage webhook endpoints"),
     ("portal:read", "Read the published portal"),
+    ("lti:read", "List registered LTI 1.3 external tools"),
 ];
 
 /// Event types a webhook endpoint or automation rule may subscribe to.

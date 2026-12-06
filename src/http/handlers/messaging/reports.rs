@@ -84,7 +84,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, message_report: Mess
     ))
 }
 
-pub async fn update(Authenticated(user): Authenticated<User>, mut message_report: MessageReport) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    mut message_report: MessageReport,
+) -> laravel::Result<Redirect> {
     user.authorize(AdminPolicy::administer, ()).await?;
 
     update!(message_report {
@@ -93,7 +96,15 @@ pub async fn update(Authenticated(user): Authenticated<User>, mut message_report
         resolved_at: Some(laravel::now().timestamp()),
     })
     .await?;
-    audit::log(None, Some(user.id), "messaging.report_resolved", "message_report", message_report.id, json!({})).await?;
+    audit::log(
+        None,
+        Some(user.id),
+        "messaging.report_resolved",
+        "message_report",
+        message_report.id,
+        json!({}),
+    )
+    .await?;
 
     Ok(Redirect::to("/dashboard/admin/message-reports").with("status", "Report resolved."))
 }

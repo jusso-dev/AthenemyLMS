@@ -21,7 +21,11 @@ pub async fn store(Valid(form): Valid<TokenRequest>) -> laravel::Result<Response
     if form.grant_type != "client_credentials"
         || form.client_assertion_type != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
     {
-        return Ok((StatusCode::BAD_REQUEST, Json(json!({ "error": "unsupported_grant_type" }))).into_response());
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "unsupported_grant_type" })),
+        )
+            .into_response());
     }
 
     let (token, scopes) = lti::issue_access_token(&form.client_assertion, &form.scope).await?;
