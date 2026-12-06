@@ -1,0 +1,122 @@
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use serde::Serialize;
+
+use crate::actions::learning;
+use crate::http::handlers::learning::outline;
+use crate::models::{Assessment, Certificate, Course, Enrollment, LessonProgress, User};
+
+#[derive(Serialize)]
+struct CourseHome {
+    id: i64,
+    title: String,
+    slug: String,
+    subtitle: Option<String>,
+    certificates_enabled: bool,
+}
+
+#[derive(Serialize)]
+struct AssessmentItem {
+    id: i64,
+    title: String,
+    kind: crate::models::AssessmentType,
+    required: bool,
+    passed: bool,
+    closes_at: Option<laravel::time::Timestamp>,
+}
+
+/// The learner's course home: curriculum with completion ticks, progress, required work and the
+/// certificate once it is issued.
+pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> laravel::Result<Page> {
+    let enrollment = enrollment_for(&user, &course).await?;
+
+    let completed = LessonProgress::completed_lesson_ids(user.id, course.id).await?;
+    let sections = outline::for_course(&course, &completed).await?;
+    let next_lesson = outline::lessons(&sections)
+        .find(|lesson| !lesson.completed)
+        .or_else(|| outline::lessons(&sections).next())
+        .map(|lesson| lesson.id);
+    let completion = learning::completion(user.id, course.id).await?;
+    let assessments = assessments_for(&user, &course).await?;
+    let certificate = Certificate::find_for(user.id, course.id)
+        .await?
+        .filter(|certificate| !certificate.is_revoked());
+
+    let home = CourseHome {
+        id: course.id,
+        title: course.title,
+        slug: course.slug,
+        subtitle: course.subtitle,
+        certificates_enabled: course.certificates_enabled,
+    };
+    let progress = completion.percent();
+
+    Ok(inertia::render(
+        "learning/Course",
+        props! {
+            course => home,
+            enrollment => props_for(&enrollment),
+            sections,
+            next_lesson,
+            progress,
+            completion,
+            assessments,
+            certificate => certificate.map(|certificate| certificate.certificate_number),
+        },
+    ))
+}
+
+/// The learner's enrolment, or 404 so courses they can't access stay invisible.
+pub async fn enrollment_for(user: &User, course: &Course) -> laravel::Result<Enrollment> {
+    Enrollment::find_for(user.id, course.id)
+        .await?
+        .filter(|enrollment| enrollment.status.grants_access())
+        .or_abort(404)
+}
+
+#[derive(Serialize)]
+struct EnrollmentProps {
+    status: crate::models::EnrollmentStatus,
+    due_at: Option<laravel::time::Timestamp>,
+    completed_at: Option<laravel::time::Timestamp>,
+}
+
+fn props_for(enrollment: &Enrollment) -> EnrollmentProps {
+    EnrollmentProps {
+        status: enrollment.status,
+        due_at: enrollment.due_at,
+        completed_at: enrollment.completed_at,
+    }
+}
+
+async fn assessments_for(user: &User, course: &Course) -> laravel::Result<Vec<AssessmentItem>> {
+    let assessments = Assessment::query()
+        .filter(Assessment::course_id.eq(course.id))
+        .order_by(Assessment::position)
+        .order_by(Assessment::id)
+        .get()
+        .await?;
+    let passed = passed_assessment_ids(user.id, course.id).await?;
+
+    Ok(assessments
+        .into_iter()
+        .map(|assessment| AssessmentItem {
+            passed: passed.contains(&assessment.id),
+            id: assessment.id,
+            title: assessment.title,
+            kind: assessment.kind,
+            required: assessment.required_for_completion,
+            closes_at: assessment.closes_at,
+        })
+        .collect())
+}
+
+async fn passed_assessment_ids(user_id: i64, course_id: i64) -> laravel::Result<Vec<i64>> {
+    laravel::db::query!(
+        "SELECT DISTINCT s.assessment_id FROM assessment_submissions s
+         JOIN assessments a ON a.id = s.assessment_id
+         WHERE s.user_id = {user_id} AND a.course_id = {course_id} AND s.passed"
+    )
+    .select_as::<i64>()
+    .await
+}

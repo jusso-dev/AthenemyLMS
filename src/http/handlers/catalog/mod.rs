@@ -1,1 +1,3 @@
-// Handlers for the `catalog` slice.
+pub mod certificates;
+pub mod courses;
+pub mod enrollments;
