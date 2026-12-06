@@ -1,9 +1,10 @@
-use laravel::model::{BelongsTo, HasMany, model};
+use laravel::auth::policy;
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Course, CourseStatus, User};
+use crate::models::{Course, CourseStatus, Organization, OrganizationMembership, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -127,5 +128,66 @@ impl CommerceCoupon {
             && self.starts_at.is_none_or(|starts| starts <= now)
             && self.ends_at.is_none_or(|ends| ends > now)
             && self.max_redemptions.is_none_or(|max| self.redemption_count < max)
+    }
+}
+
+impl CommerceCoupon {
+    pub async fn find_code(organization_id: i64, code: &str) -> laravel::Result<Option<Self>> {
+        Self::query()
+            .filter(Self::organization_id.eq(organization_id) & Self::code.eq(code.trim().to_uppercase()))
+            .first()
+            .await
+    }
+
+    pub fn unavailable_reason(&self, now: Timestamp) -> Option<&'static str> {
+        if !self.active {
+            Some("That coupon is no longer active.")
+        } else if self.starts_at.is_some_and(|starts| starts > now) {
+            Some("That coupon is not active yet.")
+        } else if self.ends_at.is_some_and(|ends| ends <= now) {
+            Some("That coupon has expired.")
+        } else if self.max_redemptions.is_some_and(|max| self.redemption_count >= max) {
+            Some("That coupon has reached its redemption limit.")
+        } else {
+            None
+        }
+    }
+}
+
+impl CourseBundle {
+    pub fn is_published(&self) -> bool {
+        self.status == CourseStatus::Published
+    }
+}
+
+/// Organisation owners and admins (and site admins) manage commerce.
+pub struct CommercePolicy;
+
+#[policy]
+impl CommercePolicy {
+    pub async fn manage(user: &User, organization: &Organization) -> laravel::Result<bool> {
+        if user.is_admin() {
+            return Ok(true);
+        }
+
+        OrganizationMembership::can_manage_organization(organization.id, user.id).await
+    }
+}
+
+#[factory(Payment)]
+pub struct PaymentFactory;
+
+impl PaymentFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<Payment> {
+        create!(Payment {
+            user: User::factory(),
+            amount_cents: 4900,
+            currency: "usd",
+        })
+    }
+
+    pub fn paid(self, intent: &str) -> Self {
+        let intent = intent.to_owned();
+        self.state(move |payment, _| payment.status(PaymentStatus::Paid).stripe_payment_id(intent.clone()))
     }
 }
