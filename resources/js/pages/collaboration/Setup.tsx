@@ -72,7 +72,9 @@ export default function Setup(props: SetupProps) {
                 </div>
             </div>
             <div className="mb-6 flex flex-wrap items-center gap-3">
-                <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">{activity.title}</h1>
+                <h1 className="font-serif text-[1.75rem] leading-[1.2] font-semibold sm:text-[2rem]">
+                    {activity.title}
+                </h1>
                 <Badge variant="gold">{activity.kind_label}</Badge>
             </div>
 

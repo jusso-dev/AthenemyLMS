@@ -238,7 +238,7 @@ export default function Feedback(props: Props) {
 
                 {results ? (
                     <section aria-labelledby="feedback-results" className="grid gap-4">
-                        <h2 id="feedback-results" className="text-lg font-semibold">
+                        <h2 id="feedback-results" className="font-serif text-lg font-semibold">
                             {t('collaboration.feedback.results', { count: results.count })}
                         </h2>
                         {results.questions.map((result) => (

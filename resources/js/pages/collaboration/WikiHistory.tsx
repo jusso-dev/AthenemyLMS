@@ -34,7 +34,7 @@ export default function WikiHistory({ course, activity, page, versions, from, to
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {page.title}
                 </Link>
             </div>
-            <h1 className="mb-1 font-serif text-2xl font-semibold tracking-tight">
+            <h1 className="mb-1 font-serif text-[1.75rem] leading-[1.2] font-semibold">
                 {t('collaboration.wiki.history_of', { title: page.title })}
             </h1>
             <p className="mb-6 text-sm text-muted-foreground">{activity.title}</p>
@@ -114,9 +114,9 @@ export default function WikiHistory({ course, activity, page, versions, from, to
                                     key={index}
                                     className={
                                         line.kind === 'added'
-                                            ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100'
+                                            ? 'bg-success-soft text-foreground'
                                             : line.kind === 'removed'
-                                              ? 'bg-red-50 text-red-900 line-through dark:bg-red-950 dark:text-red-100'
+                                              ? 'bg-destructive-soft text-foreground line-through'
                                               : ''
                                     }
                                 >

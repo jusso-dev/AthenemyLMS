@@ -65,7 +65,7 @@ export default function WorkshopAssess({
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {activity.title}
                 </Link>
             </div>
-            <h1 className="mb-6 font-serif text-2xl font-semibold tracking-tight">
+            <h1 className="mb-6 font-serif text-[1.75rem] leading-[1.2] font-semibold">
                 {t('collaboration.workshop.assessing', { title: submission.title })}
             </h1>
             <p className="sr-only">{course.title}</p>

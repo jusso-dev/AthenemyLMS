@@ -70,7 +70,7 @@ export function ActivityShell({
                         <div>
                             <h1
                                 id="activity-title"
-                                className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl"
+                                className="font-serif text-[1.75rem] leading-[1.2] font-semibold sm:text-[2rem]"
                             >
                                 {activity.title}
                             </h1>
@@ -83,7 +83,7 @@ export function ActivityShell({
                         <div className="flex flex-wrap items-center gap-2">
                             {actions}
                             {frame?.completed ? (
-                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-100 px-2.5 py-1 text-sm font-medium text-emerald-800">
+                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-success-soft px-2.5 py-1 text-sm font-medium text-success">
                                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />{' '}
                                     {t('collaboration.completed')}
                                 </span>

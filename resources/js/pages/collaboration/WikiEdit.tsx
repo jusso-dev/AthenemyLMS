@@ -31,13 +31,13 @@ export default function WikiEdit({ course, activity, page, locked_by, lease_unti
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {activity.title}
                 </Link>
             </div>
-            <h1 className="mb-4 font-serif text-2xl font-semibold tracking-tight">
+            <h1 className="mb-4 font-serif text-[1.75rem] leading-[1.2] font-semibold">
                 {t('collaboration.wiki.editing', { title: page.title })}
             </h1>
             {locked_by ? (
                 <div
                     role="alert"
-                    className="mb-4 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                    className="mb-4 flex items-center gap-2 rounded-md border border-warning/25 bg-warning-soft p-3 text-sm text-foreground"
                 >
                     <Lock className="h-4 w-4" aria-hidden="true" />
                     {t('collaboration.wiki.locked', {
