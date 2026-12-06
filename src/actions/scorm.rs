@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::Path;
 
 use laravel::db;
 use laravel::model::create;
+use laravel::storage::{self, Disk};
 use laravel::time::ToSpan;
 use serde::Serialize;
 use serde_json::json;
@@ -11,38 +12,46 @@ use crate::actions::completion_hook;
 use crate::actions::events::{self, NewEvent};
 use crate::models::{Course, Enrollment, ExternalPackage, ExternalPackageAttempt, ExternalPackageSession, User};
 use crate::support::scorm::{self, PreparedPackage};
+use crate::support::storage::SCORM;
 
 pub const STATUS_READY: &str = "ready";
 pub const STATUS_DISABLED: &str = "disabled";
 
-/// Private storage root for extracted packages; never served from `public/`.
-pub fn storage_root() -> PathBuf {
-    laravel::config().app.storage_path("app")
+/// The private disk extracted packages live on; assets are only ever served through
+/// token-checked routes.
+pub fn disk() -> laravel::Result<Disk> {
+    storage::disk(SCORM)
 }
 
-pub fn package_directory(storage_key: &str) -> PathBuf {
-    storage_root().join(storage_key)
-}
-
-/// Validates an uploaded ZIP, extracts it to private storage, and registers the package.
+/// Validates a SCORM ZIP on local disk, extracts it to the private SCORM disk, and registers it.
+/// The archive is read from `zip_path` entry by entry and never held in memory.
 pub async fn import(
     course: &Course,
     uploader: &User,
     title: Option<String>,
     lesson_id: Option<i64>,
-    bytes: Vec<u8>,
+    zip_path: &Path,
 ) -> laravel::Result<Result<ExternalPackage, String>> {
-    let prepared = match laravel::task::spawn_blocking(move || scorm::prepare(&bytes)).await? {
+    let staging = tempfile::tempdir()?;
+    let (zip_path, staging_path) = (zip_path.to_path_buf(), staging.path().to_path_buf());
+
+    let prepared = laravel::task::spawn_blocking(move || -> Result<PreparedPackage, String> {
+        let file =
+            std::fs::File::open(&zip_path).map_err(|_| "The upload is not a readable ZIP archive.".to_string())?;
+        scorm::prepare(std::io::BufReader::new(file), &staging_path)
+    })
+    .await?;
+    let prepared = match prepared {
         Ok(prepared) => prepared,
         Err(message) => return Ok(Err(message)),
     };
 
     let storage_key = format!("scorm/{}", laravel::str::random(32).to_lowercase());
-    let directory = package_directory(&storage_key);
+    let disk = disk()?;
 
-    if let Err(error) = write_assets(&directory, &prepared).await {
-        let _ = tokio::fs::remove_dir_all(&directory).await;
-        return Err(error.into());
+    if let Err(error) = upload_assets(&disk, &storage_key, staging.path(), &prepared).await {
+        let _ = disk.delete_directory(&storage_key).await;
+        return Err(error);
     }
 
     let manifest = &prepared.manifest;
@@ -66,24 +75,30 @@ pub async fn import(
     match created {
         Ok(package) => Ok(Ok(package)),
         Err(error) => {
-            let _ = tokio::fs::remove_dir_all(&directory).await;
+            let _ = disk.delete_directory(&storage_key).await;
             Err(error)
         }
     }
 }
 
-async fn write_assets(directory: &std::path::Path, prepared: &PreparedPackage) -> std::io::Result<()> {
-    tokio::fs::create_dir_all(directory).await?;
-
-    for (path, contents) in &prepared.assets {
-        let target = directory.join(path);
-        if let Some(parent) = target.parent() {
-            tokio::fs::create_dir_all(parent).await?;
-        }
-        tokio::fs::write(&target, contents).await?;
+async fn upload_assets(
+    disk: &Disk,
+    storage_key: &str,
+    staging: &Path,
+    prepared: &PreparedPackage,
+) -> laravel::Result<()> {
+    for path in &prepared.assets {
+        let file = tokio::fs::File::open(staging.join(path)).await?;
+        disk.write_stream(&asset_key(storage_key, path), tokio_util::io::ReaderStream::new(file))
+            .await?;
     }
 
     Ok(())
+}
+
+/// The disk path of a package asset; `path` must already be normalised by `scorm::asset_path`.
+pub fn asset_key(storage_key: &str, path: &str) -> String {
+    format!("{storage_key}/{path}")
 }
 
 pub async fn delete(package: ExternalPackage) -> laravel::Result<()> {
@@ -91,7 +106,7 @@ pub async fn delete(package: ExternalPackage) -> laravel::Result<()> {
     package.delete().await?;
 
     if let Some(key) = storage_key.filter(|key| key.starts_with("scorm/") && scorm::asset_path(key).is_ok()) {
-        let _ = tokio::fs::remove_dir_all(package_directory(&key)).await;
+        disk()?.delete_directory(&key).await?;
     }
 
     Ok(())

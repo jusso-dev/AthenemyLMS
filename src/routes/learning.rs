@@ -1,11 +1,16 @@
 use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
-use crate::http::handlers::learning::{certificates, courses, lesson_completions, lessons, my_courses};
+use crate::http::handlers::learning::{certificates, courses, lesson_completions, lesson_media, lessons, my_courses};
 
 /// Routes owned by the `learning` slice. Registered on the `web` group in `src/app.rs`.
 pub fn routes(route: &mut Router) {
     route.get("/learn/{course}/lessons/{lesson}", lessons::show);
+    route.get("/learn/{course}/lessons/{lesson}/video", lesson_media::video);
+    route.get(
+        "/learn/{course}/lessons/{lesson}/resources/{lesson_resource}",
+        lesson_media::resource,
+    );
 
     route.middleware(Authenticate).group(|route| {
         route.get("/dashboard/my-courses", my_courses::index);

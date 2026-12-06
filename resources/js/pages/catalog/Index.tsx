@@ -25,7 +25,7 @@ interface Props {
         links: PaginationLink[];
     };
     filters: Filters;
-    categories: { name: string; slug: string }[];
+    categories: { name: string; slug: string; depth: number }[];
     levels: string[];
 }
 
@@ -89,7 +89,7 @@ export default function CatalogIndex({ courses, filters, categories, levels }: P
                                 <option value="">All categories</option>
                                 {categories.map((category) => (
                                     <option key={category.slug} value={category.slug}>
-                                        {category.name}
+                                        {`${'\u00a0\u00a0'.repeat(category.depth)}${category.depth > 0 ? '└ ' : ''}${category.name}`}
                                     </option>
                                 ))}
                             </Select>

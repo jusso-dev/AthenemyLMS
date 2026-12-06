@@ -130,3 +130,75 @@ body {
 .prose-lesson a {
     @apply text-primary underline underline-offset-2;
 }
+.prose-lesson img {
+    @apply my-4 h-auto max-w-full rounded-md border;
+}
+.prose-lesson table {
+    @apply my-4 block w-full overflow-x-auto border-collapse text-sm;
+}
+.prose-lesson th,
+.prose-lesson td {
+    @apply border px-3 py-2 align-top;
+}
+.prose-lesson th {
+    @apply bg-muted font-semibold;
+}
+.prose-lesson del {
+    @apply text-muted-foreground;
+}
+.prose-lesson li:has(> input[type='checkbox']) {
+    @apply list-none;
+}
+.prose-lesson li > input[type='checkbox'] {
+    @apply mr-2 -ml-5 align-middle accent-primary;
+}
+.prose-lesson sup.footnote-reference a {
+    @apply text-xs no-underline;
+}
+.prose-lesson .footnote-definition {
+    @apply mt-2 flex gap-2 border-t pt-2 text-sm text-muted-foreground first-of-type:mt-6;
+}
+.prose-lesson .footnote-definition p {
+    @apply my-0;
+}
+.prose-lesson pre code {
+    @apply bg-transparent p-0;
+}
+
+/* Syntax highlighting: classes are syntect scopes prefixed `hl-`, coloured with brand tokens. */
+.prose-lesson .hl-comment {
+    @apply text-muted-foreground italic;
+}
+.prose-lesson .hl-keyword,
+.prose-lesson .hl-storage {
+    color: #8a3ffc;
+}
+.prose-lesson .hl-string {
+    color: #0f7b3d;
+}
+.prose-lesson .hl-constant,
+.prose-lesson .hl-numeric {
+    color: #b45309;
+}
+.prose-lesson .hl-entity.hl-name,
+.prose-lesson .hl-support.hl-function {
+    color: #1d4ed8;
+}
+.prose-lesson .hl-invalid {
+    @apply text-destructive;
+}
+.dark .prose-lesson .hl-keyword,
+.dark .prose-lesson .hl-storage {
+    color: #c4a7ff;
+}
+.dark .prose-lesson .hl-string {
+    color: #7ee2a8;
+}
+.dark .prose-lesson .hl-constant,
+.dark .prose-lesson .hl-numeric {
+    color: #fbbf72;
+}
+.dark .prose-lesson .hl-entity.hl-name,
+.dark .prose-lesson .hl-support.hl-function {
+    color: #93c5fd;
+}

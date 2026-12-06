@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::{authorize_learner, ensure, results};
 use crate::actions::assessments::attempts::{self as actions, Work};
 use crate::models::{Assessment, AssessmentAttempt, Course, SubmissionStatus, User};
+use crate::support::storage;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -34,7 +35,11 @@ pub async fn store(
 
     let accepts_work = attempt.submitted_at.is_none() && !actions::is_expired(&assessment, &attempt);
     let file_url = match &form.file {
-        Some(file) if accepts_work => Some(file.store(format!("assessment-submissions/{}", assessment.id)).await?),
+        Some(file) if accepts_work => Some(
+            file.store(format!("assessment-submissions/{}", assessment.id))
+                .disk(storage::private())
+                .await?,
+        ),
         _ => None,
     };
     let work = Work {

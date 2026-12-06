@@ -115,6 +115,12 @@ pub async fn show(auth: Auth<User>, course: Course, Params(params): Params<Lesso
         },
         video: if locked {
             None
+        } else if lesson.video_asset_key.is_some() {
+            Some(VideoPlayback::uploaded(route!(
+                super::lesson_media::video,
+                &course,
+                lesson.id
+            )?))
         } else {
             lesson_content::video_playback(lesson.video_url.as_deref())
         },

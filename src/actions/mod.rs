@@ -4,6 +4,7 @@ pub mod audit;
 pub mod authoring;
 pub mod automations;
 pub mod calendar_feeds;
+pub mod catalog_categories;
 pub mod commerce;
 pub mod community;
 pub mod completion_hook;

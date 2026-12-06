@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { FileUp } from 'lucide-react';
+import { FileUp, Presentation } from 'lucide-react';
 
 import type { OrganizationOption } from '@/components/authoring/types';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ export default function ImportCourse({
             <PageHeader
                 eyebrow="Teach"
                 title="Import a course"
-                description="Bring in a course exported from Athenemy."
+                description="Bring in a course exported from Athenemy, or build one from a PowerPoint deck."
             />
             <Card className="max-w-2xl">
                 <CardHeader>
@@ -59,6 +59,62 @@ export default function ImportCourse({
                                     <Button type="submit" disabled={processing}>
                                         <FileUp className="h-4 w-4" aria-hidden="true" />
                                         {processing ? 'Importing…' : 'Import as draft'}
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                </CardContent>
+            </Card>
+
+            <Card className="mt-6 max-w-2xl">
+                <CardHeader>
+                    <CardTitle>PowerPoint presentation</CardTitle>
+                    <CardDescription>
+                        Upload a <code>.pptx</code> deck (40 MB max). Each slide becomes a draft lesson with its text,
+                        bullet points, speaker notes, and images, ready for you to edit.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Form action="/dashboard/courses/import/presentation" method="post" className="grid gap-4">
+                        {({ errors, processing, progress }) => (
+                            <>
+                                <Field label="Presentation" htmlFor="presentation" error={errors.presentation}>
+                                    <Input
+                                        id="presentation"
+                                        name="presentation"
+                                        type="file"
+                                        accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                                        required
+                                        className="py-2"
+                                    />
+                                </Field>
+                                <Field
+                                    label="Organisation"
+                                    htmlFor="presentation_organization_id"
+                                    error={errors.organization_id}
+                                >
+                                    <Select id="presentation_organization_id" name="organization_id" defaultValue="">
+                                        <option value="">Personal (no organisation)</option>
+                                        {organizations.map((organization) => (
+                                            <option key={organization.id} value={organization.id}>
+                                                {organization.name}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </Field>
+                                {progress ? (
+                                    <progress
+                                        value={progress.percentage}
+                                        max={100}
+                                        className="w-full"
+                                        aria-label="Upload progress"
+                                    />
+                                ) : null}
+                                <div>
+                                    <Button type="submit" disabled={processing}>
+                                        <Presentation className="h-4 w-4" aria-hidden="true" />
+                                        {processing ? 'Importing…' : 'Import presentation'}
                                     </Button>
                                 </div>
                             </>

@@ -3,7 +3,7 @@ import { ArrowLeft, ExternalLink, Link2, Paperclip, Trash2, Upload, Video } from
 import { useState } from 'react';
 
 import { CourseNav } from '@/components/authoring/course-nav';
-import { Markdown } from '@/components/authoring/markdown';
+import { Markdown, xsrfToken } from '@/components/authoring/markdown';
 import type { Course } from '@/components/authoring/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,8 @@ interface Props {
     section: { id: number; title: string };
     lesson: Lesson;
     resources: Resource[];
+    video_src: string | null;
+    direct_video_upload: boolean;
 }
 
 function toLocalInput(value: string | null) {
@@ -78,7 +80,7 @@ function embedUrl(url: string, provider: string | null) {
     return null;
 }
 
-export default function EditLesson({ course, section, lesson, resources }: Props) {
+export default function EditLesson({ course, section, lesson, resources, video_src, direct_video_upload }: Props) {
     const base = `/dashboard/courses/${course.slug}`;
     const lessonBase = `${base}/lessons/${lesson.id}`;
     const [content, setContent] = useState(lesson.content ?? '');
@@ -86,6 +88,7 @@ export default function EditLesson({ course, section, lesson, resources }: Props
     const [availableFrom, setAvailableFrom] = useState(toLocalInput(lesson.available_from));
     const [videoMode, setVideoMode] = useState<'url' | 'upload'>(lesson.video_provider === 'upload' ? 'upload' : 'url');
     const [resourceMode, setResourceMode] = useState<'file' | 'url'>('file');
+    const hasVideo = Boolean(video_src);
     const embed = lesson.video_url ? embedUrl(lesson.video_url, lesson.video_provider) : null;
 
     return (
@@ -183,8 +186,8 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                                         <div>
                                             <CardTitle className="text-base">Lesson notes</CardTitle>
                                             <CardDescription>
-                                                Markdown: # headings, **bold**, *italic*, lists, links, `code`, ```
-                                                blocks.
+                                                Markdown with tables, task lists (- [ ]), ~~strikethrough~~, footnotes
+                                                ([^1]), images, and ```language code blocks.
                                             </CardDescription>
                                         </div>
                                         <div
@@ -238,7 +241,7 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                                                 aria-label="Preview"
                                                 aria-live="off"
                                             >
-                                                <Markdown source={content} />
+                                                <Markdown source={content} endpoint={`${base}/lesson-previews`} />
                                             </div>
                                         </div>
                                     </CardContent>
@@ -278,7 +281,7 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                                 <CardTitle className="flex items-center gap-2 text-base">
                                     <Video className="h-4 w-4" aria-hidden="true" /> Video
                                 </CardTitle>
-                                {lesson.video_url ? (
+                                {hasVideo ? (
                                     <CardDescription className="flex flex-wrap items-center gap-2">
                                         <Badge variant="outline">{lesson.video_provider}</Badge>
                                         {lesson.video_bytes ? <span>{formatBytes(lesson.video_bytes)}</span> : null}
@@ -290,7 +293,7 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                                 )}
                             </CardHeader>
                             <CardContent className="grid gap-4">
-                                {lesson.video_url ? (
+                                {video_src ? (
                                     embed ? (
                                         <iframe
                                             src={embed}
@@ -301,7 +304,7 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                                         />
                                     ) : (
                                         <video
-                                            src={lesson.video_url}
+                                            src={video_src}
                                             controls
                                             preload="metadata"
                                             className="aspect-video w-full rounded-md border bg-black"
@@ -327,77 +330,73 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                                     ))}
                                 </div>
 
-                                <Form
-                                    action={`${lessonBase}/video`}
-                                    method="post"
-                                    className="grid gap-3"
-                                    options={{ preserveScroll: true }}
-                                    errorBag="video"
-                                    resetOnSuccess
-                                >
-                                    {({ errors, processing, progress }) => (
-                                        <>
-                                            <input type="hidden" name="_form" value="video" />
-                                            {videoMode === 'url' ? (
-                                                <Field label="Video URL" htmlFor="video_url" error={errors.video_url}>
-                                                    <Input
-                                                        id="video_url"
-                                                        name="video_url"
-                                                        type="url"
-                                                        placeholder="https://www.youtube.com/watch?v=…"
-                                                        defaultValue={
-                                                            lesson.video_provider !== 'upload'
-                                                                ? (lesson.video_url ?? '')
-                                                                : ''
-                                                        }
-                                                    />
-                                                </Field>
-                                            ) : (
-                                                <Field
-                                                    label="Video file"
-                                                    htmlFor="video"
-                                                    error={errors.video}
-                                                    hint="MP4, WebM, or MOV up to 512 MB."
-                                                >
-                                                    <Input
-                                                        id="video"
-                                                        name="video"
-                                                        type="file"
-                                                        accept="video/*"
-                                                        className="py-2"
-                                                    />
-                                                </Field>
-                                            )}
-                                            {progress ? (
-                                                <progress
-                                                    value={progress.percentage}
-                                                    max={100}
-                                                    className="w-full"
-                                                    aria-label="Upload progress"
-                                                />
-                                            ) : null}
-                                            <div className="flex gap-2">
-                                                <Button type="submit" size="sm" disabled={processing}>
-                                                    <Upload className="h-4 w-4" aria-hidden="true" />{' '}
-                                                    {processing ? 'Saving…' : 'Save video'}
-                                                </Button>
-                                                {lesson.video_url ? (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        onClick={() =>
-                                                            router.delete(`${lessonBase}/video`, {
-                                                                preserveScroll: true,
-                                                            })
-                                                        }
+                                {videoMode === 'upload' && direct_video_upload ? (
+                                    <DirectVideoUpload lessonBase={lessonBase} hasVideo={hasVideo} />
+                                ) : (
+                                    <Form
+                                        action={`${lessonBase}/video`}
+                                        method="post"
+                                        className="grid gap-3"
+                                        options={{ preserveScroll: true }}
+                                        errorBag="video"
+                                        resetOnSuccess
+                                    >
+                                        {({ errors, processing, progress }) => (
+                                            <>
+                                                <input type="hidden" name="_form" value="video" />
+                                                {videoMode === 'url' ? (
+                                                    <Field
+                                                        label="Video URL"
+                                                        htmlFor="video_url"
+                                                        error={errors.video_url}
                                                     >
-                                                        Remove
-                                                    </Button>
+                                                        <Input
+                                                            id="video_url"
+                                                            name="video_url"
+                                                            type="url"
+                                                            placeholder="https://www.youtube.com/watch?v=…"
+                                                            defaultValue={
+                                                                lesson.video_provider !== 'upload'
+                                                                    ? (lesson.video_url ?? '')
+                                                                    : ''
+                                                            }
+                                                        />
+                                                    </Field>
+                                                ) : (
+                                                    <Field
+                                                        label="Video file"
+                                                        htmlFor="video"
+                                                        error={errors.video}
+                                                        hint="MP4, WebM, or MOV up to 512 MB."
+                                                    >
+                                                        <Input
+                                                            id="video"
+                                                            name="video"
+                                                            type="file"
+                                                            accept="video/*"
+                                                            className="py-2"
+                                                        />
+                                                    </Field>
+                                                )}
+                                                {progress ? (
+                                                    <progress
+                                                        value={progress.percentage}
+                                                        max={100}
+                                                        className="w-full"
+                                                        aria-label="Upload progress"
+                                                    />
                                                 ) : null}
-                                            </div>
-                                        </>
-                                    )}
-                                </Form>
+                                                <div className="flex gap-2">
+                                                    <Button type="submit" size="sm" disabled={processing}>
+                                                        <Upload className="h-4 w-4" aria-hidden="true" />{' '}
+                                                        {processing ? 'Saving…' : 'Save video'}
+                                                    </Button>
+                                                    {hasVideo ? <RemoveVideo lessonBase={lessonBase} /> : null}
+                                                </div>
+                                            </>
+                                        )}
+                                    </Form>
+                                )}
                             </CardContent>
                         </Card>
 
@@ -531,5 +530,121 @@ export default function EditLesson({ course, section, lesson, resources }: Props
                 </div>
             </div>
         </AppLayout>
+    );
+}
+
+function RemoveVideo({ lessonBase }: { lessonBase: string }) {
+    return (
+        <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => router.delete(`${lessonBase}/video`, { preserveScroll: true })}
+        >
+            Remove
+        </Button>
+    );
+}
+
+const DIRECT_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/ogg', 'video/x-m4v'];
+
+/**
+ * Uploads large videos straight to object storage: the app signs a PUT, the browser sends the
+ * file to the bucket, then the app checks the stored object's size and type before saving it.
+ */
+function DirectVideoUpload({ lessonBase, hasVideo }: { lessonBase: string; hasVideo: boolean }) {
+    const [file, setFile] = useState<File | null>(null);
+    const [percent, setPercent] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const upload = async () => {
+        if (!file) return;
+        setError(null);
+        const contentType = file.type || 'video/mp4';
+        if (!DIRECT_TYPES.includes(contentType)) {
+            setError('Choose an MP4, MOV, WebM, or Ogg video.');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${lessonBase}/video/uploads`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': xsrfToken(),
+                },
+                body: JSON.stringify({ content_type: contentType, size: file.size }),
+            });
+            if (!response.ok) {
+                const body = (await response.json().catch(() => null)) as { errors?: Record<string, string[]> } | null;
+                throw new Error(Object.values(body?.errors ?? {})[0]?.[0] ?? 'The upload could not be started.');
+            }
+            const signed = (await response.json()) as {
+                url: string;
+                method: string;
+                headers: Record<string, string>;
+                token: string;
+            };
+
+            setPercent(0);
+            await new Promise<void>((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                request.open(signed.method, signed.url);
+                Object.entries(signed.headers).forEach(([name, value]) => request.setRequestHeader(name, value));
+                request.upload.onprogress = (event) => {
+                    if (event.lengthComputable) setPercent(Math.round((event.loaded / event.total) * 100));
+                };
+                request.onload = () =>
+                    request.status >= 200 && request.status < 300
+                        ? resolve()
+                        : reject(new Error('Storage rejected the upload.'));
+                request.onerror = () => reject(new Error('The upload was interrupted. Check your connection.'));
+                request.send(file);
+            });
+
+            router.post(
+                `${lessonBase}/video`,
+                { upload_token: signed.token },
+                {
+                    preserveScroll: true,
+                    errorBag: 'video',
+                    onError: (errors) => setError(errors.video ?? 'The video could not be saved.'),
+                    onFinish: () => setPercent(null),
+                },
+            );
+        } catch (failure) {
+            setPercent(null);
+            setError((failure as Error).message);
+        }
+    };
+
+    return (
+        <div className="grid gap-3">
+            <Field
+                label="Video file"
+                htmlFor="video_direct"
+                error={error ?? undefined}
+                hint="MP4, WebM, or MOV up to 5 GB. Uploads straight to storage."
+            >
+                <Input
+                    id="video_direct"
+                    type="file"
+                    accept="video/mp4,video/quicktime,video/webm,video/ogg,video/x-m4v"
+                    className="py-2"
+                    onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+            </Field>
+            {percent !== null ? (
+                <progress value={percent} max={100} className="w-full" aria-label="Upload progress" />
+            ) : null}
+            <div className="flex gap-2">
+                <Button type="button" size="sm" disabled={!file || percent !== null} onClick={upload}>
+                    <Upload className="h-4 w-4" aria-hidden="true" />{' '}
+                    {percent !== null ? `Uploading ${percent}%` : 'Upload video'}
+                </Button>
+                {hasVideo ? <RemoveVideo lessonBase={lessonBase} /> : null}
+            </div>
+        </div>
     );
 }

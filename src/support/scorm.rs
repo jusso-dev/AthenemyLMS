@@ -1,5 +1,6 @@
-use std::collections::{BTreeMap, HashMap};
-use std::io::{Cursor, Read};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
@@ -13,11 +14,12 @@ pub const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 pub const MAX_ENTRIES: usize = 1500;
 pub const SESSION_HOURS: i64 = 8;
 
-/// A validated single-SCO SCORM 1.2 package held in memory, ready to write to private storage.
+/// A validated single-SCO SCORM 1.2 package, extracted to a staging directory.
 #[derive(Debug)]
 pub struct PreparedPackage {
     pub manifest: Manifest,
-    pub assets: BTreeMap<String, Vec<u8>>,
+    /// Package-relative paths of every extracted file.
+    pub assets: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,19 +37,27 @@ pub struct Resource {
     pub href: Option<String>,
 }
 
-pub fn prepare(bytes: &[u8]) -> Result<PreparedPackage, String> {
-    if bytes.len() as u64 > MAX_ZIP_BYTES {
+/// Validates a SCORM ZIP and extracts it into `staging`, one entry at a time, so the archive is
+/// never held in memory. Every path, size, and entry-count limit is checked before a byte lands
+/// outside its own entry, and `staging` must be a fresh, empty directory the caller removes.
+pub fn prepare<R: Read + Seek>(mut archive: R, staging: &Path) -> Result<PreparedPackage, String> {
+    let size = archive
+        .seek(SeekFrom::End(0))
+        .and_then(|size| archive.seek(SeekFrom::Start(0)).map(|_| size))
+        .map_err(|_| "The upload is not a readable ZIP archive.".to_string())?;
+    if size > MAX_ZIP_BYTES {
         return Err("SCORM ZIP files must be 20 MB or smaller.".into());
     }
 
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
-        .map_err(|_| "The upload is not a readable ZIP archive.".to_string())?;
+    let mut archive =
+        zip::ZipArchive::new(archive).map_err(|_| "The upload is not a readable ZIP archive.".to_string())?;
 
     if archive.len() > MAX_ENTRIES {
         return Err("SCORM package contains too many files.".into());
     }
 
-    let mut assets = BTreeMap::new();
+    let write_failed = |_| "The SCORM package couldn't be extracted. Try again.".to_string();
+    let mut assets = BTreeSet::new();
     let mut expanded: u64 = 0;
 
     for index in 0..archive.len() {
@@ -69,35 +79,37 @@ pub fn prepare(bytes: &[u8]) -> Result<PreparedPackage, String> {
         }
 
         let path = asset_path(&raw_name)?;
-        let limit = MAX_ENTRY_BYTES.min(MAX_EXPANDED_BYTES - expanded);
-        let mut contents = Vec::new();
+        if !assets.insert(path.clone()) {
+            return Err("SCORM package contains duplicate asset paths.".into());
+        }
 
-        entry
-            .by_ref()
-            .take(limit + 1)
-            .read_to_end(&mut contents)
+        let target = staging.join(&path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(write_failed)?;
+        }
+        let mut file = std::fs::File::create_new(&target).map_err(write_failed)?;
+
+        let limit = MAX_ENTRY_BYTES.min(MAX_EXPANDED_BYTES - expanded);
+        let written = std::io::copy(&mut entry.by_ref().take(limit + 1), &mut file)
             .map_err(|_| "SCORM package contains a corrupt file.".to_string())?;
 
-        if contents.len() as u64 > limit {
+        if written > limit {
             return Err("SCORM package exceeds the extracted size limit.".into());
         }
 
-        expanded += contents.len() as u64;
-
-        if assets.insert(path, contents).is_some() {
-            return Err("SCORM package contains duplicate asset paths.".into());
-        }
+        expanded += written;
     }
 
-    let manifest_bytes = assets
-        .get("imsmanifest.xml")
-        .ok_or_else(|| "SCORM package is missing imsmanifest.xml.".to_string())?;
+    if !assets.contains("imsmanifest.xml") {
+        return Err("SCORM package is missing imsmanifest.xml.".into());
+    }
 
+    let manifest_bytes = std::fs::read(staging.join("imsmanifest.xml")).map_err(write_failed)?;
     if manifest_bytes.len() as u64 > MAX_MANIFEST_BYTES {
         return Err("SCORM manifest must be 1 MB or smaller.".into());
     }
 
-    let xml = std::str::from_utf8(manifest_bytes).map_err(|_| "SCORM manifest must be UTF-8 encoded.".to_string())?;
+    let xml = std::str::from_utf8(&manifest_bytes).map_err(|_| "SCORM manifest must be UTF-8 encoded.".to_string())?;
     let mut manifest = parse_manifest(xml)?;
 
     let (file, suffix) = split_suffix(&manifest.launch_path);
@@ -105,7 +117,7 @@ pub fn prepare(bytes: &[u8]) -> Result<PreparedPackage, String> {
     let is_html =
         launch_file.to_ascii_lowercase().ends_with(".html") || launch_file.to_ascii_lowercase().ends_with(".htm");
 
-    if !is_html || !assets.contains_key(&launch_file) {
+    if !is_html || !assets.contains(&launch_file) {
         return Err("The SCORM launch file must be an HTML file included in the ZIP.".into());
     }
 

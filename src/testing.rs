@@ -24,6 +24,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
+            ("WEBHOOK_ALLOWED_HOSTS", ""),
+            ("PAYMENTS_FAKE", "false"),
         ])
         .refresh_database()
 }

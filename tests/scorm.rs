@@ -7,6 +7,7 @@ use app::models::{
 use app::support::scorm;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
+use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -65,6 +66,11 @@ async fn launch(app: &Application, fixture: &Fixture, package: &ExternalPackage)
     .json()
 }
 
+fn prepare(bytes: &[u8]) -> Result<scorm::PreparedPackage, String> {
+    let staging = tempfile::tempdir().unwrap();
+    scorm::prepare(std::io::Cursor::new(bytes), staging.path())
+}
+
 fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
@@ -85,11 +91,11 @@ const MANIFEST: &str = r#"<?xml version="1.0"?>
 #[test]
 fn the_sample_package_is_valid() {
     let bytes = std::fs::read(SAMPLE).unwrap();
-    let prepared = scorm::prepare(&bytes).unwrap();
+    let prepared = prepare(&bytes).unwrap();
 
     assert_eq!(prepared.manifest.launch_path, "index.html");
     assert_eq!(prepared.manifest.title, "Athenemy Sample SCO");
-    assert!(prepared.assets.contains_key("assets/app.js"));
+    assert!(prepared.assets.contains("assets/app.js"));
 }
 
 #[test]
@@ -99,38 +105,34 @@ fn manifests_with_path_traversal_are_rejected() {
         ("../evil.html", b"x"),
         ("index.html", b"x"),
     ]);
-    assert!(
-        scorm::prepare(&traversal)
-            .unwrap_err()
-            .contains("unsupported asset path")
-    );
+    assert!(prepare(&traversal).unwrap_err().contains("unsupported asset path"));
 
     let absolute = zip_with(&[("imsmanifest.xml", MANIFEST.as_bytes()), ("/etc/passwd", b"x")]);
-    assert!(scorm::prepare(&absolute).is_err());
+    assert!(prepare(&absolute).is_err());
 
     let backslash = zip_with(&[("imsmanifest.xml", MANIFEST.as_bytes()), ("a\\..\\b.html", b"x")]);
-    assert!(scorm::prepare(&backslash).is_err());
+    assert!(prepare(&backslash).is_err());
 
     let launch_escape = MANIFEST.replace("href=\"index.html\"", "href=\"../index.html\"");
     let escape = zip_with(&[("imsmanifest.xml", launch_escape.as_bytes()), ("index.html", b"x")]);
-    assert!(scorm::prepare(&escape).is_err());
+    assert!(prepare(&escape).is_err());
 
     let external = MANIFEST.replace("href=\"index.html\"", "href=\"https://evil.test/index.html\"");
     let external = zip_with(&[("imsmanifest.xml", external.as_bytes()), ("index.html", b"x")]);
-    assert!(scorm::prepare(&external).is_err());
+    assert!(prepare(&external).is_err());
 }
 
 #[test]
 fn manifests_must_be_present_single_sco_and_entity_free() {
     let missing = zip_with(&[("index.html", b"x")]);
-    assert!(scorm::prepare(&missing).unwrap_err().contains("imsmanifest.xml"));
+    assert!(prepare(&missing).unwrap_err().contains("imsmanifest.xml"));
 
     let doctype = format!(
         "<!DOCTYPE manifest [<!ENTITY x \"y\">]>{}",
         MANIFEST.replace("<?xml version=\"1.0\"?>", "")
     );
     let doctype = zip_with(&[("imsmanifest.xml", doctype.as_bytes()), ("index.html", b"x")]);
-    assert!(scorm::prepare(&doctype).unwrap_err().contains("document type"));
+    assert!(prepare(&doctype).unwrap_err().contains("document type"));
 
     let two = MANIFEST
         .replace(
@@ -146,17 +148,17 @@ fn manifests_must_be_present_single_sco_and_entity_free() {
         ("index.html", b"x"),
         ("two.html", b"x"),
     ]);
-    assert!(scorm::prepare(&two).unwrap_err().contains("single-SCO"));
+    assert!(prepare(&two).unwrap_err().contains("single-SCO"));
 
     let scorm2004 = MANIFEST.replace(
         "<schemaversion>1.2</schemaversion>",
         "<schemaversion>2004 4th Edition</schemaversion>",
     );
     let scorm2004 = zip_with(&[("imsmanifest.xml", scorm2004.as_bytes()), ("index.html", b"x")]);
-    assert!(scorm::prepare(&scorm2004).unwrap_err().contains("SCORM 1.2"));
+    assert!(prepare(&scorm2004).unwrap_err().contains("SCORM 1.2"));
 
     let missing_launch = zip_with(&[("imsmanifest.xml", MANIFEST.as_bytes())]);
-    assert!(scorm::prepare(&missing_launch).unwrap_err().contains("launch file"));
+    assert!(prepare(&missing_launch).unwrap_err().contains("launch file"));
 }
 
 #[test]
@@ -173,7 +175,7 @@ fn zip_bombs_are_rejected_by_the_extracted_size_limit() {
     let bomb = writer.finish().unwrap().into_inner();
 
     assert!(bomb.len() < 1024 * 1024);
-    assert!(scorm::prepare(&bomb).unwrap_err().contains("size limit"));
+    assert!(prepare(&bomb).unwrap_err().contains("size limit"));
 }
 
 #[test]
@@ -221,6 +223,7 @@ async fn guests_and_other_teachers_cannot_manage_packages(app: Application) -> l
 
 #[laravel::test]
 async fn teachers_upload_a_package_to_private_storage(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
     let fixture = fixture().await?;
     let package = upload(&app, &fixture).await?;
 
@@ -228,9 +231,9 @@ async fn teachers_upload_a_package_to_private_storage(app: Application) -> larav
     assert_eq!(package.lesson_id, Some(fixture.lesson.id));
     assert_eq!(package.launch_path.as_deref(), Some("index.html"));
 
-    let directory = app::actions::scorm::package_directory(package.storage_key.as_deref().unwrap());
-    assert!(directory.join("assets/app.js").exists());
-    assert!(directory.starts_with(laravel::config().app.storage_path("app")));
+    let storage_key = package.storage_key.clone().unwrap();
+    disk.assert_exists(&format!("{storage_key}/assets/app.js")).await;
+    disk.assert_exists(&format!("{storage_key}/imsmanifest.xml")).await;
 
     let package_id = package.id;
     app.delete(format!(
@@ -241,7 +244,7 @@ async fn teachers_upload_a_package_to_private_storage(app: Application) -> larav
     .await
     .assert_redirect();
 
-    assert!(!directory.exists());
+    disk.assert_missing(&format!("{storage_key}/assets/app.js")).await;
     app.assert_database_missing("external_packages", json!({ "id": package_id }))
         .await;
 

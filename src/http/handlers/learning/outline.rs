@@ -47,7 +47,7 @@ pub async fn for_course(course: &Course, completed: &[i64]) -> laravel::Result<V
                     title: lesson.title.clone(),
                     duration_minutes: lesson.duration_minutes,
                     preview: lesson.preview,
-                    has_video: lesson.video_url.is_some(),
+                    has_video: lesson.video_url.is_some() || lesson.video_asset_key.is_some(),
                     completed: completed.contains(&lesson.id),
                 })
                 .collect(),
