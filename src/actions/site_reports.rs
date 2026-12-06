@@ -128,7 +128,7 @@ pub async fn participation(course_id: i64) -> laravel::Result<Vec<Value>> {
                   WHERE lp.user_id = u.id AND s.course_id = {course_id} AND lp.completed_at IS NOT NULL) AS lessons_completed,
                 (SELECT COUNT(*) FROM assessment_submissions sb JOIN assessments a ON a.id = sb.assessment_id
                   WHERE sb.user_id = u.id AND a.course_id = {course_id} AND NOT sb.is_preview) AS submissions,
-                (SELECT COUNT(*) FROM discussion_posts p JOIN discussion_threads t ON t.id = p.thread_id
+                (SELECT COUNT(*) FROM discussion_posts p JOIN discussion_threads t ON t.id = p.discussion_thread_id
                   WHERE p.author_id = u.id AND t.course_id = {course_id}) AS posts,
                 (SELECT MAX(created_at) FROM learning_events le WHERE le.user_id = u.id AND le.course_id = {course_id}) AS last_event_at
            FROM enrollments e JOIN users u ON u.id = e.user_id
