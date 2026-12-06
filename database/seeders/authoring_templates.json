@@ -1,0 +1,372 @@
+[
+  {
+    "id": "cyber-security-awareness",
+    "category": "Security",
+    "title": "Cyber Security Awareness",
+    "slug": "cyber-security-awareness",
+    "summary": "Plain-English security training covering phishing, passwords, safe browsing, and reporting suspicious activity.",
+    "locale": "en",
+    "suggestedDurationMinutes": 40,
+    "version": 1,
+    "tags": [
+      "security",
+      "onboarding",
+      "required"
+    ],
+    "lessons": [
+      {
+        "title": "Why security matters",
+        "minutes": 8,
+        "content": "Security protects learners, customers, colleagues, and the organisation. This lesson explains common business risks and reminds admins to add local security contacts where needed."
+      },
+      {
+        "title": "Phishing and social engineering",
+        "minutes": 10,
+        "content": "Review suspicious sender patterns, urgency, impersonation, and safe reporting. Replace [Insert your reporting channel] with your organisation's process."
+      },
+      {
+        "title": "Passwords and MFA",
+        "minutes": 8,
+        "content": "Use unique passwords, a password manager, and multi-factor authentication for work accounts. Never share one-time codes."
+      },
+      {
+        "title": "Safe browsing and downloads",
+        "minutes": 7,
+        "content": "Only install approved software, verify links before opening them, and report unexpected downloads or browser warnings."
+      },
+      {
+        "title": "Reporting suspicious activity",
+        "minutes": 7,
+        "content": "Learners should report quickly, preserve useful evidence, and avoid investigating beyond their role."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "What is the best first action for suspected phishing?",
+        "options": [
+          "Reply asking if it is legitimate",
+          "Report it using the approved channel",
+          "Forward it to colleagues"
+        ],
+        "correct_index": 1
+      },
+      {
+        "prompt": "What should you do with MFA codes?",
+        "options": [
+          "Share them with IT on request",
+          "Store them in a shared document",
+          "Never share them with anyone"
+        ],
+        "correct_index": 2
+      }
+    ]
+  },
+  {
+    "id": "incident-response-basics",
+    "category": "Security",
+    "title": "Incident Response Basics",
+    "slug": "incident-response-basics",
+    "summary": "A practical introduction to spotting, preserving, and reporting workplace security incidents.",
+    "locale": "en",
+    "suggestedDurationMinutes": 33,
+    "version": 1,
+    "tags": [
+      "security",
+      "incident-response"
+    ],
+    "lessons": [
+      {
+        "title": "What counts as an incident",
+        "minutes": 7,
+        "content": "Define security incidents with examples such as lost devices, accidental sharing, malware alerts, and suspicious logins."
+      },
+      {
+        "title": "First actions",
+        "minutes": 8,
+        "content": "Stop, preserve, and report. Do not delete evidence or attempt unapproved remediation."
+      },
+      {
+        "title": "Who to notify and when",
+        "minutes": 6,
+        "content": "Replace [Insert your escalation contact] with local teams, service desks, or managers."
+      },
+      {
+        "title": "Evidence and screenshots",
+        "minutes": 6,
+        "content": "Capture dates, screenshots, sender details, URLs, and affected systems when safe."
+      },
+      {
+        "title": "After-action review",
+        "minutes": 6,
+        "content": "Explain blameless review basics and how process improvements reduce repeat incidents."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Which action helps preserve evidence?",
+        "options": [
+          "Delete suspicious messages",
+          "Take screenshots when safe",
+          "Restart every affected system immediately"
+        ],
+        "correct_index": 1
+      },
+      {
+        "prompt": "Incident reports should be made:",
+        "options": [
+          "Only after the learner proves the cause",
+          "Promptly using the approved channel",
+          "At the next annual review"
+        ],
+        "correct_index": 1
+      }
+    ]
+  },
+  {
+    "id": "acceptable-internet-email-usage",
+    "category": "Policy",
+    "title": "Acceptable Internet and Email Usage",
+    "slug": "acceptable-internet-email-usage",
+    "summary": "Editable acceptable-use training for company systems, email, attachments, and confidentiality expectations.",
+    "locale": "en",
+    "suggestedDurationMinutes": 35,
+    "version": 1,
+    "tags": [
+      "policy",
+      "email",
+      "acceptable-use"
+    ],
+    "lessons": [
+      {
+        "title": "Company systems and responsible use",
+        "minutes": 7,
+        "content": "Set expectations for work systems, monitoring notices, and approved business use. Add local policy links before publishing."
+      },
+      {
+        "title": "Email etiquette and prohibited activity",
+        "minutes": 8,
+        "content": "Cover respectful communication, prohibited content, and escalation paths."
+      },
+      {
+        "title": "Attachments, links, and downloads",
+        "minutes": 7,
+        "content": "Explain safe handling for attachments, cloud links, executable files, and unexpected QR codes."
+      },
+      {
+        "title": "Personal use boundaries",
+        "minutes": 5,
+        "content": "Admins should replace this placeholder with organisation-specific boundaries and examples."
+      },
+      {
+        "title": "Confidentiality and data handling",
+        "minutes": 8,
+        "content": "Reinforce minimum necessary access, approved sharing locations, and external recipient checks."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Before sending confidential data externally, learners should:",
+        "options": [
+          "Check recipients and use approved sharing methods",
+          "Use any convenient personal account",
+          "Compress the file and skip review"
+        ],
+        "correct_index": 0
+      },
+      {
+        "prompt": "Policy placeholders should be:",
+        "options": [
+          "Left as-is forever",
+          "Customized before publishing",
+          "Hidden from admins"
+        ],
+        "correct_index": 1
+      }
+    ]
+  },
+  {
+    "id": "phishing-awareness",
+    "category": "Security",
+    "title": "Phishing Awareness",
+    "slug": "phishing-awareness",
+    "summary": "Scenario-oriented phishing training for urgency, impersonation, spoofed links, attachments, and QR-code risk.",
+    "locale": "en",
+    "suggestedDurationMinutes": 35,
+    "version": 1,
+    "tags": [
+      "security",
+      "phishing"
+    ],
+    "lessons": [
+      {
+        "title": "Common phishing patterns",
+        "minutes": 8,
+        "content": "Review payment requests, password resets, delivery notices, shared documents, and urgent leadership impersonation."
+      },
+      {
+        "title": "Urgency and spoofed links",
+        "minutes": 8,
+        "content": "Practice slowing down and checking sender domains, link destinations, and context."
+      },
+      {
+        "title": "Attachment and QR-code risks",
+        "minutes": 6,
+        "content": "Explain why attachments and QR codes can bypass normal visual checks."
+      },
+      {
+        "title": "Reporting suspected phishing",
+        "minutes": 5,
+        "content": "Replace [Insert your phishing reporting channel] with your internal process."
+      },
+      {
+        "title": "Scenario quiz",
+        "minutes": 8,
+        "content": "Walk through low-stakes examples and encourage reporting over guessing."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "A message demanding immediate gift-card purchase is likely:",
+        "options": [
+          "A normal procurement workflow",
+          "A social engineering attempt",
+          "Always safe if it names your manager"
+        ],
+        "correct_index": 1
+      },
+      {
+        "prompt": "Suspicious QR codes should be:",
+        "options": [
+          "Scanned on a personal phone",
+          "Reported through the approved channel",
+          "Shared in group chat for opinions"
+        ],
+        "correct_index": 1
+      }
+    ]
+  },
+  {
+    "id": "password-mfa-hygiene",
+    "category": "Security",
+    "title": "Password and MFA Hygiene",
+    "slug": "password-mfa-hygiene",
+    "summary": "Focused starter training on unique passwords, password managers, MFA prompts, recovery codes, and shared-account risks.",
+    "locale": "en",
+    "suggestedDurationMinutes": 33,
+    "version": 1,
+    "tags": [
+      "security",
+      "passwords",
+      "mfa"
+    ],
+    "lessons": [
+      {
+        "title": "Password basics",
+        "minutes": 7,
+        "content": "Use unique passwords for each work service and avoid reusing personal passwords on organization systems."
+      },
+      {
+        "title": "Password managers",
+        "minutes": 7,
+        "content": "Explain approved password managers, vault hygiene, and how to share secrets only through approved workflows."
+      },
+      {
+        "title": "MFA prompts and codes",
+        "minutes": 8,
+        "content": "Learners should verify unexpected MFA prompts, deny suspicious approvals, and never share one-time codes."
+      },
+      {
+        "title": "Recovery and lost devices",
+        "minutes": 6,
+        "content": "Replace [Insert your account recovery channel] with the local help desk or identity team."
+      },
+      {
+        "title": "Shared-account risks",
+        "minutes": 5,
+        "content": "Discourage shared credentials and explain why individual accounts improve accountability and recovery."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Unexpected MFA prompts should be:",
+        "options": [
+          "Approved to clear the notification",
+          "Denied and reported if suspicious",
+          "Ignored forever"
+        ],
+        "correct_index": 1
+      },
+      {
+        "prompt": "Work passwords should be:",
+        "options": [
+          "Unique to each service",
+          "The same as personal passwords",
+          "Shared in chat for convenience"
+        ],
+        "correct_index": 0
+      }
+    ]
+  },
+  {
+    "id": "data-privacy-confidential-information",
+    "category": "Privacy",
+    "title": "Data Privacy and Confidential Information",
+    "slug": "data-privacy-confidential-information",
+    "summary": "A neutral privacy and confidentiality starter course that admins can adapt to local policy and jurisdiction requirements.",
+    "locale": "en",
+    "suggestedDurationMinutes": 34,
+    "version": 1,
+    "tags": [
+      "privacy",
+      "confidentiality",
+      "onboarding"
+    ],
+    "lessons": [
+      {
+        "title": "What data needs protection",
+        "minutes": 8,
+        "content": "Introduce personal, customer, financial, operational, and confidential business information without making legal claims."
+      },
+      {
+        "title": "Sharing data internally and externally",
+        "minutes": 8,
+        "content": "Use need-to-know sharing, approved systems, and recipient verification."
+      },
+      {
+        "title": "Storing and deleting information",
+        "minutes": 7,
+        "content": "Connect learners to [Insert your retention policy] and approved storage locations."
+      },
+      {
+        "title": "Privacy incidents",
+        "minutes": 6,
+        "content": "Explain accidental disclosure, lost devices, misdirected email, and prompt reporting."
+      },
+      {
+        "title": "Knowledge check",
+        "minutes": 5,
+        "content": "Confirm learners understand local reporting and approved handling basics."
+      }
+    ],
+    "assessment": [
+      {
+        "prompt": "Confidential information should be shared:",
+        "options": [
+          "With anyone who asks politely",
+          "Only through approved channels and with a need to know",
+          "By personal email for convenience"
+        ],
+        "correct_index": 1
+      },
+      {
+        "prompt": "This starter course is:",
+        "options": [
+          "A substitute for legal advice",
+          "Editable training that should link to local policy",
+          "Immutable global content"
+        ],
+        "correct_index": 1
+      }
+    ]
+  }
+]
