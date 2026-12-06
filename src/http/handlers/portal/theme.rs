@@ -29,6 +29,8 @@ pub struct ThemeForm {
     logo: Option<UploadedFile>,
     #[serde(default)]
     remove_logo: bool,
+    #[serde(default)]
+    include_instructor_courses: bool,
 }
 
 pub async fn update(
@@ -36,7 +38,7 @@ pub async fn update(
     organization: Organization,
     Valid(form): Valid<ThemeForm>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "portal.manage").await?;
     let mut portal = portal::ensure(organization.id).await?;
 
     let logo_url = match (&form.logo, form.remove_logo) {
@@ -67,6 +69,7 @@ pub async fn update(
         nav_links,
         footer_links,
         logo_url,
+        include_instructor_courses: form.include_instructor_courses,
     })
     .await?;
     audit::log(

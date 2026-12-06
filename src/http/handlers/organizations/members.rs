@@ -39,7 +39,7 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(scope): Query<OrganizationScope>,
 ) -> laravel::Result<Page> {
-    let organization = managed(&user, scope.organization).await?;
+    let organization = managed(&user, scope.organization, "members.manage").await?;
     let memberships = OrganizationMembership::query()
         .filter(OrganizationMembership::organization_id.eq(organization.id))
         .with(OrganizationMembership::user)
@@ -80,11 +80,18 @@ pub async fn update(
     Valid(form): Valid<UpdateMember>,
 ) -> laravel::Result<Redirect> {
     let organization = Organization::find_or_fail(membership.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "members.manage").await?;
 
     let touches_owner = membership.role == OrganizationRole::Owner || form.role == OrganizationRole::Owner;
     if touches_owner && !acts_as_owner(&user, &organization).await? {
         invalid!(role => "Only an owner can grant or change the owner role.");
+    }
+    if !acts_as_admin(&user, &organization).await?
+        && (membership.user_id == user.id
+            || form.role == OrganizationRole::Admin
+            || membership.role == OrganizationRole::Admin)
+    {
+        invalid!(role => "Only owners and admins can change admins or their own role.");
     }
     if membership.role == OrganizationRole::Owner
         && form.role != OrganizationRole::Owner
@@ -130,7 +137,7 @@ pub async fn destroy(
     membership: OrganizationMembership,
 ) -> laravel::Result<Redirect> {
     let organization = Organization::find_or_fail(membership.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "members.manage").await?;
 
     if membership.role == OrganizationRole::Owner {
         if !acts_as_owner(&user, &organization).await? {
@@ -168,6 +175,14 @@ pub async fn viewer_role(user: &User, organization: &Organization) -> laravel::R
     Ok(OrganizationMembership::find_for(organization.id, user.id)
         .await?
         .map(|membership| membership.role))
+}
+
+/// Owners and admins by base role; custom-role grants never let someone raise their own access...
+pub async fn acts_as_admin(user: &User, organization: &Organization) -> laravel::Result<bool> {
+    Ok(user.is_admin()
+        || viewer_role(user, organization)
+            .await?
+            .is_some_and(OrganizationRole::can_manage_organization))
 }
 
 async fn acts_as_owner(user: &User, organization: &Organization) -> laravel::Result<bool> {

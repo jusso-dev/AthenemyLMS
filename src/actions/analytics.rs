@@ -2,27 +2,20 @@ use laravel::db;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde::Serialize;
 
-use crate::models::User;
+use crate::models::{Course, OrganizationMembership, User};
 
 pub const INACTIVE_DAYS: i64 = 14;
 
-/// IDs of every course the user may manage: all courses for admins, otherwise courses they
-/// teach or that belong to an organisation where they hold a course-management role.
+/// IDs of every course whose reports the user may view: all courses for admins, otherwise courses
+/// they teach or that belong to an organisation where their base or custom role grants `reports.view`.
 pub async fn managed_course_ids(user: &User) -> laravel::Result<Vec<i64>> {
-    let (user_id, is_admin) = (user.id, user.is_admin());
+    let mut query = Course::query().order_by(Course::id);
+    if !user.is_admin() {
+        let organization_ids = OrganizationMembership::organization_ids_with(user.id, "reports.view").await?;
+        query = query.filter(Course::instructor_id.eq(user.id) | Course::organization_id.is_in(organization_ids));
+    }
 
-    db::query!(
-        "SELECT c.id FROM courses c
-         WHERE {is_admin}
-            OR c.instructor_id = {user_id}
-            OR c.organization_id IN (
-                SELECT m.organization_id FROM organization_memberships m
-                WHERE m.user_id = {user_id} AND m.role IN ('owner', 'admin', 'instructor')
-            )
-         ORDER BY c.id"
-    )
-    .select_as::<i64>()
-    .await
+    query.pluck(Course::id).await
 }
 
 #[derive(Debug, Default, Serialize, db::FromRow)]

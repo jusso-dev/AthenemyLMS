@@ -9,7 +9,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::models::{Course, CourseSection, Lesson, Organization, OrganizationMembership, OrganizationRole, User};
+use crate::models::{Course, CourseSection, Lesson, Organization, OrganizationMembership, User};
 
 #[derive(Debug, Serialize)]
 pub struct OrganizationOption {
@@ -22,15 +22,7 @@ pub async fn authorable_organizations(user: &User) -> laravel::Result<Vec<Organi
     let organizations = if user.is_admin() {
         Organization::query().order_by(Organization::name).get().await?
     } else {
-        let ids = OrganizationMembership::query()
-            .filter(OrganizationMembership::user_id.eq(user.id))
-            .filter(OrganizationMembership::role.is_in([
-                OrganizationRole::Owner,
-                OrganizationRole::Admin,
-                OrganizationRole::Instructor,
-            ]))
-            .pluck(OrganizationMembership::organization_id)
-            .await?;
+        let ids = OrganizationMembership::organization_ids_with(user.id, "courses.create").await?;
 
         Organization::query()
             .filter(Organization::id.is_in(ids))
@@ -54,7 +46,7 @@ pub async fn ensure_can_author_for(user: &User, organization_id: Option<i64>) ->
         return Ok(());
     };
 
-    if user.is_admin() || OrganizationMembership::can_manage_courses(organization_id, user.id).await? {
+    if user.is_admin() || OrganizationMembership::has_capability(organization_id, user.id, "courses.create").await? {
         return Ok(());
     }
 

@@ -1,6 +1,9 @@
 use serde::Serialize;
 
-use crate::models::{Organization, OrganizationMembership, OrganizationRole, User};
+use crate::models::{Organization, OrganizationMembership, User};
+
+pub const DEVELOPER: &str = "developer.manage";
+pub const AUTOMATIONS: &str = "automations.manage";
 
 #[derive(Clone, Serialize)]
 pub struct ManagedOrganization {
@@ -9,16 +12,12 @@ pub struct ManagedOrganization {
     pub slug: String,
 }
 
-/// Organizations the user administers: owner/admin memberships, or every organization for site admins.
-pub async fn managed_by(user: &User) -> laravel::Result<Vec<ManagedOrganization>> {
+/// Organizations where the user holds `capability` (base or custom role), or every organization for site admins.
+pub async fn managed_by(user: &User, capability: &str) -> laravel::Result<Vec<ManagedOrganization>> {
     let organizations = if user.is_admin() {
         Organization::query().order_by(Organization::name).get().await?
     } else {
-        let ids: Vec<i64> = OrganizationMembership::query()
-            .filter(OrganizationMembership::user_id.eq(user.id))
-            .filter(OrganizationMembership::role.is_in([OrganizationRole::Owner, OrganizationRole::Admin]))
-            .pluck(OrganizationMembership::organization_id)
-            .await?;
+        let ids = OrganizationMembership::organization_ids_with(user.id, capability).await?;
         Organization::query()
             .filter(Organization::id.is_in(ids))
             .order_by(Organization::name)
@@ -40,28 +39,29 @@ pub async fn managed_by(user: &User) -> laravel::Result<Vec<ManagedOrganization>
 pub async fn current(
     user: &User,
     requested: Option<i64>,
+    capability: &str,
 ) -> laravel::Result<(ManagedOrganization, Vec<ManagedOrganization>)> {
-    let managed = managed_by(user).await?;
+    let managed = managed_by(user, capability).await?;
     let current = match requested {
         Some(id) => managed.iter().find(|organization| organization.id == id),
         None => managed.first(),
     }
     .cloned()
-    .ok_or_else(|| laravel::abort_with(403, "You need to be an organisation owner or admin."))?;
+    .ok_or_else(|| laravel::abort_with(403, "Your organisation role doesn't allow that."))?;
 
     Ok((current, managed))
 }
 
-/// Whether the user may administer the organization; callers respond 404 otherwise.
-pub async fn can_manage(user: &User, organization_id: i64) -> laravel::Result<bool> {
+/// Whether the user holds `capability` in the organization; callers respond 404 otherwise.
+pub async fn can_manage(user: &User, organization_id: i64, capability: &str) -> laravel::Result<bool> {
     if user.is_admin() {
         return Ok(true);
     }
-    OrganizationMembership::can_manage_organization(organization_id, user.id).await
+    OrganizationMembership::has_capability(organization_id, user.id, capability).await
 }
 
-pub async fn ensure_manages(user: &User, organization_id: i64) -> laravel::Result<()> {
-    if can_manage(user, organization_id).await? {
+pub async fn ensure_manages(user: &User, organization_id: i64, capability: &str) -> laravel::Result<()> {
+    if can_manage(user, organization_id, capability).await? {
         Ok(())
     } else {
         Err(laravel::abort(404))

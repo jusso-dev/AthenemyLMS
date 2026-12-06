@@ -33,13 +33,28 @@ interface NavItem {
     label: string;
     icon: LucideIcon;
     exact?: boolean;
-    show?: (ctx: { teach: boolean; admin: boolean; orgAdmin: boolean }) => boolean;
+    show?: (ctx: NavContext) => boolean;
+}
+
+interface NavContext {
+    teach: boolean;
+    admin: boolean;
+    can: (capability: string) => boolean;
 }
 
 interface NavGroup {
     label: string;
     items: NavItem[];
 }
+
+const organisationCapabilities = [
+    'organization.manage',
+    'members.manage',
+    'roles.manage',
+    'privacy.manage',
+    'audit.read',
+    'records.export',
+];
 
 const groups: NavGroup[] = [
     {
@@ -57,17 +72,37 @@ const groups: NavGroup[] = [
         items: [
             { href: '/dashboard/courses', label: 'Manage courses', icon: BookOpen, show: (c) => c.teach },
             { href: '/dashboard/library', label: 'Course library', icon: LibraryBig, show: (c) => c.teach },
-            { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3, show: (c) => c.teach },
+            {
+                href: '/dashboard/analytics',
+                label: 'Analytics',
+                icon: BarChart3,
+                show: (c) => c.teach || c.can('reports.view'),
+            },
         ],
     },
     {
         label: 'Organisation',
         items: [
-            { href: '/dashboard/organization', label: 'Organisation', icon: Building2, show: (c) => c.orgAdmin },
-            { href: '/dashboard/site', label: 'Portal', icon: LayoutTemplate, show: (c) => c.orgAdmin },
-            { href: '/dashboard/automations', label: 'Automations', icon: Workflow, show: (c) => c.orgAdmin },
-            { href: '/dashboard/commerce', label: 'Commerce', icon: Store, show: (c) => c.orgAdmin },
-            { href: '/dashboard/developer', label: 'Developer', icon: KeyRound, show: (c) => c.orgAdmin },
+            {
+                href: '/dashboard/organization',
+                label: 'Organisation',
+                icon: Building2,
+                show: (c) => organisationCapabilities.some(c.can),
+            },
+            { href: '/dashboard/site', label: 'Portal', icon: LayoutTemplate, show: (c) => c.can('portal.manage') },
+            {
+                href: '/dashboard/automations',
+                label: 'Automations',
+                icon: Workflow,
+                show: (c) => c.can('automations.manage'),
+            },
+            { href: '/dashboard/commerce', label: 'Commerce', icon: Store, show: (c) => c.can('billing.manage') },
+            {
+                href: '/dashboard/developer',
+                label: 'Developer',
+                icon: KeyRound,
+                show: (c) => c.can('developer.manage'),
+            },
         ],
     },
     {
@@ -88,13 +123,11 @@ function isActive(url: string, item: NavItem) {
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
     const { props, url } = usePage<SharedProps>();
     const user = props.auth.user;
-    const ctx = {
-        teach:
-            user?.role === 'instructor' ||
-            user?.role === 'admin' ||
-            props.organizations.some((o) => o.role !== 'member'),
-        admin: user?.role === 'admin',
-        orgAdmin: user?.role === 'admin' || props.organizations.some((o) => o.role === 'owner' || o.role === 'admin'),
+    const admin = user?.role === 'admin';
+    const ctx: NavContext = {
+        teach: user?.role === 'instructor' || admin || props.organizations.some((o) => o.role !== 'member'),
+        admin,
+        can: (capability) => admin || props.organizations.some((o) => o.capabilities?.includes(capability)),
     };
 
     return (

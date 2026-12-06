@@ -2,12 +2,13 @@ use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
 use crate::http::handlers::developer::{self, api_keys, deliveries, docs, webhook_endpoints};
+use crate::http::middleware::require_two_factor;
 
 /// Routes owned by the `developer` slice. Registered on the `web` group in `src/app.rs`.
 pub fn routes(route: &mut Router) {
     route
         .prefix("/dashboard/developer")
-        .middleware(Authenticate)
+        .middleware((Authenticate, require_two_factor))
         .group(|route| {
             route.get("/", developer::show);
             route.get("/docs", docs::show);

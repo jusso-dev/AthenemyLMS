@@ -80,7 +80,7 @@ pub async fn course(
     let viewer = auth.user().await?;
     abort_unless_catalog_visible(&organization, viewer.as_ref()).await?;
     let course = Course::query()
-        .filter(Course::organization_id.eq(organization.id))
+        .filter(portal::listed_on(&portal).await?)
         .filter(Course::slug.eq(params.course_slug.as_str()))
         .filter(Course::status.eq(CourseStatus::Published))
         .filter(Course::visibility.eq(CourseVisibility::Public))
@@ -159,7 +159,7 @@ async fn render(
         blocks,
     };
     let courses = if catalog_visible {
-        portal::courses(organization.id, 48).await?
+        portal::courses(portal, 48).await?
     } else {
         Vec::new()
     };

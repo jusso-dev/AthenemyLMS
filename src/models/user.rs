@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticatable, RememberToken, policy};
+use laravel::crypt::Encrypted;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
@@ -38,6 +39,13 @@ pub struct User {
     pub timezone: String,
     pub suspended_at: Option<Timestamp>,
     pub last_seen_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub two_factor_secret: Option<Encrypted<String>>,
+    #[serde(skip)]
+    pub two_factor_recovery_codes: Option<serde_json::Value>,
+    pub two_factor_confirmed_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub two_factor_last_step: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -54,6 +62,10 @@ impl User {
 
     pub fn can_teach(&self) -> bool {
         matches!(self.role, Role::Instructor | Role::Admin)
+    }
+
+    pub fn has_two_factor(&self) -> bool {
+        self.two_factor_confirmed_at.is_some() && self.two_factor_secret.is_some()
     }
 }
 

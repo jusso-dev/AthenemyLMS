@@ -26,7 +26,7 @@ pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(scope): Query<OrganizationScope>,
 ) -> laravel::Result<Page> {
-    let organization = managed(&user, scope.organization).await?;
+    let organization = managed(&user, scope.organization, "privacy.manage").await?;
     let privacy = organizations::privacy_settings(organization.id).await?;
     let viewer_role = members::viewer_role(&user, &organization).await?;
 
@@ -41,7 +41,7 @@ pub async fn update(
     organization: Organization,
     Valid(form): Valid<PrivacyForm>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "privacy.manage").await?;
     let mut privacy = organizations::privacy_settings(organization.id).await?;
     let before = json!(privacy);
 

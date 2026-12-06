@@ -160,7 +160,7 @@ impl CourseBundle {
     }
 }
 
-/// Organisation owners and admins (and site admins) manage commerce.
+/// Site admins and members holding `billing.manage` (owners and admins by default) manage commerce.
 pub struct CommercePolicy;
 
 #[policy]
@@ -170,7 +170,7 @@ impl CommercePolicy {
             return Ok(true);
         }
 
-        OrganizationMembership::can_manage_organization(organization.id, user.id).await
+        OrganizationMembership::has_capability(organization.id, user.id, "billing.manage").await
     }
 }
 

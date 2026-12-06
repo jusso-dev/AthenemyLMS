@@ -1,11 +1,11 @@
-use laravel::db;
+use laravel::db::{self, Condition};
 use laravel::model::{create, update};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::models::{
-    Course, CourseStatus, CourseVisibility, OrganizationPortal, PortalBlock, PortalBlockType, PortalPage,
-    PortalPageType, PortalStatus,
+    Course, CourseStatus, CourseVisibility, OrganizationMembership, OrganizationPortal, PortalBlock, PortalBlockType,
+    PortalPage, PortalPageType, PortalStatus,
 };
 
 pub const FONTS: &[&str] = &["sans", "serif", "mono", "rounded"];
@@ -208,9 +208,9 @@ pub fn published_theme(portal: &OrganizationPortal) -> Value {
 }
 
 /// Published courses the portal may list: the organisation's own, visible publicly.
-pub async fn courses(organization_id: i64, limit: u64) -> laravel::Result<Vec<Course>> {
+pub async fn courses(portal: &OrganizationPortal, limit: u64) -> laravel::Result<Vec<Course>> {
     Course::query()
-        .filter(Course::organization_id.eq(organization_id))
+        .filter(listed_on(portal).await?)
         .filter(Course::status.eq(CourseStatus::Published))
         .filter(Course::visibility.eq(CourseVisibility::Public))
         .with(Course::instructor)
@@ -219,6 +219,22 @@ pub async fn courses(organization_id: i64, limit: u64) -> laravel::Result<Vec<Co
         .limit(limit)
         .get()
         .await
+}
+
+/// The organisation's own courses, plus (when the portal opts in) public courses its instructors
+/// teach outside any organisation...
+pub async fn listed_on(portal: &OrganizationPortal) -> laravel::Result<Condition> {
+    let own = Course::organization_id.eq(portal.organization_id);
+    if !portal.include_instructor_courses {
+        return Ok(own);
+    }
+
+    let instructor_ids = OrganizationMembership::query()
+        .filter(OrganizationMembership::organization_id.eq(portal.organization_id))
+        .pluck(OrganizationMembership::user_id)
+        .await?;
+
+    Ok(own | (Course::organization_id.is_null() & Course::instructor_id.is_in(instructor_ids)))
 }
 
 pub fn parse_links(input: &str) -> Value {

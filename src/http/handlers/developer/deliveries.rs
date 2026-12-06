@@ -11,7 +11,7 @@ use crate::support::developer::organizations;
 pub async fn replay(Authenticated(user): Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Redirect> {
     let mut delivery = WebhookDelivery::find(id).await?.or_abort(404)?;
     let endpoint = WebhookEndpoint::find_or_fail(delivery.webhook_endpoint_id).await?;
-    organizations::ensure_manages(&user, endpoint.organization_id).await?;
+    organizations::ensure_manages(&user, endpoint.organization_id, organizations::DEVELOPER).await?;
 
     if delivery.status == "sending" {
         inertia::flash("toast", "That delivery is being sent right now.")?;

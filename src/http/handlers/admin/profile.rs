@@ -4,7 +4,9 @@ use laravel::model::update;
 use laravel::prelude::*;
 use laravel::storage;
 
+use crate::actions;
 use crate::models::User;
+use crate::support::two_factor;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -21,7 +23,7 @@ pub struct UpdateProfile {
     avatar: Option<UploadedFile>,
 }
 
-pub async fn show(Authenticated(user): Authenticated<User>) -> Page {
+pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     let profile = serde_json::json!({
         "name": user.name,
         "email": user.email,
@@ -30,8 +32,28 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> Page {
         "timezone": user.timezone,
         "image_url": user.image_url,
     });
+    let two_factor = two_factor_state(&user).await?;
 
-    inertia::render("admin/Settings", props! { profile })
+    Ok(inertia::render("admin/Settings", props! { profile, two_factor }))
+}
+
+async fn two_factor_state(user: &User) -> laravel::Result<serde_json::Value> {
+    let required = actions::two_factor::enrolment_required(user).await?;
+    let pending = match (&user.two_factor_secret, user.two_factor_confirmed_at) {
+        (Some(secret), None) => {
+            let uri = two_factor::otpauth_uri(secret, &user.email);
+            Some(serde_json::json!({ "secret": secret.as_str(), "qr_svg": two_factor::qr_svg(&uri)? }))
+        }
+        _ => None,
+    };
+
+    Ok(serde_json::json!({
+        "enabled": user.has_two_factor(),
+        "confirmed_at": user.two_factor_confirmed_at,
+        "recovery_codes_left": actions::two_factor::recovery_codes_left(user),
+        "pending": pending,
+        "required": required,
+    }))
 }
 
 pub async fn update(

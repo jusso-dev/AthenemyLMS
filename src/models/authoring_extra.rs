@@ -3,7 +3,7 @@ use laravel::model::model;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 
-use crate::models::{Course, CoursePolicy, OrganizationMembership, OrganizationRole, User};
+use crate::models::{Course, CoursePolicy, OrganizationMembership, User};
 
 #[model]
 pub struct CourseTemplate {
@@ -53,15 +53,11 @@ impl CourseAuthoringPolicy {
             return Ok(true);
         }
 
-        OrganizationMembership::query()
-            .filter(OrganizationMembership::user_id.eq(user.id))
-            .filter(OrganizationMembership::role.is_in([
-                OrganizationRole::Owner,
-                OrganizationRole::Admin,
-                OrganizationRole::Instructor,
-            ]))
-            .exists()
-            .await
+        Ok(
+            !OrganizationMembership::organization_ids_with(user.id, "courses.create")
+                .await?
+                .is_empty(),
+        )
     }
 
     pub async fn manage(user: &User, course: &Course) -> laravel::Result<Access> {

@@ -32,7 +32,14 @@ interface Page {
 
 interface Props {
     organization: { id: number; name: string; slug: string };
-    portal: { id: number; status: 'draft' | 'published'; published_at: string | null; updated_at: string };
+    organizations: { id: number; name: string }[];
+    portal: {
+        id: number;
+        status: 'draft' | 'published';
+        published_at: string | null;
+        updated_at: string;
+        include_instructor_courses: boolean;
+    };
     theme: PortalTheme;
     pages: Page[];
     selected_page_id: number | null;
@@ -53,7 +60,12 @@ function publicPath(org: string, page: Page) {
     return `/s/${org}/p/${page.slug}`;
 }
 
-function ThemeCard({ organization, theme, options }: Pick<Props, 'organization' | 'theme' | 'options'>) {
+function ThemeCard({
+    organization,
+    portal,
+    theme,
+    options,
+}: Pick<Props, 'organization' | 'portal' | 'theme' | 'options'>) {
     return (
         <Card>
             <CardHeader>
@@ -160,6 +172,12 @@ function ThemeCard({ organization, theme, options }: Pick<Props, 'organization' 
                                     className="min-h-16 font-mono text-xs"
                                 />
                             </Field>
+                            <Checkbox
+                                name="include_instructor_courses"
+                                value="1"
+                                defaultChecked={portal.include_instructor_courses}
+                                label="Also list public courses our instructors teach outside the organisation"
+                            />
                             <div>
                                 <Button type="submit" size="sm" disabled={processing}>
                                     Save branding
@@ -241,7 +259,16 @@ function EmbedCard({ organization, catalogPublic }: { organization: Props['organ
     );
 }
 
-export default function Builder({ organization, portal, theme, pages, selected_page_id, privacy, options }: Props) {
+export default function Builder({
+    organization,
+    organizations,
+    portal,
+    theme,
+    pages,
+    selected_page_id,
+    privacy,
+    options,
+}: Props) {
     const page = useMemo(
         () => pages.find((item) => item.id === selected_page_id) ?? pages[0],
         [pages, selected_page_id],
@@ -263,6 +290,22 @@ export default function Builder({ organization, portal, theme, pages, selected_p
                 description="Design your branded learning site. Edits stay in draft until you publish."
                 actions={
                     <>
+                        {organizations.length > 1 ? (
+                            <Select
+                                aria-label="Organisation"
+                                value={organization.id}
+                                onChange={(event) =>
+                                    router.get('/dashboard/site', { organization: event.target.value })
+                                }
+                                className="h-9 w-56"
+                            >
+                                {organizations.map((org) => (
+                                    <option key={org.id} value={org.id}>
+                                        {org.name}
+                                    </option>
+                                ))}
+                            </Select>
+                        ) : null}
                         <Badge variant={published ? 'success' : 'warning'} className="self-center">
                             {published ? `Live · published ${formatDateTime(portal.published_at)}` : 'Not published'}
                         </Badge>
@@ -484,7 +527,7 @@ export default function Builder({ organization, portal, theme, pages, selected_p
                         </Card>
                     ) : null}
 
-                    <ThemeCard organization={organization} theme={theme} options={options} />
+                    <ThemeCard organization={organization} portal={portal} theme={theme} options={options} />
                     <EmbedCard organization={organization} catalogPublic={privacy.allow_public_catalog} />
                 </div>
 

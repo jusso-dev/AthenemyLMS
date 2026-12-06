@@ -22,7 +22,7 @@ pub async fn replay(
     Valid(input): Valid<ReplayRun>,
 ) -> laravel::Result<Redirect> {
     let mut run = AutomationRun::find(id).await?.or_abort(404)?;
-    organizations::ensure_manages(&user, run.organization_id).await?;
+    organizations::ensure_manages(&user, run.organization_id, organizations::AUTOMATIONS).await?;
 
     if run.status == "running" {
         inertia::flash("toast", "That run is executing right now.")?;

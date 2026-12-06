@@ -12,7 +12,7 @@ use super::{curriculum, start_of_day};
 use crate::actions::authoring::{self, lifecycle, readiness};
 use crate::models::{
     Course, CourseAuthoringPolicy, CourseCategory, CourseLifecycleEvent, CourseStatus, CourseVisibility, Organization,
-    OrganizationMembership, OrganizationRole, User,
+    OrganizationMembership, User,
 };
 
 #[laravel::input]
@@ -333,15 +333,7 @@ async fn manageable_by(user: &User) -> laravel::Result<Option<Condition>> {
         return Ok(None);
     }
 
-    let organization_ids = OrganizationMembership::query()
-        .filter(OrganizationMembership::user_id.eq(user.id))
-        .filter(OrganizationMembership::role.is_in([
-            OrganizationRole::Owner,
-            OrganizationRole::Admin,
-            OrganizationRole::Instructor,
-        ]))
-        .pluck(OrganizationMembership::organization_id)
-        .await?;
+    let organization_ids = OrganizationMembership::organization_ids_with(user.id, "courses.manage").await?;
 
     Ok(Some(
         Course::instructor_id.eq(user.id) | Course::organization_id.is_in(organization_ids),

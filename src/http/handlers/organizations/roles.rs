@@ -25,7 +25,7 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(scope): Query<OrganizationScope>,
 ) -> laravel::Result<Page> {
-    let organization = managed(&user, scope.organization).await?;
+    let organization = managed(&user, scope.organization, "roles.manage").await?;
     let roles = members::custom_roles(organization.id).await?;
     let viewer_role = members::viewer_role(&user, &organization).await?;
 
@@ -40,7 +40,7 @@ pub async fn store(
     organization: Organization,
     Valid(form): Valid<RoleForm>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "roles.manage").await?;
     let capabilities = checked_capabilities(&form.capabilities)?;
 
     if name_taken(organization.id, &form.name, None).await? {
@@ -73,7 +73,8 @@ pub async fn update(
     Valid(form): Valid<RoleForm>,
 ) -> laravel::Result<Redirect> {
     let organization = Organization::find_or_fail(role.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "roles.manage").await?;
+    ensure_not_own_role(&user, &organization, &role).await?;
     let capabilities = checked_capabilities(&form.capabilities)?;
 
     if name_taken(organization.id, &form.name, Some(role.id)).await? {
@@ -105,7 +106,7 @@ pub async fn destroy(
     role: CustomOrganizationRole,
 ) -> laravel::Result<Redirect> {
     let organization = Organization::find_or_fail(role.organization_id).await?;
-    user.authorize(OrganizationPolicy::manage, &organization).await?;
+    OrganizationPolicy::require(&user, &organization, "roles.manage").await?;
 
     update!(OrganizationMembership::query().filter(OrganizationMembership::custom_role_id.eq(role.id)) {
         custom_role_id: None::<i64>,
@@ -124,6 +125,21 @@ pub async fn destroy(
     .await?;
 
     Ok(Redirect::back().with("status", "Role deleted."))
+}
+
+async fn ensure_not_own_role(
+    user: &User,
+    organization: &Organization,
+    role: &CustomOrganizationRole,
+) -> laravel::Result<()> {
+    let holds_role = OrganizationMembership::find_for(organization.id, user.id)
+        .await?
+        .is_some_and(|membership| membership.custom_role_id == Some(role.id));
+    if holds_role && !members::acts_as_admin(user, organization).await? {
+        invalid!(name => "You can't change the role that grants your own access.");
+    }
+
+    Ok(())
 }
 
 fn checked_capabilities(capabilities: &[String]) -> laravel::Result<Vec<String>> {

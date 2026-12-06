@@ -50,7 +50,7 @@ pub async fn store(
     Params(organization_id): Params<i64>,
     Valid(form): Valid<RuleForm>,
 ) -> laravel::Result<Redirect> {
-    organizations::ensure_manages(&user, organization_id).await?;
+    organizations::ensure_manages(&user, organization_id, organizations::AUTOMATIONS).await?;
     let config = config(organization_id, &form).await?;
 
     let rule = create!(AutomationRule {
@@ -164,7 +164,7 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, Params(id): Param
 
 async fn owned(user: &User, id: i64) -> laravel::Result<AutomationRule> {
     let rule = AutomationRule::find(id).await?.or_abort(404)?;
-    organizations::ensure_manages(user, rule.organization_id).await?;
+    organizations::ensure_manages(user, rule.organization_id, organizations::AUTOMATIONS).await?;
     Ok(rule)
 }
 

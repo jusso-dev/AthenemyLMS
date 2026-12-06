@@ -23,7 +23,34 @@ impl OrganizationRole {
     pub fn can_manage_courses(self) -> bool {
         matches!(self, Self::Owner | Self::Admin | Self::Instructor)
     }
+
+    /// The capabilities a base role grants before any custom role is added on top.
+    pub fn grants(self, capability: &str) -> bool {
+        match self {
+            Self::Owner | Self::Admin => true,
+            Self::Instructor => INSTRUCTOR_CAPABILITIES.contains(&capability),
+            Self::Member => MEMBER_CAPABILITIES.contains(&capability),
+        }
+    }
 }
+
+/// Mirrors the role's previous fixed permissions: instructors manage courses and see their reports.
+const INSTRUCTOR_CAPABILITIES: &[&str] = &[
+    "courses.create",
+    "courses.manage",
+    "courses.publish",
+    "content.edit",
+    "grades.view",
+    "grades.manage",
+    "certificates.issue",
+    "reports.view",
+    "cohorts.manage",
+    "discussions.moderate",
+    "discussions.post",
+    "learning.access",
+];
+
+const MEMBER_CAPABILITIES: &[&str] = &["learning.access", "discussions.post"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -74,16 +101,58 @@ impl OrganizationMembership {
             .await
     }
 
+    /// Whether the member holds `capability` through their base role or, additively, their custom role.
+    pub async fn has_capability(organization_id: i64, user_id: i64, capability: &str) -> laravel::Result<bool> {
+        match Self::find_for(organization_id, user_id).await? {
+            Some(membership) => membership.grants(capability).await,
+            None => Ok(false),
+        }
+    }
+
+    pub async fn grants(&self, capability: &str) -> laravel::Result<bool> {
+        if self.role.grants(capability) {
+            return Ok(true);
+        }
+
+        Ok(self.custom_role().await?.is_some_and(|role| role.grants(capability)))
+    }
+
+    pub async fn custom_role(&self) -> laravel::Result<Option<CustomOrganizationRole>> {
+        let Some(role_id) = self.custom_role_id else {
+            return Ok(None);
+        };
+
+        CustomOrganizationRole::query()
+            .filter(CustomOrganizationRole::id.eq(role_id))
+            .filter(CustomOrganizationRole::organization_id.eq(self.organization_id))
+            .first()
+            .await
+    }
+
+    /// IDs of organisations where the user holds `capability`, from base or custom roles.
+    pub async fn organization_ids_with(user_id: i64, capability: &str) -> laravel::Result<Vec<i64>> {
+        let memberships = Self::query()
+            .filter(Self::user_id.eq(user_id))
+            .order_by(Self::created_at)
+            .order_by(Self::id)
+            .get()
+            .await?;
+        let mut ids = Vec::new();
+        for membership in memberships {
+            if membership.grants(capability).await? {
+                ids.push(membership.organization_id);
+            }
+        }
+
+        Ok(ids)
+    }
+
     pub async fn can_manage_courses(organization_id: i64, user_id: i64) -> laravel::Result<bool> {
-        Ok(Self::find_for(organization_id, user_id)
-            .await?
-            .is_some_and(|membership| membership.role.can_manage_courses()))
+        Self::has_capability(organization_id, user_id, "courses.manage").await
     }
 
     pub async fn can_manage_organization(organization_id: i64, user_id: i64) -> laravel::Result<bool> {
-        Ok(Self::find_for(organization_id, user_id)
-            .await?
-            .is_some_and(|membership| membership.role.can_manage_organization()))
+        Self::has_capability(organization_id, user_id, "organization.manage").await
     }
 }
 
@@ -143,6 +212,14 @@ pub struct CustomOrganizationRole {
     pub updated_at: Timestamp,
 }
 
+impl CustomOrganizationRole {
+    pub fn grants(&self, capability: &str) -> bool {
+        self.capabilities
+            .as_array()
+            .is_some_and(|granted| granted.iter().any(|key| key.as_str() == Some(capability)))
+    }
+}
+
 #[model(table = "organization_privacy_settings")]
 pub struct OrganizationPrivacySettings {
     pub id: i64,
@@ -198,16 +275,27 @@ pub struct OrganizationPolicy;
 impl OrganizationPolicy {
     /// Owners, admins and site admins manage an organisation; non-members get a 404.
     pub async fn manage(user: &User, organization: &Organization) -> laravel::Result<Access> {
+        Self::capable(user, organization.id, "organization.manage").await
+    }
+}
+
+impl OrganizationPolicy {
+    /// Site admins, and members whose base or custom role grants `capability`; non-members get a 404.
+    pub async fn capable(user: &User, organization_id: i64, capability: &str) -> laravel::Result<Access> {
         if user.is_admin() {
             return Ok(Access::allow());
         }
 
         Ok(
-            match OrganizationMembership::find_for(organization.id, user.id).await? {
-                Some(membership) if membership.role.can_manage_organization() => Access::allow(),
-                Some(_) => Access::deny("Only organisation owners and admins can do that."),
+            match OrganizationMembership::find_for(organization_id, user.id).await? {
+                Some(membership) if membership.grants(capability).await? => Access::allow(),
+                Some(_) => Access::deny("Your organisation role doesn't allow that."),
                 None => Access::deny_as_not_found(),
             },
         )
+    }
+
+    pub async fn require(user: &User, organization: &Organization, capability: &str) -> laravel::Result<()> {
+        Self::capable(user, organization.id, capability).await?.authorize()
     }
 }

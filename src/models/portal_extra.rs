@@ -60,6 +60,8 @@ pub struct OrganizationPortal {
     pub published_theme: Option<Value>,
     pub custom_domain: Option<String>,
     pub published_at: Option<Timestamp>,
+    #[default]
+    pub include_instructor_courses: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

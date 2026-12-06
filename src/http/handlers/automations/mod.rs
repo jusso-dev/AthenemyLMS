@@ -67,7 +67,8 @@ pub async fn show(
     Authenticated(user): Authenticated<User>,
     laravel::http::Query(filters): laravel::http::Query<RunFilters>,
 ) -> laravel::Result<Page> {
-    let (organization, organizations) = organizations::current(&user, filters.organization).await?;
+    let (organization, organizations) =
+        organizations::current(&user, filters.organization, organizations::AUTOMATIONS).await?;
     let organization_id = organization.id;
 
     let mut rules = Vec::new();
