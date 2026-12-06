@@ -21,6 +21,7 @@ pub async fn store(
     {
         laravel::abort!(403, "This lesson isn't available yet.");
     }
+    crate::actions::activities::outline::authorize(&user, &course, "lesson", Some(lesson.id)).await?;
 
     let had_certificate = Certificate::find_for(user.id, course.id).await?.is_some();
     learning::complete_lesson(&user, &course, &lesson).await?;

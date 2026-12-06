@@ -2,7 +2,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::{authorize_learner, ensure};
+use super::{authorize_activity, authorize_learner, ensure};
 use crate::actions::assessments::{attempts, scoring};
 use crate::models::{Assessment, AssessmentSubmission, Course, SubmissionStatus, User};
 
@@ -14,6 +14,8 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id)?;
+    let gate = authorize_activity(&user, &course, &assessment).await?;
+    crate::actions::activities::outline::visited(&user, &course, &gate).await?;
 
     attempts::finalize_expired(&course, &assessment, &user).await?;
 

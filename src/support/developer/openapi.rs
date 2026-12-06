@@ -38,6 +38,10 @@ pub fn document() -> Value {
                 "get": op("Courses", "getCourse", "Get a course with its sections and lessons", Some("courses:read"),
                     &[path_id("id")], json!({ "200": ok_ref("CourseDetail"), "404": error_ref() })),
             },
+            "/courses/{id}/outline": {
+                "get": op("Courses", "getCourseOutline", "Get a course's ordered activity outline with completion rules and restrictions", Some("courses:read"),
+                    &[path_id("id")], json!({ "200": ok_ref("CourseOutline"), "404": error_ref() })),
+            },
             "/enrollments": {
                 "get": op("Enrollments", "listEnrollments", "List enrolments", Some("enrollments:read"),
                     &[limit(), cursor(), query("user_id", "Filter by learner", int()), query("course_id", "Filter by course", int()),
@@ -230,6 +234,27 @@ fn schemas() -> Value {
                 "fields": { "type": "object", "additionalProperties": { "type": "array", "items": string() } },
             } } },
         },
+        "CourseOutline": { "type": "object", "properties": {
+            "id": int(), "title": string(), "slug": string(),
+            "format": { "type": "string", "enum": ["topics", "weekly", "single_activity"] },
+            "group_mode": { "type": "string", "enum": ["none", "separate", "visible"] },
+            "completion_criteria": { "type": ["object", "null"], "additionalProperties": true },
+            "sections": { "type": "array", "items": { "type": "object", "properties": {
+                "id": int(), "title": string(), "summary": { "type": ["string", "null"] }, "position": int(),
+                "visible": { "type": "boolean" },
+                "restrictions": { "type": ["object", "null"], "additionalProperties": true },
+                "activities": { "type": "array", "items": { "$ref": "#/components/schemas/CourseActivity" } },
+            } } },
+        } },
+        "CourseActivity": { "type": "object", "properties": {
+            "id": int(), "kind": string(), "kind_label": { "type": ["string", "null"] }, "ref_id": { "type": ["integer", "null"] },
+            "title": string(), "position": int(), "visible": { "type": "boolean" }, "indent": int(),
+            "available_from": timestamp, "available_until": timestamp,
+            "completion": { "type": "object", "additionalProperties": true },
+            "completion_expected_at": timestamp,
+            "restrictions": { "type": ["object", "null"], "additionalProperties": true },
+            "group_mode": { "type": ["string", "null"] },
+        } },
         "PageInfo": { "type": "object", "properties": { "has_more": { "type": "boolean" }, "next_cursor": { "type": ["string", "null"] } } },
         "Me": { "type": "object", "properties": {
             "api_key": { "type": "object", "properties": { "id": int(), "scopes": { "type": "array", "items": string() } } },

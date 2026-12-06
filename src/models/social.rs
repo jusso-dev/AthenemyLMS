@@ -43,6 +43,7 @@ pub struct DiscussionThread {
     #[default]
     pub locked: bool,
     pub last_post_at: Option<Timestamp>,
+    pub group_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

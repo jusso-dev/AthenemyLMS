@@ -3,7 +3,7 @@ use laravel::inertia;
 use laravel::prelude::*;
 use serde_json::Value;
 
-use super::{authorize_learner, ensure, results};
+use super::{authorize_activity, authorize_learner, ensure, results};
 use crate::actions::assessments::attempts::{self as actions, Work};
 use crate::models::{Assessment, AssessmentAttempt, Course, SubmissionStatus, User};
 use crate::support::storage;
@@ -32,6 +32,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id && attempt.assessment_id == assessment.id && attempt.user_id == user.id)?;
+    authorize_activity(&user, &course, &assessment).await?;
 
     let accepts_work = attempt.submitted_at.is_none() && !actions::is_expired(&assessment, &attempt);
     let file_url = match &form.file {

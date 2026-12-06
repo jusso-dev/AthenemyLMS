@@ -22,6 +22,7 @@ interface Props {
         completed: boolean;
         available_from: string | null;
         locked: boolean;
+        manual_completion: boolean;
     };
     sections: OutlineSection[];
     resources: { id: number; title: string; url: string; file_type: string | null; file_size: number | null }[];
@@ -157,7 +158,7 @@ function LessonBody({ course, lesson, sections, resources, previous, next, acces
                     ) : null}
 
                     <footer className="mt-10 flex flex-col gap-4 border-t pt-6">
-                        {learner && !lesson.completed && !lesson.locked ? (
+                        {learner && !lesson.completed && !lesson.locked && lesson.manual_completion ? (
                             <Form
                                 action={`/learn/${course.slug}/lessons/${lesson.id}/completion`}
                                 method="post"

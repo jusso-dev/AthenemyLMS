@@ -38,6 +38,15 @@ pub(crate) async fn authorize_learner(user: &User, course: &Course) -> laravel::
     authorize_manage(user, course).await
 }
 
+/// Restrict access for learners opening or attempting an assessment; staff are never restricted.
+pub(crate) async fn authorize_activity(
+    user: &User,
+    course: &Course,
+    assessment: &crate::models::Assessment,
+) -> laravel::Result<crate::actions::activities::outline::Gate> {
+    crate::actions::activities::outline::authorize(user, course, "assessment", Some(assessment.id)).await
+}
+
 pub(crate) fn ensure(belongs: bool) -> laravel::Result<()> {
     laravel::abort_if(!belongs, 404)
 }

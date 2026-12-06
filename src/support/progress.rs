@@ -17,7 +17,9 @@ pub async fn lesson_counts(user_id: i64, course_id: i64) -> laravel::Result<(i64
          FROM lessons l
          JOIN course_sections s ON s.id = l.section_id
          LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = {user_id}
-         WHERE s.course_id = {course_id} AND l.visible AND s.visible"
+         WHERE s.course_id = {course_id} AND l.visible AND s.visible
+           AND NOT EXISTS (SELECT 1 FROM course_modules m
+                           WHERE m.kind = 'lesson' AND m.ref_id = l.id AND m.completion->>'mode' = 'none')"
     )
     .select_one()
     .await?;

@@ -1,4 +1,4 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 import { Search, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 
@@ -32,7 +32,8 @@ interface Participant {
 interface Props {
     course: Course;
     participants: Page<Participant>;
-    filters: { status: EnrollmentStatus | null; q: string };
+    filters: { status: EnrollmentStatus | null; q: string; group?: number | null };
+    groups?: { id: number; name: string }[];
 }
 
 const statusBadge: Record<EnrollmentStatus, 'success' | 'default' | 'warning' | 'secondary' | 'destructive'> = {
@@ -45,7 +46,7 @@ const statusBadge: Record<EnrollmentStatus, 'success' | 'default' | 'warning' | 
 
 const statuses: (EnrollmentStatus | null)[] = [null, 'active', 'completed', 'suspended', 'cancelled'];
 
-export default function Participants({ course, participants, filters }: Props) {
+export default function Participants({ course, participants, filters, groups = [] }: Props) {
     const base = `/dashboard/courses/${course.slug}/participants`;
     const [editing, setEditing] = useState<number | null>(null);
 
@@ -89,6 +90,7 @@ export default function Participants({ course, participants, filters }: Props) {
                                 aria-hidden="true"
                             />
                             {filters.status ? <input type="hidden" name="status" value={filters.status} /> : null}
+                            {filters.group ? <input type="hidden" name="group" value={filters.group} /> : null}
                             <Input
                                 type="search"
                                 name="q"
@@ -99,6 +101,34 @@ export default function Participants({ course, participants, filters }: Props) {
                             />
                         </Form>
                     </div>
+
+                    {groups.length ? (
+                        <label className="flex items-center gap-2 text-sm">
+                            <span className="text-muted-foreground">Group</span>
+                            <select
+                                className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+                                value={filters.group ?? ''}
+                                onChange={(event) => {
+                                    const params = new URLSearchParams();
+                                    if (filters.status) params.set('status', filters.status);
+                                    if (filters.q) params.set('q', filters.q);
+                                    if (event.target.value) params.set('group', event.target.value);
+                                    router.get(
+                                        `${base}${params.toString() ? `?${params}` : ''}`,
+                                        {},
+                                        { preserveScroll: true },
+                                    );
+                                }}
+                            >
+                                <option value="">All participants</option>
+                                {groups.map((group) => (
+                                    <option key={group.id} value={group.id}>
+                                        {group.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    ) : null}
 
                     {participants.data.length === 0 ? (
                         <EmptyState

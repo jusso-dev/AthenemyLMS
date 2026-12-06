@@ -4,6 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::actions::activities::outline::Viewer as OutlineViewer;
 use crate::actions::catalog_categories;
 use crate::http::handlers::learning::outline::{self, OutlineSection};
 use crate::models::{Course, CourseCategory, Enrollment, EnrollmentStatus, User};
@@ -145,7 +146,7 @@ pub async fn show(auth: Auth<User>, course: Course) -> laravel::Result<Page> {
         Some(user) => Enrollment::find_for(user.id, course.id).await?,
         None => None,
     };
-    let sections: Vec<OutlineSection> = outline::for_course(&course, &[]).await?;
+    let sections: Vec<OutlineSection> = outline::for_viewer(&course, OutlineViewer::Guest).await?;
     let lesson_count = outline::lessons(&sections).count();
     let category = match course.category_id {
         Some(id) => CourseCategory::find(id).await?.map(|category| category.name),

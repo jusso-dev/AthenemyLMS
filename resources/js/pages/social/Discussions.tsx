@@ -19,6 +19,8 @@ interface ThreadRow {
     lesson_title: string | null;
     cohort_id: number | null;
     cohort_name: string | null;
+    group_id: number | null;
+    group_name: string | null;
     author_name: string;
     replies: number;
     answered: boolean;
@@ -35,6 +37,13 @@ interface Props {
     cohorts: { id: number; name: string }[];
     lesson_filter: number | null;
     cohort_filter: number | null;
+    group_filter: number | null;
+    group_scope: {
+        mode: 'none' | 'separate' | 'visible';
+        readable: number[] | null;
+        postable: number[] | null;
+        choices: { id: number; name: string; mine: boolean }[];
+    };
     search: string;
     membership: { learner: boolean; manager: boolean };
 }
@@ -46,12 +55,18 @@ export default function Discussions({
     cohorts,
     lesson_filter,
     cohort_filter,
+    group_filter,
+    group_scope,
     search,
     membership,
 }: Props) {
     const base = `/learn/${course.slug}/discussions`;
+    const grouped = group_scope.mode !== 'none' && group_scope.choices.length > 0;
+    const postGroups = group_scope.choices.filter(
+        (group) => group_scope.postable === null || group_scope.postable.includes(group.id),
+    );
     const filters = (next: Record<string, string | number | null>) => {
-        const query = { lesson: lesson_filter, cohort: cohort_filter, q: search || null, ...next };
+        const query = { lesson: lesson_filter, cohort: cohort_filter, group: group_filter, q: search || null, ...next };
         return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== null && value !== ''));
     };
 
@@ -95,6 +110,32 @@ export default function Discussions({
                                 </Button>
                             </div>
                         </form>
+                        {grouped ? (
+                            <div className="grid gap-1">
+                                <Label htmlFor="group-filter">Group</Label>
+                                <Select
+                                    id="group-filter"
+                                    value={group_filter ?? ''}
+                                    onChange={(event) =>
+                                        router.get(base, filters({ group: event.target.value || null }), {
+                                            preserveScroll: true,
+                                        })
+                                    }
+                                    className="w-48"
+                                >
+                                    <option value="">
+                                        {group_scope.mode === 'separate' && group_scope.readable !== null
+                                            ? 'My groups'
+                                            : 'All groups'}
+                                    </option>
+                                    {group_scope.choices.map((group) => (
+                                        <option key={group.id} value={group.id}>
+                                            {group.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </div>
+                        ) : null}
                         {cohorts.length ? (
                             <div className="grid gap-1">
                                 <Label htmlFor="cohort-filter">Cohort</Label>
@@ -168,6 +209,12 @@ export default function Discussions({
                                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                             <span>by {thread.author_name}</span>
                                             {thread.lesson_title ? <span>· {thread.lesson_title}</span> : null}
+                                            {thread.group_name ? (
+                                                <span className="inline-flex items-center gap-1">
+                                                    · <Users className="h-3 w-3" aria-hidden="true" />{' '}
+                                                    {thread.group_name}
+                                                </span>
+                                            ) : null}
                                             {thread.cohort_name ? (
                                                 <span className="inline-flex items-center gap-1">
                                                     · <Users className="h-3 w-3" aria-hidden="true" />{' '}
@@ -232,6 +279,31 @@ export default function Discussions({
                                             ))}
                                         </Select>
                                     </Field>
+                                    {grouped && postGroups.length ? (
+                                        <Field
+                                            label="Group"
+                                            htmlFor="group_id"
+                                            error={(errors as Record<string, string | undefined>).group_id}
+                                        >
+                                            <Select
+                                                id="group_id"
+                                                name="group_id"
+                                                defaultValue={
+                                                    group_filter ??
+                                                    (group_scope.postable === null ? '' : postGroups[0]?.id)
+                                                }
+                                            >
+                                                {group_scope.postable === null ? (
+                                                    <option value="">All participants</option>
+                                                ) : null}
+                                                {postGroups.map((group) => (
+                                                    <option key={group.id} value={group.id}>
+                                                        {group.name}
+                                                    </option>
+                                                ))}
+                                            </Select>
+                                        </Field>
+                                    ) : null}
                                     {cohorts.length ? (
                                         <Field
                                             label="Visible to"

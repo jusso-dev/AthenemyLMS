@@ -7,8 +7,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use super::{course_summary, participant, thread_in};
-use crate::actions::community;
 use crate::actions::social::{self, POST_HIDDEN};
+use crate::actions::{community, groups};
 use crate::http::handlers::scorm::packages::course_lessons;
 use crate::models::{Cohort, CohortMembership, Course, DiscussionThread, User};
 use crate::support::social::markdown;
@@ -22,6 +22,7 @@ pub struct NewThread {
     body: String,
     lesson_id: Option<i64>,
     cohort_id: Option<i64>,
+    group_id: Option<i64>,
 }
 
 #[laravel::input]
@@ -37,6 +38,7 @@ pub struct ThreadSettings {
 pub struct ThreadFilters {
     lesson: Option<i64>,
     cohort: Option<i64>,
+    group: Option<i64>,
     #[validate(max_length(200))]
     q: Option<String>,
 }
@@ -51,6 +53,8 @@ struct ThreadRow {
     lesson_title: Option<String>,
     cohort_id: Option<i64>,
     cohort_name: Option<String>,
+    group_id: Option<i64>,
+    group_name: Option<String>,
     author_name: String,
     replies: i64,
     answered: bool,
@@ -95,11 +99,15 @@ pub async fn index(
     Query(filters): Query<ThreadFilters>,
 ) -> laravel::Result<Page> {
     let membership = participant(&user, &course).await?;
+    let scope = groups::discussion_scope(&user, &course, membership.manager).await?;
     let course_id = course.id;
     let user_id = user.id;
     let manager = membership.manager;
     let lesson = filters.lesson;
     let cohort = filters.cohort;
+    let group = filters.group.filter(|id| scope.can_read(Some(*id)));
+    let all_groups = scope.readable.is_none();
+    let readable_groups = scope.readable_ids();
     let search = filters
         .q
         .as_deref()
@@ -109,7 +117,7 @@ pub async fn index(
 
     let threads = db::query!(
         "SELECT t.id, t.title, t.pinned, t.locked, t.lesson_id, l.title AS lesson_title,
-                t.cohort_id, co.name AS cohort_name, u.name AS author_name,
+                t.cohort_id, co.name AS cohort_name, t.group_id, cg.name AS group_name, u.name AS author_name,
                 GREATEST(COUNT(p.id) - 1, 0) AS replies,
                 COALESCE(BOOL_OR(p.is_answer), false) AS answered,
                 COUNT(p.id) FILTER (WHERE p.author_id <> {user_id} AND (r.last_read_at IS NULL OR p.created_at > r.last_read_at)) AS unread,
@@ -119,16 +127,19 @@ pub async fn index(
          JOIN users u ON u.id = t.author_id
          LEFT JOIN lessons l ON l.id = t.lesson_id
          LEFT JOIN cohorts co ON co.id = t.cohort_id
+         LEFT JOIN course_groups cg ON cg.id = t.group_id
          LEFT JOIN discussion_reads r ON r.discussion_thread_id = t.id AND r.user_id = {user_id}
          LEFT JOIN discussion_posts p ON p.discussion_thread_id = t.id AND p.status = 'visible'
          WHERE t.course_id = {course_id}
            AND ({lesson}::bigint IS NULL OR t.lesson_id = {lesson})
            AND ({cohort}::bigint IS NULL OR t.cohort_id = {cohort})
+           AND ({group}::bigint IS NULL OR t.group_id = {group})
+           AND ({all_groups} OR t.group_id IS NULL OR t.group_id IN ({...readable_groups}))
            AND (t.cohort_id IS NULL OR {manager}
                 OR EXISTS (SELECT 1 FROM cohort_memberships m WHERE m.cohort_id = t.cohort_id AND m.user_id = {user_id}))
            AND ({search}::text IS NULL OR t.title ILIKE {search} OR EXISTS (
                 SELECT 1 FROM discussion_posts sp WHERE sp.discussion_thread_id = t.id AND sp.status = 'visible' AND sp.body ILIKE {search}))
-         GROUP BY t.id, l.title, co.name, u.name, r.last_read_at
+         GROUP BY t.id, l.title, co.name, cg.name, u.name, r.last_read_at
          ORDER BY t.pinned DESC, COALESCE(t.last_post_at, t.created_at) DESC, t.id DESC
          LIMIT 100"
     )
@@ -144,6 +155,8 @@ pub async fn index(
             cohorts => postable_cohorts(&course, &user, membership.manager).await?,
             lesson_filter => lesson,
             cohort_filter => cohort,
+            group_filter => group,
+            group_scope => &scope,
             search => filters.q.clone().unwrap_or_default(),
             membership,
         },
@@ -183,7 +196,26 @@ pub async fn store(
         }
     }
 
+    let scope = groups::discussion_scope(&user, &course, membership.manager).await?;
+    let group_id = match form.group_id {
+        Some(id) if scope.can_post(Some(id)) && scope.choices.iter().any(|group| group["id"] == id) => Some(id),
+        Some(_) => invalid!(group_id => "Choose a group you belong to."),
+        None if scope.can_post(None) => None,
+        None => match scope.postable.as_deref() {
+            Some([only]) => Some(*only),
+            Some([]) => invalid!(group_id => "You need to be in a group to start a discussion here."),
+            _ => invalid!(group_id => "Choose which of your groups to post in."),
+        },
+    };
+
     let thread = social::start_thread(&course, &user, &form.title, &form.body, form.lesson_id, form.cohort_id).await?;
+    let thread = if group_id.is_some() {
+        let mut thread = thread;
+        laravel::model::update!(thread { group_id }).await?;
+        thread
+    } else {
+        thread
+    };
     community::follow(&thread, user.id).await?;
     let opening = crate::models::DiscussionPost::query()
         .filter(crate::models::DiscussionPost::discussion_thread_id.eq(thread.id))
@@ -202,6 +234,8 @@ pub async fn show(
     let membership = participant(&user, &course).await?;
     thread_in(&discussion_thread, &course)?;
     laravel::abort_unless(community::can_see(&discussion_thread, &user, membership).await?, 404)?;
+    let scope = groups::discussion_scope(&user, &course, membership.manager).await?;
+    laravel::abort_unless(scope.can_read(discussion_thread.group_id), 404)?;
 
     let last_read = community::last_read(&discussion_thread, user.id).await?;
     community::mark_read(&discussion_thread, user.id).await?;
@@ -246,7 +280,11 @@ pub async fn show(
             thread => &discussion_thread,
             posts,
             membership,
-            can_reply => social::can_post_in(&discussion_thread, membership),
+            can_reply => social::can_post_in(&discussion_thread, membership) && scope.can_post(discussion_thread.group_id),
+            group_name => match discussion_thread.group_id {
+                Some(id) => crate::models::CourseGroup::find(id).await?.map(|group| group.name),
+                None => None,
+            },
             can_mark_answer => social::can_mark_answer(&discussion_thread, &user, membership),
             current_user_id => user.id,
             following,

@@ -26,7 +26,10 @@ export type EventType =
     | 'learner.inactive'
     | 'enrollment.due_soon'
     | 'course.overdue'
-    | 'subscription.payment_failed';
+    | 'subscription.payment_failed'
+    | 'activity.completed'
+    | 'course_module.created'
+    | 'group.member_added';
 
 export interface AnalyticsTotals {
     active_30d: number;
@@ -115,6 +118,23 @@ export interface Course {
     visibility: 'public' | 'organization' | 'hidden';
 }
 
+export interface CourseActivity {
+    available_from: string | null;
+    available_until: string | null;
+    completion: Record<string, unknown>;
+    completion_expected_at: string | null;
+    group_mode: string | null;
+    id: number;
+    indent: number;
+    kind: string;
+    kind_label: string | null;
+    position: number;
+    ref_id: number | null;
+    restrictions: Record<string, unknown> | null;
+    title: string;
+    visible: boolean;
+}
+
 export interface CourseAnalytics {
     course_id: number;
     metrics: Record<string, unknown> | null;
@@ -136,6 +156,24 @@ export type CourseDetail = Course & {
         title: string;
     }[];
 };
+
+export interface CourseOutline {
+    completion_criteria: Record<string, unknown> | null;
+    format: 'topics' | 'weekly' | 'single_activity';
+    group_mode: 'none' | 'separate' | 'visible';
+    id: number;
+    sections: ({
+        activities: CourseActivity[];
+        id: number;
+        position: number;
+        restrictions: Record<string, unknown> | null;
+        summary: string | null;
+        title: string;
+        visible: boolean;
+    })[];
+    slug: string;
+    title: string;
+}
 
 export interface Enrollment {
     completed_at: string | null;
@@ -301,7 +339,7 @@ export interface WebhookEndpoint {
     created_at: string | null;
     description: string | null;
     /** Empty means every event. */
-    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'activity.completed' | 'course_module.created' | 'group.member_added')[];
     id: number;
     last_delivery_at: string | null;
     secret_hint: string | null;
@@ -311,7 +349,7 @@ export interface WebhookEndpoint {
 export interface WebhookEndpointInput {
     active?: boolean;
     description?: string;
-    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed')[];
+    event_types?: ('user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'activity.completed' | 'course_module.created' | 'group.member_added')[];
     /** Public HTTPS URL on port 443. */
     url: string;
 }
@@ -327,7 +365,7 @@ export interface WebhookEvent {
     data: Record<string, unknown>;
     id: string;
     organization_id: number;
-    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed';
+    type: 'user.registered' | 'user.invited' | 'member.joined' | 'member.removed' | 'enrollment.created' | 'enrollment.cancelled' | 'required_course.assigned' | 'lesson.completed' | 'course.completed' | 'certificate.issued' | 'assessment.submitted' | 'assessment.graded' | 'payment.succeeded' | 'payment.failed' | 'payment.refunded' | 'discussion.replied' | 'live_session.scheduled' | 'learner.inactive' | 'enrollment.due_soon' | 'course.overdue' | 'subscription.payment_failed' | 'activity.completed' | 'course_module.created' | 'group.member_added';
 }
 
 /** Every documented operation, for tooling and tests. */
@@ -340,6 +378,7 @@ export const OPERATIONS = {
     getAssessment: { method: 'GET', path: '/assessments/{id}', scope: 'assessments:read' },
     getCourse: { method: 'GET', path: '/courses/{id}', scope: 'courses:read' },
     getCourseAnalytics: { method: 'GET', path: '/analytics/courses/{id}', scope: 'analytics:read' },
+    getCourseOutline: { method: 'GET', path: '/courses/{id}/outline', scope: 'courses:read' },
     getMe: { method: 'GET', path: '/me', scope: null },
     getOrganizationAnalytics: { method: 'GET', path: '/analytics/organization', scope: 'analytics:read' },
     getPortal: { method: 'GET', path: '/portal', scope: 'portal:read' },

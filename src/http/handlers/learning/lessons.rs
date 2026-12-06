@@ -4,6 +4,8 @@ use laravel::prelude::*;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::actions::activities::completion::{Mode, Rule};
+use crate::actions::activities::outline::{self as activities, Viewer};
 use crate::actions::learning;
 use crate::http::handlers::learning::outline::{self, OutlineLesson};
 use crate::models::{Course, CoursePolicy, Enrollment, LessonProgress, LessonResource, User};
@@ -25,6 +27,7 @@ struct LessonView {
     completed: bool,
     available_from: Option<laravel::time::Timestamp>,
     locked: bool,
+    manual_completion: bool,
 }
 
 #[derive(Serialize)]
@@ -66,19 +69,37 @@ pub async fn show(auth: Auth<User>, course: Course, Params(params): Params<Lesso
 
     let completed = match (&user, access) {
         (Some(user), Access::Enrolled) => {
+            let gate = activities::authorize(user, &course, "lesson", Some(lesson.id)).await?;
             learning::record_visit(user, &course, &lesson).await?;
+            let rule = gate.module.as_ref().map(Rule::of).unwrap_or_default();
+            if rule.mode == Mode::Automatic && rule.view && !lesson_is_locked(&lesson) {
+                learning::complete_lesson(user, &course, &lesson).await?;
+            }
+            activities::visited(user, &course, &gate).await?;
             LessonProgress::completed_lesson_ids(user.id, course.id).await?
         }
         _ => Vec::new(),
     };
 
-    let sections = outline::for_course(&course, &completed).await?;
+    let viewer = match (&user, access) {
+        (Some(user), Access::Enrolled) => Viewer::Learner(user),
+        (_, Access::Manager) => Viewer::Staff,
+        _ => Viewer::Guest,
+    };
+    let sections = outline::for_viewer(&course, viewer).await?;
+    let manual_completion = match viewer {
+        Viewer::Learner(_) => outline::activities(&sections)
+            .find(|activity| activity.kind == "lesson" && activity.ref_id == Some(lesson.id))
+            .is_some_and(|activity| activity.manual),
+        _ => true,
+    };
     let ordered: Vec<&OutlineLesson> = outline::lessons(&sections).collect();
     let position = ordered.iter().position(|item| item.id == lesson.id);
     let neighbour = |index: Option<usize>| {
         index
             .and_then(|index| ordered.get(index))
             .filter(|item| access != Access::Preview || item.preview)
+            .filter(|item| item.available)
             .map(|item| Neighbour {
                 id: item.id,
                 title: item.title.clone(),
@@ -103,10 +124,7 @@ pub async fn show(auth: Auth<User>, course: Course, Params(params): Params<Lesso
         })
         .collect::<Vec<_>>();
 
-    let locked = access == Access::Enrolled
-        && lesson
-            .available_from
-            .is_some_and(|from| from > laravel::now().timestamp());
+    let locked = access == Access::Enrolled && lesson_is_locked(&lesson);
     let view = LessonView {
         html: if locked {
             String::new()
@@ -131,6 +149,7 @@ pub async fn show(auth: Auth<User>, course: Course, Params(params): Params<Lesso
         preview: lesson.preview,
         available_from: lesson.available_from,
         locked,
+        manual_completion,
     };
     let progress = learning::completion(user.as_ref().map_or(0, |user| user.id), course.id)
         .await?
@@ -150,6 +169,12 @@ pub async fn show(auth: Auth<User>, course: Course, Params(params): Params<Lesso
         },
     )
     .into_response())
+}
+
+fn lesson_is_locked(lesson: &crate::models::Lesson) -> bool {
+    lesson
+        .available_from
+        .is_some_and(|from| from > laravel::now().timestamp())
 }
 
 fn is_safe_link(url: &str) -> bool {

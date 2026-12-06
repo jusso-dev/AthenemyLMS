@@ -35,6 +35,7 @@ interface Props {
     current_user_id: number;
     following: boolean;
     cohort_name: string | null;
+    group_name?: string | null;
 }
 
 export default function Thread({
@@ -46,6 +47,7 @@ export default function Thread({
     can_mark_answer,
     following,
     cohort_name,
+    group_name,
 }: Props) {
     const base = `/learn/${course.slug}/discussions/${thread.id}`;
     const [opening, ...replies] = posts;
@@ -63,6 +65,11 @@ export default function Thread({
                 title={thread.title}
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
+                        {group_name ? (
+                            <Badge variant="secondary">
+                                <Users className="mr-1 h-3 w-3" aria-hidden="true" /> {group_name}
+                            </Badge>
+                        ) : null}
                         {cohort_name ? (
                             <Badge variant="outline">
                                 <Users className="mr-1 h-3 w-3" aria-hidden="true" /> {cohort_name} only

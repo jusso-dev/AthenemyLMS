@@ -31,6 +31,9 @@ pub async fn store(
     thread_in(&discussion_thread, &course)?;
     laravel::abort_unless(community::can_see(&discussion_thread, &user, membership).await?, 404)?;
     laravel::abort_unless(social::can_post_in(&discussion_thread, membership), 403)?;
+    let scope = crate::actions::groups::discussion_scope(&user, &course, membership.manager).await?;
+    laravel::abort_unless(scope.can_read(discussion_thread.group_id), 404)?;
+    laravel::abort_unless(scope.can_post(discussion_thread.group_id), 403)?;
 
     let parent = match form.parent_id {
         Some(id) => Some(

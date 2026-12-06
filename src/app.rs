@@ -31,6 +31,7 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::catalog::routes)
                 .web(routes::learning::routes)
                 .web(routes::authoring::routes)
+                .web(routes::course_structure::routes)
                 .web(routes::assessments::routes)
                 .web(routes::organizations::routes)
                 .web(routes::portal::routes)

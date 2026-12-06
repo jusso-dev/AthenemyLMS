@@ -165,8 +165,10 @@ pub async fn evaluate_completion(user: &User, course: &Course) -> laravel::Resul
         return Ok(None);
     }
 
+    crate::actions::activities::completion::sync(user, course).await?;
+
     if enrollment.status == EnrollmentStatus::Active {
-        if !completion(user.id, course.id).await?.is_complete() {
+        if !meets_criteria(user.id, course).await? {
             return Ok(None);
         }
 
@@ -199,6 +201,15 @@ pub async fn evaluate_completion(user: &User, course: &Course) -> laravel::Resul
     }
 
     issue_certificate(user, course).await.map(Some)
+}
+
+/// Whether the learner meets the course's completion criteria: the teacher's saved criteria, or
+/// by default every lesson, required assessment and lesson-attached SCORM package.
+pub async fn meets_criteria(user_id: i64, course: &Course) -> laravel::Result<bool> {
+    match crate::actions::activities::criteria::standing(course, user_id).await? {
+        Some(standing) => Ok(standing.complete),
+        None => Ok(completion(user_id, course.id).await?.is_complete()),
+    }
 }
 
 /// Issues (or returns the existing) certificate for a completed course.

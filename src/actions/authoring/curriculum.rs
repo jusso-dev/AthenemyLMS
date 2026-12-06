@@ -97,7 +97,7 @@ pub async fn next_lesson_position(section_id: i64) -> laravel::Result<i32> {
     Ok(max.map_or(0, |position| position + 1))
 }
 
-fn same_members(expected: &[i64], submitted: &[i64]) -> bool {
+pub fn same_members(expected: &[i64], submitted: &[i64]) -> bool {
     let unique: BTreeSet<i64> = submitted.iter().copied().collect();
 
     unique.len() == submitted.len() && unique == expected.iter().copied().collect()

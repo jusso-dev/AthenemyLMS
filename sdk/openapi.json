@@ -303,6 +303,79 @@
         },
         "type": "object"
       },
+      "CourseActivity": {
+        "properties": {
+          "available_from": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "available_until": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completion": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "completion_expected_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "indent": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "kind_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "integer"
+          },
+          "ref_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "restrictions": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "CourseAnalytics": {
         "properties": {
           "course_id": {
@@ -377,6 +450,82 @@
             "type": "object"
           }
         ]
+      },
+      "CourseOutline": {
+        "properties": {
+          "completion_criteria": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "topics",
+              "weekly",
+              "single_activity"
+            ],
+            "type": "string"
+          },
+          "group_mode": {
+            "enum": [
+              "none",
+              "separate",
+              "visible"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "properties": {
+                "activities": {
+                  "items": {
+                    "$ref": "#/components/schemas/CourseActivity"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "restrictions": {
+                  "additionalProperties": true,
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "visible": {
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "Enrollment": {
         "properties": {
@@ -992,7 +1141,10 @@
                 "learner.inactive",
                 "enrollment.due_soon",
                 "course.overdue",
-                "subscription.payment_failed"
+                "subscription.payment_failed",
+                "activity.completed",
+                "course_module.created",
+                "group.member_added"
               ],
               "type": "string"
             },
@@ -1052,7 +1204,10 @@
                 "learner.inactive",
                 "enrollment.due_soon",
                 "course.overdue",
-                "subscription.payment_failed"
+                "subscription.payment_failed",
+                "activity.completed",
+                "course_module.created",
+                "group.member_added"
               ],
               "type": "string"
             },
@@ -1124,7 +1279,10 @@
               "learner.inactive",
               "enrollment.due_soon",
               "course.overdue",
-              "subscription.payment_failed"
+              "subscription.payment_failed",
+              "activity.completed",
+              "course_module.created",
+              "group.member_added"
             ],
             "type": "string"
           }
@@ -2102,6 +2260,89 @@
           }
         ],
         "summary": "Get a course with its sections and lessons",
+        "tags": [
+          "Courses"
+        ]
+      }
+    },
+    "/courses/{id}/outline": {
+      "get": {
+        "operationId": "getCourseOutline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CourseOutline"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "courses:read"
+            ]
+          }
+        ],
+        "summary": "Get a course's ordered activity outline with completion rules and restrictions",
         "tags": [
           "Courses"
         ]
@@ -3570,7 +3811,10 @@
                 "learner.inactive",
                 "enrollment.due_soon",
                 "course.overdue",
-                "subscription.payment_failed"
+                "subscription.payment_failed",
+                "activity.completed",
+                "course_module.created",
+                "group.member_added"
               ],
               "type": "string"
             }
@@ -3623,7 +3867,10 @@
     "learner.inactive",
     "enrollment.due_soon",
     "course.overdue",
-    "subscription.payment_failed"
+    "subscription.payment_failed",
+    "activity.completed",
+    "course_module.created",
+    "group.member_added"
   ],
   "x-scopes": {
     "analytics:read": "Read organisation and course analytics summaries",

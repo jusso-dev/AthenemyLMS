@@ -1,8 +1,11 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::models::{Course, CourseSection, Lesson};
+use crate::actions::activities::outline::{self as activities, LearnerActivity, LearnerSection, Viewer};
+use crate::models::{Course, Lesson};
 
+/// A lesson row in the outline. Kept alongside `activities` so lesson-only views (the catalogue
+/// preview list, lesson navigation) stay simple.
 #[derive(Clone, Serialize)]
 pub struct OutlineLesson {
     pub id: i64,
@@ -11,6 +14,7 @@ pub struct OutlineLesson {
     pub preview: bool,
     pub has_video: bool,
     pub completed: bool,
+    pub available: bool,
 }
 
 #[derive(Serialize)]
@@ -18,48 +22,61 @@ pub struct OutlineSection {
     pub id: i64,
     pub title: String,
     pub summary: Option<String>,
+    pub starts_at: Option<laravel::time::Timestamp>,
+    pub ends_at: Option<laravel::time::Timestamp>,
+    pub available: bool,
+    pub reason: Option<String>,
+    pub tracked: usize,
+    pub completed: usize,
     pub lessons: Vec<OutlineLesson>,
+    pub activities: Vec<LearnerActivity>,
 }
 
-/// The visible curriculum of a course in display order, with the learner's completion ticks.
-pub async fn for_course(course: &Course, completed: &[i64]) -> laravel::Result<Vec<OutlineSection>> {
-    let sections = CourseSection::query()
-        .filter(CourseSection::course_id.eq(course.id) & CourseSection::visible.eq(true))
-        .with(CourseSection::lessons.query(|lessons| {
-            lessons
-                .filter(Lesson::visible.eq(true))
-                .order_by(Lesson::position)
-                .order_by(Lesson::id)
-        }))
-        .order_by(CourseSection::position)
-        .order_by(CourseSection::id)
-        .get()
-        .await?;
+/// The unified outline for a learner (restrictions and completion applied), course staff, or a
+/// catalogue visitor, in display order.
+pub async fn for_viewer(course: &Course, viewer: Viewer<'_>) -> laravel::Result<Vec<OutlineSection>> {
+    let sections = activities::for_viewer(course, viewer).await?;
 
-    Ok(sections
-        .into_iter()
-        .map(|section| OutlineSection {
-            lessons: section
-                .lessons
-                .iter()
-                .map(|lesson| OutlineLesson {
-                    id: lesson.id,
-                    title: lesson.title.clone(),
-                    duration_minutes: lesson.duration_minutes,
-                    preview: lesson.preview,
-                    has_video: lesson.video_url.is_some() || lesson.video_asset_key.is_some(),
-                    completed: completed.contains(&lesson.id),
+    Ok(sections.into_iter().map(section_view).collect())
+}
+
+fn section_view(section: LearnerSection) -> OutlineSection {
+    OutlineSection {
+        lessons: section
+            .activities
+            .iter()
+            .filter(|activity| activity.kind == "lesson")
+            .filter_map(|activity| {
+                Some(OutlineLesson {
+                    id: activity.ref_id?,
+                    title: activity.title.clone(),
+                    duration_minutes: activity.duration_minutes,
+                    preview: activity.preview,
+                    has_video: activity.has_video,
+                    completed: activity.completed,
+                    available: activity.available,
                 })
-                .collect(),
-            id: section.id,
-            title: section.title,
-            summary: section.summary,
-        })
-        .collect())
+            })
+            .collect(),
+        id: section.id,
+        title: section.title,
+        summary: section.summary,
+        starts_at: section.starts_at,
+        ends_at: section.ends_at,
+        available: section.available,
+        reason: section.reason,
+        tracked: section.tracked,
+        completed: section.completed,
+        activities: section.activities,
+    }
 }
 
 pub fn lessons(outline: &[OutlineSection]) -> impl Iterator<Item = &OutlineLesson> {
     outline.iter().flat_map(|section| section.lessons.iter())
+}
+
+pub fn activities(outline: &[OutlineSection]) -> impl Iterator<Item = &LearnerActivity> {
+    outline.iter().flat_map(|section| section.activities.iter())
 }
 
 /// The lesson's course, or a 404 when the lesson is hidden or belongs to another course.

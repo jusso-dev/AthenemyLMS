@@ -2,9 +2,11 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::actions::activities::criteria;
+use crate::actions::activities::outline::Viewer;
 use crate::actions::learning;
 use crate::http::handlers::learning::outline;
-use crate::models::{Assessment, Certificate, Course, Enrollment, LessonProgress, User};
+use crate::models::{Assessment, Certificate, Course, Enrollment, User};
 
 #[derive(Serialize)]
 struct CourseHome {
@@ -13,6 +15,8 @@ struct CourseHome {
     slug: String,
     subtitle: Option<String>,
     certificates_enabled: bool,
+    format: String,
+    starts_at: Option<laravel::time::Timestamp>,
 }
 
 #[derive(Serialize)]
@@ -30,13 +34,16 @@ struct AssessmentItem {
 pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> laravel::Result<Page> {
     let enrollment = enrollment_for(&user, &course).await?;
 
-    let completed = LessonProgress::completed_lesson_ids(user.id, course.id).await?;
-    let sections = outline::for_course(&course, &completed).await?;
+    let sections = outline::for_viewer(&course, Viewer::Learner(&user)).await?;
     let next_lesson = outline::lessons(&sections)
-        .find(|lesson| !lesson.completed)
-        .or_else(|| outline::lessons(&sections).next())
+        .find(|lesson| !lesson.completed && lesson.available)
+        .or_else(|| outline::lessons(&sections).find(|lesson| lesson.available))
         .map(|lesson| lesson.id);
+    let next_activity = outline::activities(&sections)
+        .find(|activity| activity.tracked && !activity.completed && activity.available)
+        .map(|activity| serde_json::json!({ "title": activity.title, "url": activity.url, "kind": activity.kind }));
     let completion = learning::completion(user.id, course.id).await?;
+    let criteria = criteria::standing(&course, user.id).await?;
     let assessments = assessments_for(&user, &course).await?;
     let certificate = Certificate::find_for(user.id, course.id)
         .await?
@@ -48,6 +55,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
         slug: course.slug,
         subtitle: course.subtitle,
         certificates_enabled: course.certificates_enabled,
+        format: course.format,
+        starts_at: course.starts_at,
     };
     let progress = completion.percent();
 
@@ -58,8 +67,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
             enrollment => props_for(&enrollment),
             sections,
             next_lesson,
+            next_activity,
             progress,
             completion,
+            criteria,
             assessments,
             certificate => certificate.map(|certificate| certificate.certificate_number),
         },
