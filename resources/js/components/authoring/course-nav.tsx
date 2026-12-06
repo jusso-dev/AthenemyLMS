@@ -2,7 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Award, CheckSquare, ListTree, Network, Settings, Users, UsersRound } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { TabNav } from '@/components/ui/tab-nav';
 
 import type { CourseStatus } from './types';
 
@@ -43,29 +43,21 @@ export function CourseNav({ course }: { course: { slug: string; title: string; s
                     Courses
                 </Link>
                 <span aria-hidden="true">/</span>
-                <span className="truncate font-medium text-foreground">{course.title}</span>
+                <span className="min-w-0 truncate font-medium text-foreground">{course.title}</span>
                 <StatusBadge status={course.status} />
             </div>
-            <nav aria-label="Course management" className="flex gap-1 overflow-x-auto border-b">
-                {tabs.map((tab) => {
+            <TabNav
+                label="Course management"
+                items={tabs.map((tab) => {
                     const matches = Array.isArray(tab.match) ? tab.match : [tab.match];
-                    const active = matches.some((part) => path.startsWith(base) && path.includes(part));
-                    return (
-                        <Link
-                            key={tab.href}
-                            href={tab.href}
-                            aria-current={active ? 'page' : undefined}
-                            className={cn(
-                                '-mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground',
-                                active && 'border-gold text-foreground',
-                            )}
-                        >
-                            <tab.icon className="h-4 w-4" aria-hidden="true" />
-                            {tab.label}
-                        </Link>
-                    );
+                    return {
+                        href: tab.href,
+                        label: tab.label,
+                        icon: <tab.icon aria-hidden="true" />,
+                        active: matches.some((part) => path.startsWith(base) && path.includes(part)),
+                    };
                 })}
-            </nav>
+            />
         </div>
     );
 }

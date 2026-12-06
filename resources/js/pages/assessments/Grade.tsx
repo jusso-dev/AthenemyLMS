@@ -605,7 +605,7 @@ function FeedbackFilesCard({
                                 multiple
                                 aria-label="Feedback files"
                                 accept=".pdf,.doc,.docx,.txt,.zip,.png,.jpg,.mp3,.m4a,.wav,.ogg,.mp4,.webm,.mov"
-                                className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:py-1.5 file:text-sm"
+                                className="max-w-full min-w-0 text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:py-1.5 file:text-sm"
                             />
                             <InputError message={errors.files ?? errors['files.0']} />
                             <Button type="submit" variant="outline" disabled={processing}>

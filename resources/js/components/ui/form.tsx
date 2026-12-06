@@ -3,10 +3,10 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const control =
-    'w-full rounded-md border border-input bg-card px-3 text-sm text-foreground transition-colors duration-150 placeholder:text-muted-foreground/80 hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-destructive/20';
+    'w-full rounded-md border border-input bg-card px-3 text-base text-foreground sm:text-sm transition-colors duration-150 placeholder:text-muted-foreground/80 hover:border-foreground/30 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-destructive/20';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
-    return <input className={cn(control, 'h-9', className)} {...props} />;
+    return <input className={cn(control, 'h-11 sm:h-9', className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
@@ -14,7 +14,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
 }
 
 export function Select({ className, ...props }: ComponentProps<'select'>) {
-    return <select className={cn(control, 'h-9', className)} {...props} />;
+    return <select className={cn(control, 'h-11 sm:h-9', className)} {...props} />;
 }
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {
@@ -23,8 +23,12 @@ export function Label({ className, ...props }: ComponentProps<'label'>) {
 
 export function Checkbox({ label, className, ...props }: ComponentProps<'input'> & { label: ReactNode }) {
     return (
-        <label className={cn('inline-flex items-center gap-2 text-sm', className)}>
-            <input type="checkbox" className="h-4 w-4 rounded-sm border-input accent-[var(--primary)]" {...props} />
+        <label className={cn('inline-flex min-h-11 items-center gap-2.5 text-sm sm:min-h-0 sm:gap-2', className)}>
+            <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 rounded-sm border-input accent-[var(--primary)] sm:h-4 sm:w-4"
+                {...props}
+            />
             {label}
         </label>
     );

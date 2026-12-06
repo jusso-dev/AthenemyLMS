@@ -90,6 +90,22 @@ Rules:
 - **Empty state.** Dashed rule, a round icon well, a title and one action.
 - **Course card.** No frame. A thumbnail, or a paper tile with a gold rule and the title initial. Below it, the title and a muted meta line (level · duration · price).
 
+## Mobile
+
+Every page must work at 320, 375, 414 and 768px with no sideways page scroll.
+
+- **Grids:** direct children of `.grid` get `min-width: 0` globally, so long words and wide tables can't stretch a column.
+- **Wide content:** tables and similar blocks scroll inside their own region (`Table`). Tab strips use `TabNav`, which scrolls, runs to the screen edge on phones, and fades where more is hidden.
+- **Tap targets:**
+  - Buttons are 44px tall below `sm` and 36px from `sm` up.
+  - Text fields are 16px text and 44px tall on phones, so iOS doesn't zoom in on focus.
+  - Sidebar rows have 10px vertical padding on phones.
+- **Headers:**
+  - The public header shows the logo, Log in, Get started and a menu button.
+  - The app header is a sticky bar with a drawer. The drawer closes on navigation and on Escape, locks page scroll while open, and respects the safe-area insets.
+- **Rows that carry actions** (curriculum, lists) wrap. The title gets the full width and the actions drop below it. Don't truncate the title.
+- **Calendar** opens in Agenda view below 640px.
+
 ## Motion
 
 - 150–240ms, `cubic-bezier(0.16, 1, 0.3, 1)`.

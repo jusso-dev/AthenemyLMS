@@ -62,12 +62,69 @@ body {
     overflow-x: clip;
 }
 
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* iOS zooms into any field under 16px; raw inputs outside the Input primitive get the same floor. */
+@media (max-width: 639px) {
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    select,
+    textarea {
+        font-size: max(16px, 1em);
+    }
+}
+
 body {
     min-height: 100vh;
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
+}
+
+/* Grid items default to min-width: auto, so one long word or wide table stretches the
+   whole column past a phone screen. Let them shrink; wide content scrolls inside its own region. */
+:where(.grid) > * {
+    min-width: 0;
+}
+
+/* Horizontal scrollers show a soft edge where more content is hidden (pure CSS, scroll-driven). */
+/* The timeline is inactive when nothing overflows, so short tables are never faded. */
+.scroll-fade,
+.tab-scroll {
+    scrollbar-width: none;
+}
+
+/* Overflow scrollers are containing blocks, so absolutely positioned children (sr-only labels) stay inside. */
+:where(.overflow-x-auto, .overflow-auto) {
+    position: relative;
+}
+.scroll-fade::-webkit-scrollbar,
+.tab-scroll::-webkit-scrollbar {
+    display: none;
+}
+@supports (animation-timeline: scroll(x self)) {
+    .scroll-fade,
+    .tab-scroll {
+        animation: scroll-edge linear both;
+        animation-timeline: scroll(x self);
+    }
+}
+@keyframes scroll-edge {
+    from {
+        mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+    }
+    1% {
+        mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+    }
+    99% {
+        mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+    }
+    to {
+        mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+    }
 }
 
 h1,

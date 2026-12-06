@@ -1,5 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { Menu, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
 import { FlashMessage } from '@/components/flash';
 import { Logo } from '@/components/logo';
@@ -10,7 +11,13 @@ import type { SharedProps } from '@/types';
 export default function PublicLayout({ title, children }: { title?: string; children: ReactNode }) {
     const { auth } = usePage<SharedProps>().props;
     const t = useT();
+    const [open, setOpen] = useState(false);
     useDocumentLocale();
+    const pages = [
+        { href: '/courses', label: t('public.courses') },
+        { href: '/pricing', label: t('public.pricing') },
+        { href: '/about', label: t('public.about') },
+    ];
 
     return (
         <div className="flex min-h-screen flex-col">
@@ -22,24 +29,18 @@ export default function PublicLayout({ title, children }: { title?: string; chil
                 {t('common.skip_to_content')}
             </a>
             <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-                    <Logo />
+                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+                    <Logo className="min-w-0" />
                     <nav aria-label={t('public.nav_label')} className="flex items-center gap-1 text-sm sm:gap-5">
-                        <Link href="/courses" className="rounded px-2 py-1 text-foreground/80 hover:text-foreground">
-                            {t('public.courses')}
-                        </Link>
-                        <Link
-                            href="/pricing"
-                            className="hidden rounded px-2 py-1 text-foreground/80 hover:text-foreground sm:inline"
-                        >
-                            {t('public.pricing')}
-                        </Link>
-                        <Link
-                            href="/about"
-                            className="hidden rounded px-2 py-1 text-foreground/80 hover:text-foreground sm:inline"
-                        >
-                            {t('public.about')}
-                        </Link>
+                        {pages.map((page) => (
+                            <Link
+                                key={page.href}
+                                href={page.href}
+                                className="hidden rounded px-2 py-1 whitespace-nowrap text-foreground/80 hover:text-foreground md:inline"
+                            >
+                                {page.label}
+                            </Link>
+                        ))}
                         {auth.user ? (
                             <LinkButton href="/dashboard" size="sm">
                                 {t('public.dashboard')}
@@ -48,7 +49,7 @@ export default function PublicLayout({ title, children }: { title?: string; chil
                             <>
                                 <Link
                                     href="/login"
-                                    className="rounded px-2 py-1 text-foreground/80 hover:text-foreground"
+                                    className="rounded px-1.5 py-2 whitespace-nowrap text-foreground/80 hover:text-foreground sm:px-2"
                                 >
                                     {t('auth.login.submit')}
                                 </Link>
@@ -57,8 +58,35 @@ export default function PublicLayout({ title, children }: { title?: string; chil
                                 </LinkButton>
                             </>
                         )}
+                        <button
+                            type="button"
+                            onClick={() => setOpen((value) => !value)}
+                            className="-mr-1.5 rounded-md p-1.5 text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
+                            aria-label={open ? t('nav.close') : t('nav.open')}
+                            aria-expanded={open}
+                            aria-controls="public-menu"
+                        >
+                            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                        </button>
                     </nav>
                 </div>
+                {open ? (
+                    <nav id="public-menu" aria-label={t('public.nav_label')} className="border-t md:hidden">
+                        <ul className="mx-auto flex max-w-6xl flex-col px-4 py-2">
+                            {pages.map((page) => (
+                                <li key={page.href}>
+                                    <Link
+                                        href={page.href}
+                                        onClick={() => setOpen(false)}
+                                        className="block border-b py-3 text-[0.9375rem] last:border-b-0"
+                                    >
+                                        {page.label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                ) : null}
             </header>
             <main id="main" className="flex-1">
                 <div className="mx-auto max-w-6xl px-4 sm:px-6 [&:has(>*)]:pt-6">

@@ -85,7 +85,7 @@ export function Table({ className, 'aria-label': label, ...props }: ComponentPro
     // Wide tables scroll horizontally; the wrapper must be focusable so keyboard users can scroll it...
     return (
         <div
-            className="overflow-x-auto rounded-lg border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="scroll-fade relative overflow-x-auto overscroll-x-contain rounded-lg border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             tabIndex={0}
             role="region"
             aria-label={label ?? 'Table'}
@@ -99,7 +99,7 @@ export function Th({ className, ...props }: ComponentProps<'th'>) {
     return (
         <th
             className={cn(
-                'border-b bg-paper-2 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground',
+                'border-b bg-paper-2 px-3 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4 sm:px-4',
                 className,
             )}
             {...props}
@@ -108,7 +108,15 @@ export function Th({ className, ...props }: ComponentProps<'th'>) {
 }
 
 export function Td({ className, ...props }: ComponentProps<'td'>) {
-    return <td className={cn('border-b px-4 py-3 align-top [tr:last-child>&]:border-b-0', className)} {...props} />;
+    return (
+        <td
+            className={cn(
+                'border-b px-3 py-3 align-top first:pl-4 last:pr-4 sm:px-4 [tr:last-child>&]:border-b-0',
+                className,
+            )}
+            {...props}
+        />
+    );
 }
 
 /** A titled block separated by a hairline rule instead of a card frame. */

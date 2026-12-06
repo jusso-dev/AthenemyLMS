@@ -436,7 +436,7 @@ function ImportCard({ course }: { course: CourseRef }) {
                                 name="file"
                                 accept=".csv,.txt"
                                 aria-label="Grades CSV"
-                                className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:py-1.5 file:text-sm"
+                                className="max-w-full min-w-0 text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-card file:px-3 file:py-1.5 file:text-sm"
                             />
                             <Button type="submit" variant="outline" disabled={processing}>
                                 <Upload className="h-4 w-4" /> Import
@@ -640,7 +640,7 @@ function LettersCard({ course, letters }: { course: CourseRef; letters: Letter[]
                         </div>
                     ))}
                     <InputError message={errors.letters} />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button
                             variant="outline"
                             onClick={() =>

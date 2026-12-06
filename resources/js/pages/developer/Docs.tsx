@@ -186,7 +186,7 @@ export default function DeveloperDocs({ spec }: { spec: Spec }) {
                                                 >
                                                     {method}
                                                 </span>
-                                                <code className="font-mono">{path}</code>
+                                                <code className="min-w-0 font-mono break-all">{path}</code>
                                                 {scopes.map((scope) => (
                                                     <Badge key={scope} variant="outline">
                                                         {scope}
@@ -250,10 +250,10 @@ export default function DeveloperDocs({ spec }: { spec: Spec }) {
                                 timestamps older than five minutes. Respond with any 2xx within 15 seconds; other
                                 responses retry with exponential backoff for up to 8 attempts.
                             </p>
-                            <p>
-                                Events:{' '}
+                            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                Events:
                                 {spec['x-event-types'].map((event) => (
-                                    <code key={event} className="mr-2 font-mono text-xs">
+                                    <code key={event} className="font-mono text-xs">
                                         {event}
                                     </code>
                                 ))}

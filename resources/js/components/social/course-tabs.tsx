@@ -1,6 +1,6 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 
-import { cn } from '@/lib/utils';
+import { TabNav } from '@/components/ui/tab-nav';
 
 export interface CourseRef {
     id: number;
@@ -21,26 +21,11 @@ export function CourseManageTabs({ course }: { course: CourseRef }) {
     ];
 
     return (
-        <nav aria-label="Course tools" className="mb-6 flex flex-wrap gap-1 border-b">
-            {tabs.map((tab) => {
-                const active = url.split('?')[0] === tab.href;
-                return (
-                    <Link
-                        key={tab.href}
-                        href={tab.href}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                            '-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                            active
-                                ? 'border-gold text-foreground'
-                                : 'border-transparent text-muted-foreground hover:text-foreground',
-                        )}
-                    >
-                        {tab.label}
-                    </Link>
-                );
-            })}
-        </nav>
+        <TabNav
+            label="Course tools"
+            className="mb-6"
+            items={tabs.map((tab) => ({ ...tab, active: url.split('?')[0] === tab.href }))}
+        />
     );
 }
 
@@ -56,27 +41,14 @@ export function CourseLearnTabs({ course }: { course: CourseRef }) {
     ];
 
     return (
-        <nav aria-label="Course spaces" className="mb-6 flex flex-wrap gap-1 border-b">
-            {tabs.map((tab) => {
+        <TabNav
+            label="Course spaces"
+            className="mb-6"
+            items={tabs.map((tab) => {
                 const path = url.split('?')[0];
-                const active = tab.href === base ? path === base : path.startsWith(tab.href);
-                return (
-                    <Link
-                        key={tab.href}
-                        href={tab.href}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                            '-mb-px border-b-2 px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                            active
-                                ? 'border-gold text-foreground'
-                                : 'border-transparent text-muted-foreground hover:text-foreground',
-                        )}
-                    >
-                        {tab.label}
-                    </Link>
-                );
+                return { ...tab, active: tab.href === base ? path === base : path.startsWith(tab.href) };
             })}
-        </nav>
+        />
     );
 }
 

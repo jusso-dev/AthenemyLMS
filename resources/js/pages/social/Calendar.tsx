@@ -51,7 +51,10 @@ function zonedDay(value: string, timeZone: string) {
 }
 
 export default function Calendar({ month, previous_month, next_month, today, timezone, items, has_feed }: Props) {
-    const [view, setView] = useState<'month' | 'agenda'>('month');
+    // A seven-column month grid needs ~42rem; phones start on the agenda list instead.
+    const [view, setView] = useState<'month' | 'agenda'>(() =>
+        typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches ? 'agenda' : 'month',
+    );
     const [copied, setCopied] = useState(false);
     const flash = usePage().flash as Record<string, unknown> | undefined;
     const feedUrl = typeof flash?.feed_url === 'string' ? flash.feed_url : null;

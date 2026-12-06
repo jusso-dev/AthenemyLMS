@@ -48,7 +48,10 @@ export default function MyCourses({ courses, filters, counts }: Props) {
                 }
             />
 
-            <nav aria-label="Filter courses" className="mb-6 flex gap-1 border-b">
+            <nav
+                aria-label="Filter courses"
+                className="mb-6 -mx-4 flex gap-1 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+            >
                 {tabs.map((tab) => {
                     const active = filters.status === tab.value;
                     return (
@@ -58,7 +61,7 @@ export default function MyCourses({ courses, filters, counts }: Props) {
                             preserveScroll
                             aria-current={active ? 'page' : undefined}
                             className={cn(
-                                '-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                 active
                                     ? 'border-gold text-foreground'
                                     : 'border-transparent text-muted-foreground hover:text-foreground',

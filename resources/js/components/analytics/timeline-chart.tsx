@@ -21,7 +21,7 @@ export function TimelineChart({ points, unit }: { points: TimelinePoint[]; unit:
     const bar = Math.max(2, (slot - gap) / 2);
 
     return (
-        <figure className="grid gap-3">
+        <figure className="relative grid gap-3 overflow-hidden">
             <svg
                 viewBox={`0 0 ${width} ${height + 24}`}
                 className="h-56 w-full"

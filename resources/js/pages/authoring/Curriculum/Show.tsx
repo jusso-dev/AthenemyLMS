@@ -249,7 +249,7 @@ export default function Curriculum({
                             aria-label={`Section ${section.title}`}
                             role="region"
                         >
-                            <CardHeader className="flex-row items-start gap-2 pb-3">
+                            <CardHeader className="flex-row flex-wrap items-start gap-2 pb-3">
                                 <span
                                     draggable
                                     onDragStart={() => setDragging({ kind: 'section', id: section.id })}
@@ -268,7 +268,7 @@ export default function Curriculum({
                                         />
                                     ) : (
                                         <>
-                                            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                                            <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
                                                 <span className="text-muted-foreground tabular-nums">
                                                     {sectionIndex + 1}.
                                                 </span>{' '}
@@ -291,7 +291,7 @@ export default function Curriculum({
                                     )}
                                 </div>
                                 {editingSection === section.id ? null : (
-                                    <div className="flex shrink-0 gap-1">
+                                    <div className="-ml-1 flex w-full shrink-0 gap-1 pl-6 sm:ml-0 sm:w-auto sm:pl-0">
                                         <Button
                                             size="icon"
                                             variant="ghost"
@@ -600,16 +600,19 @@ function ActivityRow({
             onDragEnd={onDragEnd}
             onDragOver={(event) => event.preventDefault()}
             onDrop={onDrop}
-            className={cn('flex items-center gap-2 rounded-md border bg-background px-2 py-2', hidden && 'opacity-70')}
-            style={{ marginLeft: `${item.indent * 1.25}rem` }}
+            className={cn(
+                'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border bg-background px-2 py-2 sm:flex-nowrap',
+                hidden && 'opacity-70',
+            )}
+            style={{ marginLeft: `min(${item.indent * 1.25}rem, 15%)` }}
             data-activity-kind={item.kind}
         >
             <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
             <span className="rounded bg-primary/10 p-1.5 text-primary" title={item.kind_label}>
                 <ActivityIcon name={item.icon} className="h-3.5 w-3.5" />
             </span>
-            <div className="min-w-0 flex-1">
-                <Link href={href} className="block truncate text-sm font-medium hover:underline">
+            <div className="min-w-0 flex-1 basis-[calc(100%-4.5rem)] sm:basis-auto">
+                <Link href={href} className="block text-sm font-medium break-words hover:underline sm:truncate">
                     {item.title}
                 </Link>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -649,7 +652,7 @@ function ActivityRow({
             ) : null}
             <Link
                 href={item.settings_url}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="ml-auto inline-flex h-9 w-9 items-center justify-center sm:ml-0 sm:h-8 sm:w-8 rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={`Settings for ${item.title}`}
             >
                 <Settings2 className="h-4 w-4" />
@@ -657,7 +660,7 @@ function ActivityRow({
             <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8"
+                className="h-9 w-9 sm:h-8 sm:w-8"
                 aria-label={`Move ${item.title} up`}
                 disabled={first}
                 onClick={() => onStep(-1)}
@@ -667,7 +670,7 @@ function ActivityRow({
             <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8"
+                className="h-9 w-9 sm:h-8 sm:w-8"
                 aria-label={`Move ${item.title} down`}
                 disabled={last}
                 onClick={() => onStep(1)}

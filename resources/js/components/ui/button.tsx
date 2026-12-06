@@ -10,14 +10,14 @@ const variants = {
     ghost: 'text-foreground hover:bg-muted',
     destructive:
         'bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklch,var(--destructive),black_10%)]',
-    link: 'h-auto px-0 text-foreground underline decoration-border decoration-1 underline-offset-4 hover:decoration-foreground',
+    link: 'text-foreground underline decoration-border decoration-1 underline-offset-4 hover:decoration-foreground',
 } as const;
 
 const sizes = {
-    default: 'h-9 px-4',
-    sm: 'h-8 px-3 text-[0.8125rem]',
-    lg: 'h-11 px-5 text-[0.9375rem]',
-    icon: 'h-9 w-9 px-0',
+    default: 'h-11 px-4 sm:h-9',
+    sm: 'h-10 px-3 text-[0.8125rem] sm:h-8',
+    lg: 'h-12 px-5 text-[0.9375rem] sm:h-11',
+    icon: 'h-11 w-11 px-0 sm:h-9 sm:w-9',
 } as const;
 
 export type ButtonVariant = keyof typeof variants;
@@ -28,6 +28,7 @@ export function buttonClass(variant: ButtonVariant = 'default', size: ButtonSize
         'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0',
         variants[variant],
         sizes[size],
+        variant === 'link' && 'px-0 sm:h-auto',
         className,
     );
 }

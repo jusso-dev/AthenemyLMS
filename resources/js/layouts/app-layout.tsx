@@ -25,7 +25,7 @@ import {
     X,
     type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { FlashMessage } from '@/components/flash';
 import { Logo } from '@/components/logo';
@@ -174,7 +174,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                                             onClick={onNavigate}
                                             aria-current={active ? 'page' : undefined}
                                             className={cn(
-                                                'relative flex items-center gap-3 rounded-md px-3 py-1.5 text-sm text-foreground/75 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                                'relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[0.9375rem] lg:py-1.5 lg:text-sm text-foreground/75 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                                 active &&
                                                     'bg-card font-medium text-foreground shadow-[0_0_0_1px_var(--border)] before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-0.5 before:rounded-full before:bg-gold',
                                             )}
@@ -219,10 +219,27 @@ export default function AppLayout({
     /** Poll for new messages every few seconds (an open conversation) instead of every half-minute. */
     fastPoll?: boolean;
 }) {
-    const { auth } = usePage<SharedProps>().props;
+    const { props, url } = usePage<SharedProps>();
+    const { auth } = props;
     const [open, setOpen] = useState(false);
+    const closeButton = useRef<HTMLButtonElement>(null);
     const t = useT();
     useDocumentLocale();
+
+    useEffect(() => setOpen(false), [url]);
+
+    useEffect(() => {
+        if (!open) return;
+        closeButton.current?.focus();
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            document.body.style.overflow = previous;
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
 
     return (
         <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_1fr]">
@@ -248,7 +265,7 @@ export default function AppLayout({
                     <button
                         type="button"
                         onClick={() => setOpen(true)}
-                        className="rounded-md p-2 text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="-mr-2 rounded-md p-2.5 text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         aria-label={t('nav.open')}
                         aria-expanded={open}
                     >
@@ -263,13 +280,14 @@ export default function AppLayout({
                         aria-label={t('nav.label')}
                     >
                         <div className="absolute inset-0 bg-navy/40" onClick={() => setOpen(false)} />
-                        <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-7 overflow-y-auto border-r bg-paper-2 px-3 py-5">
-                            <div className="flex items-center justify-between px-3">
+                        <div className="absolute inset-y-0 left-0 flex w-80 max-w-[86vw] flex-col gap-6 overflow-y-auto overscroll-contain border-r bg-paper-2 px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+                            <div className="flex h-11 items-center justify-between pl-3">
                                 <Logo />
                                 <button
+                                    ref={closeButton}
                                     type="button"
                                     onClick={() => setOpen(false)}
-                                    className="rounded-md p-1.5 text-foreground hover:bg-muted"
+                                    className="rounded-md p-2.5 text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     aria-label={t('nav.close')}
                                 >
                                     <X className="h-5 w-5" />
@@ -282,7 +300,10 @@ export default function AppLayout({
                 ) : null}
                 <main
                     id="main"
-                    className={cn('w-full flex-1 px-4 py-8 sm:px-8 lg:px-12 lg:py-12', !wide && 'mx-auto max-w-6xl')}
+                    className={cn(
+                        'w-full flex-1 px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-12 lg:py-12',
+                        !wide && 'mx-auto max-w-6xl',
+                    )}
                 >
                     <FlashMessage />
                     {auth.user ? children : null}
@@ -309,7 +330,7 @@ function UserCard() {
             <button
                 type="button"
                 onClick={() => router.post('/logout')}
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="rounded-md p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:p-1.5"
                 aria-label={t('nav.log_out')}
                 title={t('nav.log_out')}
             >

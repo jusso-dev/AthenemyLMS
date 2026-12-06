@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -7,7 +7,7 @@ import { buttonClass, LinkButton } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
-import { cn } from '@/lib/utils';
+import { TabNav } from '@/components/ui/tab-nav';
 import type { SharedProps } from '@/types';
 
 import type { OrgRole, Organization } from './types';
@@ -88,26 +88,17 @@ export function OrganizationShell({
                     </>
                 }
             />
-            <nav aria-label="Organisation sections" className="mb-6 flex gap-1 overflow-x-auto border-b">
-                {tabs
+            <TabNav
+                label="Organisation sections"
+                className="mb-6"
+                items={tabs
                     .filter((tab) => can(tab.capability))
-                    .map((tab) => {
-                        const active = path === tab.href;
-                        return (
-                            <Link
-                                key={tab.href}
-                                href={`${tab.href}?organization=${organization.id}`}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    '-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground',
-                                    active ? 'border-gold text-foreground' : 'border-transparent',
-                                )}
-                            >
-                                {tab.label}
-                            </Link>
-                        );
-                    })}
-            </nav>
+                    .map((tab) => ({
+                        href: `${tab.href}?organization=${organization.id}`,
+                        label: tab.label,
+                        active: path === tab.href,
+                    }))}
+            />
             {children}
         </AppLayout>
     );

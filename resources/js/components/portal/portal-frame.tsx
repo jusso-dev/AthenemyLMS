@@ -55,14 +55,14 @@ export function PortalFrame({
                 Skip to content
             </a>
             <header className="border-b bg-card/90 backdrop-blur">
-                <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-                    <Link href={`/s/${organization.slug}`} className="flex items-center gap-2 font-semibold">
+                <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+                    <Link href={`/s/${organization.slug}`} className="flex min-w-0 items-center gap-2 font-semibold">
                         {theme.logo_url ? <img src={theme.logo_url} alt="" className="h-8 w-auto" /> : null}
                         <span>{organization.name}</span>
                     </Link>
                     <nav
                         aria-label={`${organization.name} navigation`}
-                        className="flex items-center gap-1 text-sm sm:gap-3"
+                        className="flex flex-wrap items-center gap-1 text-sm sm:gap-3"
                     >
                         {(theme.nav_links ?? []).map((link, index) => (
                             <NavLink key={index} href={link.href} label={link.label} organization={organization} />

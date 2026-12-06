@@ -182,8 +182,8 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                 </Card>
 
                                 <Card>
-                                    <CardHeader className="flex-row items-center justify-between gap-3">
-                                        <div>
+                                    <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div className="min-w-0">
                                             <CardTitle className="text-base">Lesson notes</CardTitle>
                                             <CardDescription>
                                                 Markdown with tables, task lists (- [ ]), ~~strikethrough~~, footnotes
@@ -193,7 +193,7 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                         <div
                                             role="tablist"
                                             aria-label="Editor view"
-                                            className="flex rounded-md border p-0.5"
+                                            className="flex self-start rounded-md border p-0.5 sm:self-auto"
                                         >
                                             {(['write', 'split', 'preview'] as const).map((value) => (
                                                 <button
@@ -312,7 +312,11 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                     )
                                 ) : null}
 
-                                <div role="tablist" aria-label="Video source" className="flex rounded-md border p-0.5">
+                                <div
+                                    role="tablist"
+                                    aria-label="Video source"
+                                    className="flex self-start rounded-md border p-0.5 sm:self-auto"
+                                >
                                     {(['url', 'upload'] as const).map((mode) => (
                                         <button
                                             key={mode}
@@ -474,7 +478,7 @@ export default function EditLesson({ course, section, lesson, resources, video_s
                                             <div
                                                 role="tablist"
                                                 aria-label="Resource type"
-                                                className="flex rounded-md border p-0.5"
+                                                className="flex self-start rounded-md border p-0.5 sm:self-auto"
                                             >
                                                 {(['file', 'url'] as const).map((mode) => (
                                                     <button
