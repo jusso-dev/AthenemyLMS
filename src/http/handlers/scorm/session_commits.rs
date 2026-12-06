@@ -28,7 +28,15 @@ pub async fn store(
         ));
     }
 
-    let commit: Commit = request.json()?;
+    // SCORM values such as `cmi.core.exit = ""` are meaningful, so read the raw body instead of the
+    // normalised input, which would turn empty strings into nulls...
+    let body = request.content().or_abort(400)?;
+    let Ok(commit) = serde_json::from_slice::<Commit>(body) else {
+        return Ok(reply(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "The commit payload is malformed.",
+        ));
+    };
 
     Ok(match scorm::commit(runtime, commit).await? {
         Ok(CommitOutcome::Saved) => Json(json!({ "saved": true })).into_response(),

@@ -66,6 +66,7 @@ test.describe('instructor authoring journeys', () => {
         await login(page, users.instructor);
         await page.goto('/dashboard/library');
         await page.getByRole('button', { name: 'Use template' }).first().click();
+        await page.getByLabel('Create for').selectOption({ label: 'Personal (no organisation)' });
         await page.getByRole('button', { name: 'Create draft course' }).click();
         await expect(page).toHaveURL(/\/dashboard\/courses\/[^/]+\/(edit|curriculum)/);
     });

@@ -2,8 +2,8 @@ mod authoring;
 pub mod catalog;
 
 pub use authoring::course_templates;
-pub mod organizations;
 mod community;
+pub mod organizations;
 
 pub use community::community;
 

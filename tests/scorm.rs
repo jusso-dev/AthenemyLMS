@@ -520,3 +520,39 @@ async fn suspended_learners_cannot_commit(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn commits_keep_empty_string_values_like_real_runtimes_send(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let package = upload(&app, &fixture).await?;
+    let session = launch(&app, &fixture, &package).await;
+    let commit_url = session["commit_url"].as_str().unwrap().to_string();
+
+    app.post(&commit_url)
+        .acting_as(&fixture.learner)
+        .json(json!({
+            "sequence": 1,
+            "finish": true,
+            "cmi": {
+                "cmi.core.lesson_status": "passed",
+                "cmi.core.exit": "",
+                "cmi.core.score.raw": "90",
+                "cmi.core.score.min": "",
+                "cmi.core.score.max": "",
+                "cmi.core.lesson_location": "",
+                "cmi.suspend_data": "",
+                "cmi.core.session_time": "00:05:00",
+            },
+        }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "saved": true }));
+
+    let attempt = ExternalPackageAttempt::query()
+        .filter(ExternalPackageAttempt::user_id.eq(fixture.learner.id))
+        .first_or_fail()
+        .await?;
+    assert_eq!(attempt.completion_status, "passed");
+
+    Ok(())
+}
