@@ -75,6 +75,11 @@ pub struct Course {
     pub target_roles: serde_json::Value,
     #[default]
     pub target_cohort_ids: serde_json::Value,
+    #[default]
+    pub group_mode: String,
+    #[default]
+    pub group_mode_forced: bool,
+    pub completion_criteria: Option<serde_json::Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

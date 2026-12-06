@@ -165,6 +165,7 @@ pub struct AssessmentTeam {
     pub assessment_id: i64,
     pub name: String,
     pub cohort_id: Option<i64>,
+    pub course_group_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

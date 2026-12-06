@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
         route.post("/dashboard/courses/{course}/lti/deep-links", deep_links::store);
 
         route.get("/learn/{course}/tools", links::learner_index);
+        route.get("/learn/{course}/tools/{lti_link}", links::learner_show);
         route.post("/learn/{course}/tools/{lti_link}/launch", launches::store);
 
         route.get("/lti/authorize", authorizations::show);

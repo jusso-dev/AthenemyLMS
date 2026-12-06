@@ -3,6 +3,7 @@ pub mod api_achievements;
 pub mod api_keys;
 pub mod api_logs;
 pub mod api_resources;
+pub mod course_outlines;
 pub mod deliveries;
 pub mod docs;
 pub mod webhook_endpoints;

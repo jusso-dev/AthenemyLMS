@@ -171,6 +171,8 @@ pub struct TeamForm {
     pub user_ids: Vec<i64>,
     #[serde(default)]
     pub from_cohorts: bool,
+    #[serde(default)]
+    pub from_groups: bool,
 }
 
 /// Creates a team (or one per course cohort) for a group assignment.
@@ -182,6 +184,12 @@ pub async fn store_team(
 ) -> laravel::Result<Redirect> {
     authorize_manage(&user, &course).await?;
     ensure(assessment.course_id == course.id)?;
+
+    if form.from_groups {
+        let created = teams::create_from_groups(assessment.id, course.id).await?;
+        inertia::flash("toast", format!("Created {created} team(s) from course groups."))?;
+        return Ok(redirect!(index, &course, &assessment));
+    }
 
     if form.from_cohorts {
         let created = teams::create_from_cohorts(assessment.id, course.id).await?;

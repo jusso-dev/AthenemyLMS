@@ -251,7 +251,11 @@
         "back_to_course": "Back to course home",
         "contents": "Course contents",
         "external_tools": "External activities",
-        "open_external_tools": "Open {count} external activities"
+        "open_external_tools": "Open {count} external activities",
+        "continue_activity": "Continue: {title}",
+        "weeks": "Weeks",
+        "outline": "Course outline",
+        "certificate_hint_criteria": "Meet the completion requirements above to earn your certificate."
     },
     "settings": {
         "title": "Settings",

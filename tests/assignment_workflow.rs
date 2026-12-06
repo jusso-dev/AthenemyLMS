@@ -594,3 +594,46 @@ async fn workflow_filters_and_api_expose_state(app: Application) -> laravel::Res
 
     Ok(())
 }
+
+#[laravel::test]
+async fn course_groups_become_assignment_teams_once(app: Application) -> laravel::Result<()> {
+    use app::models::{AssessmentTeam, CourseGroup, CourseGroupMember};
+
+    let setup = setup().await?;
+    let teammate = User::factory().create().await?;
+    enrollments::enroll(&teammate, &setup.course, "self").await?;
+    let group = create!(CourseGroup {
+        course_id: setup.course.id,
+        name: "Red team"
+    })
+    .await?;
+    for user in [&setup.learner, &teammate] {
+        create!(CourseGroupMember {
+            course_group_id: group.id,
+            user_id: user.id
+        })
+        .await?;
+    }
+
+    let teams_url = manage(&setup, &format!("/assessments/{}/teams", setup.assignment.id));
+    for _ in 0..2 {
+        app.post(&teams_url)
+            .acting_as(&setup.teacher)
+            .json(json!({ "from_groups": true }))
+            .await
+            .assert_redirect();
+    }
+
+    let created = AssessmentTeam::query()
+        .filter(AssessmentTeam::assessment_id.eq(setup.assignment.id))
+        .get()
+        .await?;
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].course_group_id, Some(group.id));
+    let team = teams::team_for(setup.assignment.id, teammate.id)
+        .await?
+        .expect("on a team");
+    assert_eq!(team.member_ids.len(), 2);
+
+    Ok(())
+}

@@ -1,7 +1,9 @@
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::developer::{api, api_achievements as achievements, api_resources as resources};
+use crate::http::handlers::developer::{
+    api, api_achievements as achievements, api_resources as resources, course_outlines,
+};
 use crate::support::developer::api::authenticate;
 
 pub fn routes(route: &mut Router) {
@@ -14,6 +16,7 @@ pub fn routes(route: &mut Router) {
 
         route.get("/courses", api::courses_index);
         route.get("/courses/{course}", api::courses_show);
+        route.get("/courses/{course}/outline", course_outlines::show);
 
         route.get("/enrollments", api::enrollments_index);
         route.post("/enrollments", api::enrollments_store);

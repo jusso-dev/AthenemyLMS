@@ -10,6 +10,7 @@ pub mod bulk_imports;
 pub mod catalog;
 pub mod commerce;
 pub mod competencies;
+pub mod course_structure;
 pub mod dashboard;
 pub mod developer;
 pub mod home;

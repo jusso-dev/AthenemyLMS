@@ -2,9 +2,11 @@
 //! is on which team, so per-assessment teams can later be swapped for course groups in one place.
 
 use laravel::db;
-use laravel::model::create;
+use laravel::model::{create, update};
 
-use crate::models::{AssessmentTeam, AssessmentTeamMember, Cohort, CohortMembership, Enrollment};
+use crate::models::{
+    AssessmentTeam, AssessmentTeamMember, Cohort, CohortMembership, CourseGroup, CourseGroupMember, Enrollment,
+};
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Team {
@@ -143,6 +145,38 @@ pub async fn create_from_cohorts(assessment_id: i64, course_id: i64) -> laravel:
             .pluck(CohortMembership::user_id)
             .await?;
         create_team(assessment_id, course_id, &cohort.name, &members, Some(cohort.id)).await?;
+        created += 1;
+    }
+
+    Ok(created)
+}
+
+/// One team per course group (see course structure groups), skipping groups that already have a team.
+pub async fn create_from_groups(assessment_id: i64, course_id: i64) -> laravel::Result<usize> {
+    let groups = CourseGroup::query()
+        .filter(CourseGroup::course_id.eq(course_id))
+        .order_by(CourseGroup::name.asc())
+        .get()
+        .await?;
+    let existing: Vec<Option<i64>> = AssessmentTeam::query()
+        .filter(AssessmentTeam::assessment_id.eq(assessment_id))
+        .pluck(AssessmentTeam::course_group_id)
+        .await?;
+
+    let mut created = 0;
+    for group in groups {
+        if existing.contains(&Some(group.id)) {
+            continue;
+        }
+        let members: Vec<i64> = CourseGroupMember::query()
+            .filter(CourseGroupMember::course_group_id.eq(group.id))
+            .pluck(CourseGroupMember::user_id)
+            .await?;
+        let mut team = create_team(assessment_id, course_id, &group.name, &members, None).await?;
+        update!(team {
+            course_group_id: Some(group.id)
+        })
+        .await?;
         created += 1;
     }
 

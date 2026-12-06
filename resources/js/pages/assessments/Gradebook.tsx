@@ -89,6 +89,8 @@ export default function Gradebook({
     defined_categories,
     rows,
     history_count,
+    groups = [],
+    group_filter = null,
 }: {
     course: CourseRef;
     weighting: Weighting;
@@ -98,6 +100,8 @@ export default function Gradebook({
     defined_categories: { id: number; name: string; weight: number; aggregation: Aggregation }[];
     rows: Paginator<Row>;
     history_count: number;
+    groups?: { id: number; name: string }[];
+    group_filter?: number | null;
 }) {
     const [editing, setEditing] = useState<Editing | null>(null);
 
@@ -109,6 +113,29 @@ export default function Gradebook({
                 description="Each learner's grade on every graded item. Missing work counts as zero in the course grade."
                 actions={
                     <>
+                        {groups.length ? (
+                            <label className="flex items-center gap-2 text-sm">
+                                <span className="text-muted-foreground">Group</span>
+                                <Select
+                                    className="w-40"
+                                    value={group_filter ?? ''}
+                                    onChange={(e) =>
+                                        router.get(
+                                            manageUrl(course, '/gradebook'),
+                                            { weighting, ...(e.target.value ? { group: e.target.value } : {}) },
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    <option value="">All participants</option>
+                                    {groups.map((group) => (
+                                        <option key={group.id} value={group.id}>
+                                            {group.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </label>
+                        ) : null}
                         <label className="flex items-center gap-2 text-sm">
                             <span className="text-muted-foreground">Weight by</span>
                             <Select
@@ -117,7 +144,7 @@ export default function Gradebook({
                                 onChange={(e) =>
                                     router.get(
                                         manageUrl(course, '/gradebook'),
-                                        { weighting: e.target.value },
+                                        { weighting: e.target.value, ...(group_filter ? { group: group_filter } : {}) },
                                         { preserveScroll: true },
                                     )
                                 }

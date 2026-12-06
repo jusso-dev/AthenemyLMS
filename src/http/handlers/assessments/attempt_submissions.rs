@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use serde_json::Value;
 
 use super::assessment_files::safe_name;
-use super::{authorize_learner, ensure, invalid, results};
+use super::{authorize_activity, authorize_learner, ensure, invalid, results};
 use crate::actions::assessments::attempts::{self as actions, NewFile, Work};
 use crate::actions::assessments::overrides;
 use crate::models::{Assessment, AssessmentAttempt, Course, SubmissionStatus, User};
@@ -46,6 +46,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id && attempt.assessment_id == assessment.id && attempt.user_id == user.id)?;
+    authorize_activity(&user, &course, &assessment).await?;
 
     let personal = overrides::for_learner(&assessment, user.id).await?;
     let accepts_work = attempt.submitted_at.is_none() && !actions::is_expired(&personal, &attempt);

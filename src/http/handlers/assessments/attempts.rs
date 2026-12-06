@@ -2,7 +2,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{authorize_learner, ensure, learner_assessments, results};
+use super::{authorize_activity, authorize_learner, ensure, learner_assessments, results};
 use crate::actions::assessments::attempts::{self as actions, effective_deadline};
 use crate::actions::assessments::overrides;
 use crate::actions::assessments::questions::LearnerQuestion;
@@ -23,6 +23,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id)?;
+    authorize_activity(&user, &course, &assessment).await?;
 
     match actions::start(&course, &assessment, &user).await? {
         Ok(attempt) => Ok(redirect!(show, &course, &assessment, &attempt)),
@@ -42,6 +43,7 @@ pub async fn show(
 ) -> laravel::Result<Response> {
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id && attempt.assessment_id == assessment.id && attempt.user_id == user.id)?;
+    authorize_activity(&user, &course, &assessment).await?;
 
     actions::finalize_expired(&course, &assessment, &user).await?;
     if let Some(submission) = submission_for(&attempt).await? {
@@ -108,6 +110,7 @@ pub async fn update(
 ) -> laravel::Result<Json<Value>> {
     authorize_learner(&user, &course).await?;
     ensure(assessment.course_id == course.id && attempt.assessment_id == assessment.id && attempt.user_id == user.id)?;
+    authorize_activity(&user, &course, &assessment).await?;
 
     let personal = overrides::for_learner(&assessment, user.id).await?;
     let saved = actions::autosave(&personal, &mut attempt, &form.answers).await?;

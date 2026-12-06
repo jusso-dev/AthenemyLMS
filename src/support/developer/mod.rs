@@ -59,6 +59,9 @@ pub const EVENT_TYPES: &[&str] = &[
     "bulk_import.completed",
     "course.backup_created",
     "course.restored",
+    "activity.completed",
+    "course_module.created",
+    "group.member_added",
 ];
 
 /// Notification categories learners can opt out of, per channel.
@@ -78,13 +81,14 @@ pub fn notification_category(event_type: &str) -> &'static str {
     match event_type {
         "enrollment.created" | "enrollment.cancelled" | "required_course.assigned" => "enrollment",
         "lesson.completed"
+        | "activity.completed"
         | "course.completed"
         | "certificate.issued"
         | "badge.awarded"
         | "learning_plan.completed" => "progress",
         "assessment.submitted" | "assessment.graded" | "submission.released" | "grade.overridden" => "assessments",
         "learner.inactive" | "enrollment.due_soon" | "course.overdue" => "reminders",
-        "discussion.replied" | "live_session.scheduled" => "community",
+        "discussion.replied" | "live_session.scheduled" | "group.member_added" => "community",
         "payment.succeeded" | "payment.failed" | "payment.refunded" => "billing",
         "message.sent" => "messages",
         _ => "account",

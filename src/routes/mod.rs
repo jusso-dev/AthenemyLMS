@@ -8,6 +8,7 @@ pub mod automations;
 pub mod catalog;
 pub mod channels;
 pub mod commerce;
+pub mod course_structure;
 pub mod developer;
 pub mod learning;
 pub mod lti;

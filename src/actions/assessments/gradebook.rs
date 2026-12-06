@@ -29,6 +29,9 @@ pub enum Learners {
     Page { offset: u64, limit: u64 },
 }
 
+/// Restricts gradebook rows to members of these groups when set.
+pub type GroupFilter<'a> = Option<&'a [i64]>;
+
 #[derive(Serialize)]
 pub struct Column {
     pub id: i64,
@@ -97,13 +100,23 @@ pub struct Gradebook {
 /// Learners × graded assessments with each learner's effective grade, weighted category
 /// subtotals, and overall course grade with its letter.
 pub async fn for_course(course: &Course, weighting: Weighting, learners: Learners) -> laravel::Result<Gradebook> {
+    for_course_in_groups(course, weighting, learners, None).await
+}
+
+/// The gradebook limited to members of the given groups (for group-filtered and separate-groups views).
+pub async fn for_course_in_groups(
+    course: &Course,
+    weighting: Weighting,
+    learners: Learners,
+    groups: GroupFilter<'_>,
+) -> laravel::Result<Gradebook> {
     let assessments = graded_assessments(course.id).await?;
     let points = assessment_points(&assessments).await?;
     let categories = categories(course.id, &assessments).await?;
     let letters = letters(course.id).await?;
     let scales = scales(&assessments).await?;
 
-    let (user_ids, total) = learner_ids(course.id, learners).await?;
+    let (user_ids, total) = learner_ids(course.id, learners, groups).await?;
     let mut enrollments = Enrollment::query()
         .filter(Enrollment::course_id.eq(course.id) & Enrollment::user_id.is_in(user_ids.clone()))
         .with(Enrollment::user)
@@ -484,7 +497,10 @@ async fn categories(course_id: i64, assessments: &[Assessment]) -> laravel::Resu
 }
 
 /// One page (or all) of the course's active learners, ordered by name, and how many there are.
-async fn learner_ids(course_id: i64, learners: Learners) -> laravel::Result<(Vec<i64>, u64)> {
+async fn learner_ids(course_id: i64, learners: Learners, groups: GroupFilter<'_>) -> laravel::Result<(Vec<i64>, u64)> {
+    let all_groups = groups.is_none();
+    let mut group_ids = groups.map(<[i64]>::to_vec).unwrap_or_default();
+    group_ids.push(-1);
     if let Learners::Only(user_id) = learners {
         let enrolled = Enrollment::query()
             .filter(Enrollment::course_id.eq(course_id) & Enrollment::user_id.eq(user_id))
@@ -501,6 +517,8 @@ async fn learner_ids(course_id: i64, learners: Learners) -> laravel::Result<(Vec
     let ids = db::query!(
         "SELECT e.user_id FROM enrollments e JOIN users u ON u.id = e.user_id
          WHERE e.course_id = {course_id} AND e.status IN ('active', 'completed') AND e.role = 'student'
+           AND ({all_groups} OR EXISTS (SELECT 1 FROM course_group_members m
+                                        WHERE m.user_id = e.user_id AND m.course_group_id IN ({...group_ids})))
          ORDER BY lower(u.name), u.id
          LIMIT {limit} OFFSET {offset}"
     )
@@ -508,7 +526,9 @@ async fn learner_ids(course_id: i64, learners: Learners) -> laravel::Result<(Vec
     .await?;
     let total = db::query!(
         "SELECT COUNT(*) FROM enrollments e
-         WHERE e.course_id = {course_id} AND e.status IN ('active', 'completed') AND e.role = 'student'"
+         WHERE e.course_id = {course_id} AND e.status IN ('active', 'completed') AND e.role = 'student'
+           AND ({all_groups} OR EXISTS (SELECT 1 FROM course_group_members m
+                                        WHERE m.user_id = e.user_id AND m.course_group_id IN ({...group_ids})))"
     )
     .scalar::<i64>()
     .await?

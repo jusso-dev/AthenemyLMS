@@ -254,7 +254,11 @@
         "back_to_course": "Volver al inicio del curso",
         "contents": "Contenido del curso",
         "external_tools": "Actividades externas",
-        "open_external_tools": "Abrir {count} actividades externas"
+        "open_external_tools": "Abrir {count} actividades externas",
+        "continue_activity": "Continuar: {title}",
+        "weeks": "Semanas",
+        "outline": "Contenido del curso",
+        "certificate_hint_criteria": "Cumple los requisitos de finalización indicados arriba para obtener tu certificado."
     },
     "settings": {
         "title": "Ajustes",

@@ -1,4 +1,8 @@
+pub mod activity_completions;
+pub mod activity_links;
+pub mod activity_pages;
 pub mod certificates;
+pub mod course_completions;
 pub mod courses;
 pub mod lesson_completions;
 pub mod lesson_media;

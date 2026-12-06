@@ -13,6 +13,7 @@ pub struct CourseSection {
     pub position: i32,
     #[default]
     pub visible: bool,
+    pub restrictions: Option<serde_json::Value>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

@@ -13,6 +13,8 @@ pub async fn store(
 ) -> laravel::Result<Json<Value>> {
     ensure_belongs(&external_package, &course)?;
     laravel::abort_unless(scorm::learner_can_run(user.id, &external_package).await?, 404)?;
+    let _gate =
+        crate::actions::activities::outline::authorize(&user, &course, "scorm", Some(external_package.id)).await?;
 
     let launch = scorm::launch(&user, &external_package).await?;
     let launch_path = external_package.launch_path.clone().unwrap_or_default();

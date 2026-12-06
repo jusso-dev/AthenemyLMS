@@ -46,6 +46,9 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     ensure_belongs(&external_package, &course)?;
     laravel::abort_unless(scorm::learner_can_run(user.id, &external_package).await?, 404)?;
+    let gate =
+        crate::actions::activities::outline::authorize(&user, &course, "scorm", Some(external_package.id)).await?;
+    crate::actions::activities::outline::visited(&user, &course, &gate).await?;
 
     let attempt = crate::models::ExternalPackageAttempt::query()
         .filter(

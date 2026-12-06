@@ -1,3 +1,4 @@
+pub mod activities;
 pub mod analytics;
 pub mod assessments;
 pub mod audit;
@@ -16,11 +17,13 @@ pub mod confirmations;
 pub mod developer;
 pub mod enrollments;
 pub mod events;
+pub mod groups;
 pub mod invitations;
 pub mod learning;
 pub mod learning_plans;
 pub mod lifecycle;
 pub mod lti;
+pub mod lti_activity;
 pub mod messaging;
 pub mod organizations;
 pub mod portal;

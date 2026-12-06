@@ -1,3 +1,5 @@
+#![recursion_limit = "512"]
+
 pub mod actions;
 mod app;
 pub mod config;

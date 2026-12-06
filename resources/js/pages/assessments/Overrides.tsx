@@ -289,6 +289,18 @@ export default function Overrides({ course, assessment, overrides, learners, tea
                                         >
                                             One team per cohort
                                         </Button>
+                                        <Button
+                                            variant="outline"
+                                            onClick={() =>
+                                                router.post(
+                                                    `${base}/teams`,
+                                                    { from_groups: true },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        >
+                                            One team per course group
+                                        </Button>
                                     </div>
                                 </>
                             )}

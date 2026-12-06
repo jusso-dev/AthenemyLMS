@@ -145,3 +145,32 @@ pub async fn learner_index(Authenticated(user): Authenticated<User>, course: Cou
         },
     ))
 }
+
+/// One external activity as it appears in the outline: checks restrict access before offering the launch.
+pub async fn learner_show(
+    Authenticated(user): Authenticated<User>,
+    course: Course,
+    lti_link: LtiLink,
+) -> laravel::Result<Page> {
+    laravel::abort_unless(lti_link.course_id == course.id, 404)?;
+    let manages = user.can(CoursePolicy::manage, &course).await?;
+    laravel::abort_unless(
+        manages || crate::models::Enrollment::has_access(user.id, course.id).await?,
+        404,
+    )?;
+    crate::actions::activities::outline::authorize(&user, &course, "lti", Some(lti_link.id)).await?;
+    let tool = crate::models::LtiTool::find_or_fail(lti_link.lti_tool_id).await?;
+
+    Ok(inertia::render(
+        "lti/LearnerLinks",
+        props! {
+            course => json!({ "id": course.id, "title": course.title, "slug": course.slug }),
+            links => vec![json!({
+                "id": lti_link.id,
+                "title": lti_link.title,
+                "description": lti_link.description,
+                "tool": tool.name,
+            })],
+        },
+    ))
+}

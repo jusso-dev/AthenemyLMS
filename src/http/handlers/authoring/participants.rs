@@ -16,6 +16,7 @@ use crate::support::progress;
 #[derive(Serialize)]
 pub struct ParticipantFilters {
     pub status: Option<EnrollmentStatus>,
+    pub group: Option<i64>,
     #[default]
     #[validate(max_length(100))]
     pub q: String,
@@ -50,9 +51,26 @@ pub async fn index(
             .select_column(User::id)
     });
 
+    let mode = crate::actions::groups::GroupMode::parse(&course.group_mode);
+    let visible_groups = crate::actions::groups::visible_groups(&user, &course, mode).await?;
+    let directory = crate::actions::groups::Directory::load(course.id).await?;
+    let group_choices: Vec<serde_json::Value> = directory
+        .groups
+        .iter()
+        .filter(|group| visible_groups.as_ref().is_none_or(|ids| ids.contains(&group.id)))
+        .map(|group| json!({ "id": group.id, "name": group.name }))
+        .collect();
+    let group_members = match (filters.group, &visible_groups) {
+        (Some(group), Some(ids)) if !ids.contains(&group) => Some(Vec::new()),
+        (Some(group), _) => Some(directory.members_of(group)),
+        (None, Some(ids)) => Some(crate::actions::groups::members_in(ids).await?),
+        (None, None) => None,
+    };
+
     let page = Enrollment::query()
         .filter(Enrollment::course_id.eq(course.id))
         .filter(filters.status.map(|status| Enrollment::status.eq(status)))
+        .filter(group_members.map(|ids| Enrollment::user_id.is_in(ids)))
         .filter(matching_users.map(|ids| Enrollment::user_id.is_in(ids)))
         .with(Enrollment::user)
         .order_by(Enrollment::created_at.desc())
@@ -82,7 +100,7 @@ pub async fn index(
 
     Ok(inertia::render(
         "authoring/Participants/Index",
-        props! { course, participants, filters },
+        props! { course, participants, filters, groups => group_choices },
     ))
 }
 
