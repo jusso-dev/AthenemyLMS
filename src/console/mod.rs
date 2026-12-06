@@ -1,8 +1,11 @@
 mod inspire;
+mod openapi;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::jobs::automations::{DispatchLearningEvents, DueDateReminders, OverdueScan, RetryDueWork, ScanInactivity};
+use crate::jobs::automations::{
+    DispatchLearningEvents, DueDateReminders, OverdueScan, PurgeApiLogs, RetryDueWork, ScanInactivity,
+};
 use crate::jobs::commerce::ReleaseExpiredCouponHolds;
 use crate::jobs::retention::PurgeExpiredData;
 
@@ -15,6 +18,7 @@ fn schedule(schedule: &mut Schedule) {
     schedule.job(ScanInactivity).daily_at("02:00");
     schedule.job(DueDateReminders).daily_at("07:00");
     schedule.job(PurgeExpiredData).daily_at("03:00");
+    schedule.job(PurgeApiLogs).daily_at("03:15");
     schedule.job(OverdueScan).daily_at("07:30");
     schedule.job(ReleaseExpiredCouponHolds).hourly();
 }

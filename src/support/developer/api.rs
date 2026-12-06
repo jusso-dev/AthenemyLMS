@@ -6,7 +6,8 @@ use laravel::validation::InvalidInput;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::models::ApiKey;
+use crate::actions::developer::api_logs::{self, Entry};
+use crate::models::{ApiIdempotencyKey, ApiKey};
 use crate::support::developer::hash_key;
 
 /// The authenticated key for a `/api/v1` request, placed in request extensions by [`authenticate`].
@@ -189,13 +190,150 @@ pub async fn authenticate(mut request: Request, next: Next) -> Response {
         Err(error) => return envelope(ApiError::from(error).into_response(), &request_id).await,
     };
 
-    request.extensions_mut().insert(client.0);
-    let response = next.run(request).await;
+    let started = std::time::Instant::now();
+    let (method, path) = (request.method().to_string(), request.path().to_owned());
+    let client = client.0;
+    request.extensions_mut().insert(client.clone());
+
+    let (response, replayed) = match idempotent(request, next, &client).await {
+        Ok(result) => result,
+        Err(error) => (error.into_response(), false),
+    };
     let response = response
         .with_header("x-ratelimit-limit", quota.limit().to_string())
         .with_header("x-ratelimit-remaining", quota.remaining().to_string());
+    let response = envelope(response, &request_id).await;
 
-    envelope(response, &request_id).await
+    let logged = api_logs::record(Entry {
+        organization_id: client.organization_id,
+        api_key_id: client.key_id,
+        method: &method,
+        path: &path,
+        status: response.status().as_u16(),
+        duration_ms: i32::try_from(started.elapsed().as_millis()).unwrap_or(i32::MAX),
+        request_id: &request_id,
+        idempotent_replay: replayed,
+    })
+    .await;
+    if let Err(error) = logged {
+        laravel::report(error);
+    }
+
+    response
+}
+
+const IDEMPOTENCY_HOURS: i64 = 24;
+const MAX_STORED_RESPONSE: usize = 256 * 1024;
+
+/// Honours `Idempotency-Key` on `POST`: the first request's response is stored for 24 hours and
+/// replayed for the same key and body; a different body (or method/path) under the same key is a
+/// `409`, and a retry while the first request is still running is a `409` too.
+async fn idempotent(request: Request, next: Next, client: &ApiClient) -> ApiResult<(Response, bool)> {
+    let key = request
+        .header("idempotency-key")
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(str::to_owned);
+    let Some(key) = key.filter(|_| request.method() == laravel::http::Method::POST) else {
+        return Ok((next.run(request).await, false));
+    };
+    if key.len() > 255 {
+        return Err(ApiError::invalid("Idempotency-Key must be at most 255 characters."));
+    }
+
+    let http = request.into_http();
+    let (parts, body) = http.into_parts();
+    let bytes = laravel::axum::body::to_bytes(body, 2 * 1024 * 1024)
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "invalid_request",
+                "The request body is too large.",
+            )
+        })?;
+    let path = parts.uri.path().to_owned();
+    let fingerprint = hash_key(&format!("POST {path}\n{}", String::from_utf8_lossy(&bytes)));
+    let request = Request::from_http(laravel::axum::http::Request::from_parts(
+        parts,
+        laravel::axum::body::Body::from(bytes),
+    ));
+
+    let (api_key_id, now) = (client.key_id, laravel::now().timestamp());
+    let expires_at = (laravel::now() + IDEMPOTENCY_HOURS.hours()).timestamp();
+    laravel::db::query!(
+        "DELETE FROM api_idempotency_keys WHERE api_key_id = {api_key_id} AND key = {key} AND expires_at <= {now}"
+    )
+    .delete()
+    .await?;
+    let claimed = laravel::db::query!(
+        "INSERT INTO api_idempotency_keys (api_key_id, key, method, path, request_hash, expires_at, created_at)
+         VALUES ({api_key_id}, {key}, 'POST', {path}, {fingerprint}, {expires_at}, {now})
+         ON CONFLICT (api_key_id, key) DO NOTHING
+         RETURNING id"
+    )
+    .insert_returning_id()
+    .await?;
+
+    let Some(record_id) = claimed else {
+        let existing = ApiIdempotencyKey::query()
+            .filter(ApiIdempotencyKey::api_key_id.eq(api_key_id))
+            .filter(ApiIdempotencyKey::key.eq(key.as_str()))
+            .first()
+            .await?
+            .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, "idempotency_conflict", "Retry the request."))?;
+        if existing.request_hash != fingerprint {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "idempotency_key_reused",
+                "This Idempotency-Key was already used with a different request body.",
+            ));
+        }
+        let (Some(status), Some(body)) = (existing.status, existing.response_body) else {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "idempotency_in_progress",
+                "A request with this Idempotency-Key is still being processed.",
+            ));
+        };
+        let status = StatusCode::from_u16(u16::try_from(status).unwrap_or(500)).unwrap_or(StatusCode::OK);
+        let response = laravel::axum::http::Response::builder()
+            .status(status)
+            .header("content-type", "application/json")
+            .header("idempotent-replayed", "true")
+            .body(laravel::axum::body::Body::from(body))
+            .map_err(|error| ApiError::from(laravel::Error::from(error)))?;
+        return Ok((Response::from_http(response), true));
+    };
+
+    let response = next.run(request).await;
+    let status = response.status();
+    if status.is_server_error() {
+        laravel::db::query!("DELETE FROM api_idempotency_keys WHERE id = {record_id}")
+            .delete()
+            .await?;
+        return Ok((response, false));
+    }
+
+    let (parts, body) = response.into_http().into_parts();
+    let bytes = laravel::axum::body::to_bytes(body, MAX_STORED_RESPONSE)
+        .await
+        .unwrap_or_default();
+    let stored = String::from_utf8_lossy(&bytes).into_owned();
+    let code = i32::from(status.as_u16());
+    laravel::db::query!(
+        "UPDATE api_idempotency_keys SET status = {code}, response_body = {stored} WHERE id = {record_id}"
+    )
+    .update()
+    .await?;
+
+    Ok((
+        Response::from_http(laravel::axum::http::Response::from_parts(
+            parts,
+            laravel::axum::body::Body::from(bytes),
+        )),
+        false,
+    ))
 }
 
 async fn resolve(request: &Request) -> ApiResult<(ApiClient, i32)> {

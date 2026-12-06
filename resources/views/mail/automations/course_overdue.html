@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>A course is overdue</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>
+        Hi {{ email.learner_name }}, <strong>{{ email.course_title }}</strong> was due
+        {% if email.due_at %}on {{ email.due_at }}{% else %}recently{% endif %}{% if email.days_overdue %} ({{ email.days_overdue }} days ago){% endif %}.
+        Please finish it as soon as you can.
+    </p>
+    {{ mail.button("Continue course", email.action_url) }}
+{% endblock %}
+{% block footer %}{% include "mail.automations.footer" %}{% endblock %}

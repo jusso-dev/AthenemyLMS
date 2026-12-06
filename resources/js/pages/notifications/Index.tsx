@@ -1,7 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Settings2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { Button, LinkButton } from '@/components/ui/button';
 import { EmptyState, PageHeader } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
 import { cn, formatDateTime } from '@/lib/utils';
@@ -44,6 +44,9 @@ export default function NotificationsIndex({ notifications, unread_only }: Props
                 description="Reminders and updates about your learning."
                 actions={
                     <>
+                        <LinkButton href="/dashboard/notifications/preferences" variant="ghost">
+                            <Settings2 className="h-4 w-4" aria-hidden="true" /> Preferences
+                        </LinkButton>
                         <Button
                             variant="outline"
                             onClick={() =>

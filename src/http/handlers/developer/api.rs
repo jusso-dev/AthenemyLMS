@@ -269,10 +269,14 @@ pub async fn enrollments_destroy(client: ApiClient, Params(id): Params<i64>) -> 
         .await?
         .ok_or_else(|| ApiError::not_found("Enrolment"))?;
 
-    update!(enrollment {
-        status: EnrollmentStatus::Cancelled
-    })
-    .await?;
+    if enrollment.status != EnrollmentStatus::Cancelled {
+        update!(enrollment {
+            status: EnrollmentStatus::Cancelled
+        })
+        .await?;
+        let course = Course::find_or_fail(enrollment.course_id).await?;
+        enrollments::record_cancelled(&enrollment, &course, None).await?;
+    }
 
     Ok(Json(
         json!({ "data": { "id": enrollment.id, "status": enrollment.status } }),
@@ -512,7 +516,7 @@ pub async fn webhooks_index(client: ApiClient) -> ApiResult<Json<Value>> {
 #[laravel::input]
 #[validate(anyone)]
 pub struct EndpointBody {
-    #[validate(required, url("https"), max_length(2048))]
+    #[validate(required, url("https", "http"), max_length(2048))]
     url: String,
     #[validate(max_length(255))]
     description: Option<String>,

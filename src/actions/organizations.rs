@@ -6,6 +6,7 @@ use laravel::time::ToSpan;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::actions::events::{self, NewEvent};
 use crate::actions::{audit, portal};
 use crate::mail::organizations::OrganizationInvitationMail;
 use crate::models::{
@@ -210,8 +211,53 @@ pub async fn invite(
     .await?;
 
     send_invitation(organization, inviter, &invitation).await?;
+    events::record(NewEvent {
+        kind: "user.invited",
+        organization_id: Some(organization.id),
+        user_id: None,
+        course_id: None,
+        payload: json!({
+            "invitation_id": invitation.id,
+            "email": invitation.email,
+            "role": invitation.role,
+            "invited_by": inviter.id,
+            "expires_at": invitation.expires_at,
+        }),
+        idempotency_key: Some(format!("user.invited:{}", invitation.id)),
+    })
+    .await?;
 
     Ok(invitation)
+}
+
+/// Removes a member and records `member.removed`; callers check owner rules first.
+pub async fn remove_member(membership: OrganizationMembership, actor_id: Option<i64>) -> laravel::Result<()> {
+    let (organization_id, membership_id, member_id, role) = (
+        membership.organization_id,
+        membership.id,
+        membership.user_id,
+        membership.role,
+    );
+    membership.delete().await?;
+
+    events::record(NewEvent {
+        kind: "member.removed",
+        organization_id: Some(organization_id),
+        user_id: Some(member_id),
+        course_id: None,
+        payload: json!({ "membership_id": membership_id, "role": role, "removed_by": actor_id }),
+        idempotency_key: Some(format!("member.removed:{membership_id}")),
+    })
+    .await?;
+    audit::log(
+        Some(organization_id),
+        actor_id,
+        "member.removed",
+        "organization_membership",
+        membership_id,
+        json!({ "user_id": member_id, "role": role }),
+    )
+    .await
 }
 
 /// Issues a fresh token and expiry so an earlier, possibly leaked link stops working.

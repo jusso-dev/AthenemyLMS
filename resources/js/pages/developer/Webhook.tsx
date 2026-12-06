@@ -8,6 +8,7 @@ import { Checkbox, Field, Input } from '@/components/ui/form';
 import { EmptyState, PageHeader, Table, Td, Th } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/utils';
+import { LogFilters, Pager, type PageMeta } from '@/components/automations/log-controls';
 
 interface Attempt {
     attempt: number;
@@ -47,9 +48,21 @@ interface Props {
     deliveries: Delivery[];
     event_types: string[];
     max_attempts: number;
+    pagination: PageMeta;
+    filters: { status: string | null; from: string | null; to: string | null };
+    statuses: string[];
 }
 
-export default function WebhookShow({ endpoint, deliveries, event_types, max_attempts }: Props) {
+export default function WebhookShow({
+    endpoint,
+    deliveries,
+    event_types,
+    max_attempts,
+    pagination,
+    filters,
+    statuses,
+}: Props) {
+    const path = `/dashboard/developer/webhooks/${endpoint.id}`;
     return (
         <AppLayout title="Webhook endpoint">
             <Link
@@ -78,8 +91,20 @@ export default function WebhookShow({ endpoint, deliveries, event_types, max_att
             <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
                 <section aria-labelledby="deliveries-heading" className="space-y-3">
                     <h2 id="deliveries-heading" className="text-lg font-semibold">
-                        Recent deliveries
+                        Delivery log
                     </h2>
+                    <LogFilters
+                        path={path}
+                        base={{}}
+                        filters={filters}
+                        selects={[
+                            {
+                                name: 'status',
+                                label: 'Status',
+                                options: statuses.map((value) => ({ value, label: value })),
+                            },
+                        ]}
+                    />
                     <p className="text-sm text-muted-foreground">
                         Failures on timeouts, 408, 429, and 5xx responses retry with exponential backoff for up to{' '}
                         {max_attempts} attempts. Replay re-sends the same event id with a fresh signature.
@@ -175,6 +200,7 @@ export default function WebhookShow({ endpoint, deliveries, event_types, max_att
                             </tbody>
                         </Table>
                     )}
+                    <Pager path={path} query={filters} meta={pagination} label="Delivery log pages" />
                 </section>
 
                 <aside className="space-y-6">

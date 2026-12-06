@@ -3,7 +3,9 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde::Serialize;
+use serde_json::json;
 
+use crate::actions::events::{self, NewEvent};
 use crate::models::{
     Cohort, CohortMembership, Course, CoursePolicy, DiscussionPost, DiscussionThread, Enrollment, User,
 };
@@ -109,6 +111,29 @@ pub async fn reply(
         last_post_at: laravel::now()
     })
     .await?;
+
+    let recipient = match parent {
+        Some(parent) => Some(parent.author_id),
+        None => Some(thread.author_id),
+    }
+    .filter(|recipient| *recipient != author.id);
+    if let Some(recipient) = recipient {
+        let course = Course::find_or_fail(thread.course_id).await?;
+        events::record(NewEvent {
+            kind: "discussion.replied",
+            organization_id: course.organization_id,
+            user_id: Some(recipient),
+            course_id: Some(course.id),
+            payload: json!({
+                "thread": { "id": thread.id, "title": thread.title },
+                "post_id": post.id,
+                "author": { "id": author.id, "name": author.name },
+                "course": { "id": course.id, "title": course.title, "slug": course.slug },
+            }),
+            idempotency_key: Some(format!("discussion.replied:{}", post.id)),
+        })
+        .await?;
+    }
 
     Ok(post)
 }

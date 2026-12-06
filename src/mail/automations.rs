@@ -30,6 +30,17 @@ pub const TEMPLATES: &[(&str, &str, &str)] = &[
         "Assessment graded",
         "Your assessment in {course} has been graded",
     ),
+    (
+        "required_course_assigned",
+        "Required course assigned",
+        "You've been assigned {course}",
+    ),
+    ("course_overdue", "Course overdue (learner)", "{course} is overdue"),
+    (
+        "overdue_escalation",
+        "Overdue escalation (owners and admins)",
+        "A learner is overdue on {course}",
+    ),
 ];
 
 pub fn is_template(name: &str) -> bool {
@@ -48,6 +59,10 @@ pub struct LifecycleEmail {
     pub due_at: Option<String>,
     pub score: Option<String>,
     pub intro: Option<String>,
+    pub days_overdue: Option<i64>,
+    pub subject_name: Option<String>,
+    pub unsubscribe_url: Option<String>,
+    pub preferences_url: Option<String>,
 }
 
 impl LifecycleEmail {
@@ -71,7 +86,13 @@ impl LifecycleEmail {
 
 impl Mailable for LifecycleEmail {
     fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new()
+        let message = match &self.unsubscribe_url {
+            Some(url) => Message::new()
+                .header("List-Unsubscribe", format!("<{url}>"))
+                .header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click"),
+            None => Message::new(),
+        };
+        Ok(message
             .subject(&self.subject)
             .view(view(
                 format!("mail.automations.{}", self.template),

@@ -32,18 +32,26 @@ export interface RuleRow {
 }
 
 const eventLabels: Record<string, string> = {
+    'user.registered': 'User registers',
+    'user.invited': 'User invited to organisation',
+    'member.joined': 'Member joins organisation',
+    'member.removed': 'Member removed from organisation',
     'enrollment.created': 'Learner enrols',
+    'enrollment.cancelled': 'Enrolment cancelled',
+    'required_course.assigned': 'Required course assigned',
     'lesson.completed': 'Lesson completed',
     'course.completed': 'Course completed',
+    'certificate.issued': 'Certificate issued',
     'assessment.submitted': 'Assessment submitted',
     'assessment.graded': 'Assessment graded',
-    'certificate.issued': 'Certificate issued',
     'payment.succeeded': 'Payment succeeded',
+    'payment.failed': 'Payment failed',
     'payment.refunded': 'Payment refunded',
-    'member.joined': 'Member joins organisation',
+    'discussion.replied': 'Discussion reply received',
+    'live_session.scheduled': 'Live session scheduled',
     'learner.inactive': 'Learner inactive (daily scan)',
     'enrollment.due_soon': 'Enrolment due soon (daily scan)',
-    'course.overdue': 'Required course overdue (daily scan)',
+    'course.overdue': 'Course overdue (daily scan)',
     'subscription.payment_failed': 'Subscription payment failed',
 };
 
@@ -166,7 +174,7 @@ export function RuleForm({
                         </Select>
                     </Field>
 
-                    {actionType === 'send_email' ? (
+                    {actionType === 'send_email' || actionType === 'notify_admins' ? (
                         <>
                             <Field label="Email template" htmlFor={`${prefix}-template`} error={errors.template}>
                                 <Select

@@ -1,4 +1,7 @@
+pub mod notification_preferences;
 pub mod notifications;
+pub mod presets;
+pub mod recipe_tests;
 pub mod rules;
 pub mod runs;
 
@@ -10,9 +13,11 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::actions::automations::ACTIONS;
+use crate::actions::automations::presets::PRESETS;
 use crate::mail::automations::TEMPLATES;
-use crate::models::{AutomationRule, Course, NotificationDelivery, User, WebhookEndpoint};
+use crate::models::{AutomationRule, Course, User, WebhookEndpoint};
 use crate::support::developer::{EVENT_TYPES, organizations};
+use crate::support::filters::DateRange;
 
 #[derive(Serialize)]
 struct RuleRow {
@@ -27,21 +32,6 @@ struct RuleRow {
 }
 
 #[derive(Serialize, db::FromRow)]
-struct RunRow {
-    id: i64,
-    rule_id: Option<i64>,
-    rule_name: Option<String>,
-    action_type: Option<String>,
-    event_type: Option<String>,
-    status: String,
-    attempts: i32,
-    error: Option<String>,
-    next_retry_at: Option<Timestamp>,
-    finished_at: Option<Timestamp>,
-    created_at: Timestamp,
-}
-
-#[derive(Serialize)]
 struct NotificationRow {
     id: i64,
     channel: String,
@@ -56,16 +46,9 @@ struct NotificationRow {
     created_at: Timestamp,
 }
 
-#[laravel::query]
-pub struct RunFilters {
-    pub organization: Option<i64>,
-    pub status: Option<String>,
-    pub rule: Option<i64>,
-}
-
 pub async fn show(
     Authenticated(user): Authenticated<User>,
-    laravel::http::Query(filters): laravel::http::Query<RunFilters>,
+    laravel::http::Query(filters): laravel::http::Query<runs::RunFilters>,
 ) -> laravel::Result<Page> {
     let (organization, organizations) =
         organizations::current(&user, filters.organization, organizations::AUTOMATIONS).await?;
@@ -101,44 +84,8 @@ pub async fn show(
         });
     }
 
-    let status = filters.status.clone().filter(|status| !status.is_empty());
-    let rule_filter = filters.rule;
-    let runs = db::query!(
-        "SELECT r.id, r.automation_rule_id AS rule_id, ar.name AS rule_name, ar.action_type, le.type AS event_type,
-                r.status, r.attempts, r.error, r.next_retry_at, r.finished_at, r.created_at
-         FROM automation_runs r
-         LEFT JOIN automation_rules ar ON ar.id = r.automation_rule_id
-         LEFT JOIN learning_events le ON le.id = r.learning_event_id
-         WHERE r.organization_id = {organization_id}
-           AND ({status} IS NULL OR r.status = {status})
-           AND ({rule_filter} IS NULL OR r.automation_rule_id = {rule_filter})
-         ORDER BY r.id DESC
-         LIMIT 50"
-    )
-    .select_as::<RunRow>()
-    .await?;
-
-    let notifications: Vec<NotificationRow> = NotificationDelivery::query()
-        .filter(NotificationDelivery::organization_id.eq(organization_id))
-        .order_by(NotificationDelivery::id.desc())
-        .limit(50)
-        .get()
-        .await?
-        .into_iter()
-        .map(|delivery| NotificationRow {
-            id: delivery.id,
-            channel: delivery.channel,
-            recipient: delivery.recipient,
-            template: delivery.template,
-            subject: delivery.subject,
-            status: delivery.status,
-            error: delivery.error,
-            automation_run_id: delivery.automation_run_id,
-            read_at: delivery.read_at,
-            sent_at: delivery.sent_at,
-            created_at: delivery.created_at,
-        })
-        .collect();
+    let (runs, runs_pagination, applied) = runs::list(organization_id, &filters).await?;
+    let (notifications, _, _) = notification_page(organization_id, &NotificationFilters::default()).await?;
 
     let courses: Vec<Value> = Course::query()
         .filter(Course::organization_id.eq(organization_id))
@@ -188,8 +135,10 @@ pub async fn show(
             organizations,
             rules,
             runs,
+            runs_pagination,
             notifications,
-            filters => json!({ "status": filters.status, "rule": filters.rule }),
+            filters => applied,
+            presets => PRESETS,
             options => json!({
                 "event_types": EVENT_TYPES,
                 "actions": actions,
@@ -199,5 +148,82 @@ pub async fn show(
                 "endpoints": endpoints,
             }),
         },
+    ))
+}
+
+#[laravel::query]
+#[derive(Default)]
+pub struct NotificationFilters {
+    pub organization: Option<i64>,
+    pub status: Option<String>,
+    pub channel: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    #[default = 1]
+    #[validate(min_value(1))]
+    pub page: u32,
+}
+
+/// The organisation's notification log with status, channel, and date filters, paginated.
+pub async fn notification_log(
+    Authenticated(user): Authenticated<User>,
+    laravel::http::Query(filters): laravel::http::Query<NotificationFilters>,
+) -> laravel::Result<Page> {
+    let (organization, organizations) =
+        organizations::current(&user, filters.organization, organizations::AUTOMATIONS).await?;
+    let (notifications, pagination, applied) = notification_page(organization.id, &filters).await?;
+
+    Ok(inertia::render(
+        "automations/Notifications",
+        props! { organization, organizations, notifications, pagination, filters => applied },
+    ))
+}
+
+async fn notification_page(
+    organization_id: i64,
+    filters: &NotificationFilters,
+) -> laravel::Result<(Vec<NotificationRow>, Value, Value)> {
+    let status = filters
+        .status
+        .clone()
+        .filter(|status| ["pending", "sent", "failed"].contains(&status.as_str()));
+    let channel = filters
+        .channel
+        .clone()
+        .filter(|channel| ["email", "in_app"].contains(&channel.as_str()));
+    let range = DateRange::parse(filters.from.as_deref(), filters.to.as_deref());
+    let (from, to) = (range.from, range.to);
+    let page = i64::from(filters.page.max(1));
+    let (per_page, offset) = (runs::PER_PAGE, (page - 1) * runs::PER_PAGE);
+
+    let total = db::query!(
+        "SELECT COUNT(*) FROM notification_deliveries
+         WHERE organization_id = {organization_id}
+           AND ({status} IS NULL OR status = {status})
+           AND ({channel} IS NULL OR channel = {channel})
+           AND ({from} IS NULL OR created_at >= {from})
+           AND ({to} IS NULL OR created_at < {to})"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+    let rows = db::query!(
+        "SELECT id, channel, recipient, template, subject, status, error, automation_run_id, read_at, sent_at, created_at
+         FROM notification_deliveries
+         WHERE organization_id = {organization_id}
+           AND ({status} IS NULL OR status = {status})
+           AND ({channel} IS NULL OR channel = {channel})
+           AND ({from} IS NULL OR created_at >= {from})
+           AND ({to} IS NULL OR created_at < {to})
+         ORDER BY id DESC
+         LIMIT {per_page} OFFSET {offset}"
+    )
+    .select_as::<NotificationRow>()
+    .await?;
+
+    Ok((
+        rows,
+        runs::pagination(page, total),
+        json!({ "status": status, "channel": channel, "from": range.from_input, "to": range.to_input }),
     ))
 }

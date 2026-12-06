@@ -21,6 +21,19 @@ import { verifyWebhook } from '@athenemy/sdk/webhooks';
 const event = verifyWebhook(secret, request.headers['athenemy-signature'], rawBody);
 ```
 
-Build with `npm run build` (from this directory, after `npm install`). Types mirror
-`/api/v1/openapi.json`; update `src/types.ts` when the spec changes. See `../examples` and
-`../collections/athenemy` (Bruno).
+Write methods accept `{ idempotencyKey }`; the server stores the first response for 24 hours and
+replays it for retries with the same key and body (`409` if the body differs).
+
+Build with `npm run build` (from this directory, after `npm install`).
+
+Resource types are **generated** from the OpenAPI document into `src/generated.ts` (and the spec is
+snapshotted to `../openapi.json`). After changing `src/support/developer/openapi.rs`, run from the
+repository root:
+
+```sh
+npm run sdk:generate   # regenerate from `cargo run -- developer:openapi`
+npm run sdk:check      # CI drift check: fails if generated files differ, then typechecks SDK + examples
+```
+
+Set `OPENAPI_SPEC=path/to/openapi.json` to generate from a saved spec instead of running cargo.
+See `../examples` and `../collections/athenemy` (Bruno).

@@ -1,0 +1,8 @@
+{% call mail.footer() %}
+    &copy; {{ app_name }}.
+    {% if email.unsubscribe_url %}
+        You received this because of your notification settings.
+        <a href="{{ email.unsubscribe_url }}">Unsubscribe from these emails</a> or
+        <a href="{{ email.preferences_url }}">manage preferences</a>.
+    {% endif %}
+{% endcall %}

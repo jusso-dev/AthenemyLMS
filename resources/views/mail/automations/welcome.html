@@ -7,3 +7,4 @@
     <p>You're enrolled in <strong>{{ email.course_title }}</strong>. Your first lesson is ready whenever you are.</p>
     {{ mail.button("Start learning", email.action_url) }}
 {% endblock %}
+{% block footer %}{% include "mail.automations.footer" %}{% endblock %}

@@ -121,6 +121,8 @@ pub async fn due_dates() -> laravel::Result<usize> {
     Ok(recorded)
 }
 
+/// Records one `course.overdue` event per enrolment and UTC day while an active enrolment is past
+/// its due date, so escalation rules fire at most once a day per learner and course.
 async fn enabled_rules(event_type: &str) -> laravel::Result<Vec<AutomationRule>> {
     AutomationRule::query()
         .filter(AutomationRule::enabled.eq(true))
@@ -205,6 +207,7 @@ pub async fn overdue() -> laravel::Result<usize> {
                 "required": item.required,
                 "due_at": item.due_at.to_string(),
                 "days_overdue": days_overdue,
+                "dedupe_key": format!("course.overdue:{}:{day}", item.enrollment_id),
             }),
             idempotency_key: Some(format!("course.overdue:{}:{day}", item.enrollment_id)),
         })

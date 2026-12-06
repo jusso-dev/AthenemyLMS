@@ -1,4 +1,5 @@
-use laravel::queue::{self, Queueable, job};
+use laravel::prelude::*;
+use laravel::queue::{self, Attempt, Queueable, job};
 
 use crate::actions::automations::{fanout, runs, scans};
 use crate::actions::developer::webhooks;
@@ -55,30 +56,58 @@ impl RetryDueWork {
     }
 }
 
-/// Executes one attempt of an automation run. Retry timing is stored on the run, so a failed
-/// attempt is picked up again by [`RetryDueWork`] rather than by queue-level retries.
+/// Executes one attempt of an automation run. A retryable failure releases the job back onto the
+/// queue after the run's backoff; [`RetryDueWork`] is the backstop if a worker loses the job.
 #[derive(Queueable)]
 pub struct RunAutomation {
     pub run_id: i64,
 }
 
-#[job(name = "automations.run")]
+#[job(
+    name = "automations.run",
+    tries = 5,
+    backoff = [30.seconds(), 2.minutes()]
+)]
 impl RunAutomation {
-    async fn handle(self) -> laravel::Result<()> {
-        runs::execute(self.run_id).await
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        if let Some(delay) = runs::execute(self.run_id).await? {
+            attempt.release(delay.seconds());
+        }
+        Ok(())
     }
 }
 
-/// Makes one signed attempt to deliver a webhook; backoff is stored on the delivery.
+/// Makes one signed attempt to deliver a webhook. A retryable failure releases the job back onto
+/// the queue after the delivery's backoff; [`RetryDueWork`] is the backstop.
 #[derive(Queueable)]
 pub struct DeliverWebhook {
     pub delivery_id: i64,
 }
 
-#[job(name = "developer.deliver_webhook", timeout = 30.seconds())]
+#[job(
+    name = "developer.deliver_webhook",
+    timeout = 30.seconds(),
+    tries = 8,
+    backoff = [1.minutes(), 4.minutes()]
+)]
 impl DeliverWebhook {
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        if let Some(delay) = webhooks::deliver(self.delivery_id).await? {
+            attempt.release(delay.seconds());
+        }
+        Ok(())
+    }
+}
+
+/// Deletes API request logs older than 30 days and expired idempotency records.
+#[derive(Queueable)]
+pub struct PurgeApiLogs;
+
+#[job(name = "developer.purge_api_logs")]
+impl PurgeApiLogs {
     async fn handle(self) -> laravel::Result<()> {
-        webhooks::deliver(self.delivery_id).await
+        crate::actions::developer::api_logs::purge().await?;
+        Ok(())
     }
 }
 
@@ -110,7 +139,7 @@ impl DueDateReminders {
     }
 }
 
-/// Daily scan recording `course.overdue` for active enrolments past their due date.
+/// Daily scan recording one `course.overdue` event per learner, course, and day past the due date.
 #[derive(Queueable)]
 pub struct OverdueScan;
 

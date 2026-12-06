@@ -227,11 +227,21 @@ async fn every_lifecycle_template_renders(_app: Application) -> laravel::Result<
             due_at: Some("2026-12-24".into()),
             score: Some("92%".into()),
             intro: None,
+            days_overdue: Some(2),
+            subject_name: Some("Sam".into()),
+            unsubscribe_url: Some("https://athenemy.test/notifications/unsubscribe/1/enrollment?signature=x".into()),
+            preferences_url: Some("https://athenemy.test/dashboard/notifications/preferences".into()),
         })?;
         assert!(email.subject().contains("Rust 101"), "{template} subject");
         assert!(
             email.html().is_some_and(|html| html.contains("Rust 101")),
             "{template} body"
+        );
+        assert!(
+            email
+                .html()
+                .is_some_and(|html| html.contains("/notifications/unsubscribe/1/enrollment")),
+            "{template} unsubscribe link"
         );
     }
 

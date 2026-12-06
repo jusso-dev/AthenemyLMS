@@ -10,19 +10,20 @@ pub fn document() -> Value {
         .map(|(scope, description)| ((*scope).to_owned(), Value::from(*description)))
         .collect();
 
-    json!({
+    let mut document = json!({
         "openapi": "3.1.0",
         "info": {
             "title": "Athenemy API",
             "version": "1.0.0",
-            "summary": "Organisation-scoped REST API for courses, enrolments, progress, certificates, portal, and webhooks.",
-            "description": "Authenticate with an organisation API key as a Bearer token. Every key belongs to one organisation; resources outside it return 404. Errors use `{ \"error\": { \"code\", \"message\", \"request_id\" } }` and every response carries `X-Request-Id`. Lists use cursor pagination: pass `page_info.next_cursor` back as `cursor`.",
+            "summary": "Organisation-scoped REST API for courses, enrolments, members, assessments, analytics, and webhooks.",
+            "description": "Authenticate with an organisation API key as a Bearer token. Every key belongs to one organisation; resources outside it return 404. Errors use `{ \"error\": { \"code\", \"message\", \"request_id\" } }` and every response carries `X-Request-Id`. Lists use cursor pagination: pass `page_info.next_cursor` back as `cursor`. Send `Idempotency-Key` on any `POST` to make retries safe: the first response is stored for 24 hours and replayed (with `Idempotent-Replayed: true`) for the same key and body; reusing a key with a different body returns `409 idempotency_key_reused`.",
         },
         "servers": [{ "url": base }],
         "security": [{ "bearerAuth": [] }],
         "tags": [
             { "name": "Account" }, { "name": "Courses" }, { "name": "Enrollments" }, { "name": "Progress" },
-            { "name": "Certificates" }, { "name": "Portal" }, { "name": "Webhooks" },
+            { "name": "Certificates" }, { "name": "Portal" }, { "name": "Members" }, { "name": "Assessments" },
+            { "name": "Analytics" }, { "name": "Community" }, { "name": "Webhooks" },
         ],
         "paths": {
             "/me": {
@@ -47,8 +48,9 @@ pub fn document() -> Value {
                     "operationId": "createEnrollment",
                     "summary": "Enrol an organisation member in a course (idempotent)",
                     "security": [{ "bearerAuth": ["enrollments:write"] }],
+                    "parameters": [idempotency_key()],
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EnrollmentInput" } } } },
-                    "responses": { "201": ok_ref("Enrollment"), "200": ok_ref("Enrollment"), "404": error_ref(), "422": error_ref() },
+                    "responses": { "201": ok_ref("Enrollment"), "200": ok_ref("Enrollment"), "404": error_ref(), "409": error_ref(), "422": error_ref() },
                 },
             },
             "/enrollments/{id}": {
@@ -82,8 +84,9 @@ pub fn document() -> Value {
                     "operationId": "createWebhookEndpoint",
                     "summary": "Create an endpoint. The response includes `signing_secret` once.",
                     "security": [{ "bearerAuth": ["webhooks:write"] }],
+                    "parameters": [idempotency_key()],
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookEndpointInput" } } } },
-                    "responses": { "201": ok_ref("WebhookEndpointWithSecret"), "422": error_ref() },
+                    "responses": { "201": ok_ref("WebhookEndpointWithSecret"), "409": error_ref(), "422": error_ref() },
                 },
             },
             "/webhook-endpoints/{id}": {
@@ -130,6 +133,84 @@ pub fn document() -> Value {
         },
         "x-scopes": scopes,
         "x-event-types": EVENT_TYPES,
+    });
+
+    if let (Some(paths), Value::Object(extra)) = (document["paths"].as_object_mut(), organization_paths()) {
+        paths.extend(extra);
+    }
+    document
+}
+
+/// Members, assessments, analytics, and community paths (split out to keep `json!` shallow).
+fn organization_paths() -> Value {
+    json!({
+            "/members": {
+            "get": op("Members", "listMembers", "List organisation members", Some("members:read"),
+                &[limit(), cursor(), query("role", "Filter by role", role_schema())],
+                json!({ "200": list_ref("Member") })),
+        },
+        "/members/{id}": {
+            "patch": {
+                "tags": ["Members"],
+                "operationId": "updateMember",
+                "summary": "Change a member's role (not to or from owner)",
+                "security": [{ "bearerAuth": ["members:write"] }],
+                "parameters": [path_id("id")],
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MemberRoleInput" } } } },
+                "responses": { "200": ok_ref("Member"), "403": error_ref(), "404": error_ref(), "422": error_ref() },
+            },
+            "delete": op("Members", "removeMember", "Remove a member (owners cannot be removed)", Some("members:write"), &[path_id("id")],
+                json!({ "204": { "description": "Removed" }, "404": error_ref() })),
+        },
+        "/invitations": {
+            "get": op("Members", "listInvitations", "List invitations", Some("members:read"), &[limit(), cursor()],
+                json!({ "200": list_ref("Invitation") })),
+            "post": {
+                "tags": ["Members"],
+                "operationId": "createInvitation",
+                "summary": "Invite someone to the organisation by email",
+                "security": [{ "bearerAuth": ["members:write"] }],
+                "parameters": [idempotency_key()],
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvitationInput" } } } },
+                "responses": { "201": ok_ref("Invitation"), "403": error_ref(), "409": error_ref(), "422": error_ref() },
+            },
+        },
+        "/assessments": {
+            "get": op("Assessments", "listAssessments", "List assessments", Some("assessments:read"),
+                &[limit(), cursor(), query("course_id", "Filter by course", int())],
+                json!({ "200": list_ref("Assessment") })),
+        },
+        "/assessments/{id}": {
+            "get": op("Assessments", "getAssessment", "Get an assessment with a grading summary", Some("assessments:read"), &[path_id("id")],
+                json!({ "200": ok_ref("AssessmentDetail"), "404": error_ref() })),
+        },
+        "/assessments/{id}/submissions": {
+            "get": op("Assessments", "listSubmissions", "Submissions and grades for an assessment", Some("assessments:read"),
+                &[path_id("id"), limit(), cursor(), query("user_id", "Filter by learner", int())],
+                json!({ "200": list_ref("Submission"), "404": error_ref() })),
+        },
+        "/analytics/organization": {
+            "get": op("Analytics", "getOrganizationAnalytics", "Organisation-wide learning and revenue summary", Some("analytics:read"), &[],
+                json!({ "200": ok_ref("OrganizationAnalytics") })),
+        },
+        "/analytics/courses/{id}": {
+            "get": op("Analytics", "getCourseAnalytics", "Learning and revenue summary for one course", Some("analytics:read"), &[path_id("id")],
+                json!({ "200": ok_ref("CourseAnalytics"), "404": error_ref() })),
+        },
+        "/cohorts": {
+            "get": op("Community", "listCohorts", "List cohorts", Some("cohorts:read"),
+                &[query("course_id", "Filter by course", int())],
+                json!({ "200": data_list("Cohort") })),
+        },
+        "/live-sessions": {
+            "get": op("Community", "listLiveSessions", "List live sessions", Some("live_sessions:read"),
+                &[query("course_id", "Filter by course", int()), query("upcoming", "Only sessions that have not started", json!({ "type": "boolean" }))],
+                json!({ "200": data_list("LiveSession") })),
+        },
+        "/categories": {
+            "get": op("Courses", "listCategories", "Course categories (organisation and platform-wide)", Some("courses:read"), &[],
+                json!({ "200": data_list("Category") })),
+        },
     })
 }
 
@@ -211,6 +292,68 @@ fn schemas() -> Value {
             "event_types": { "type": "array", "items": { "type": "string", "enum": EVENT_TYPES } },
             "active": { "type": "boolean" },
         } },
+        "Member": { "type": "object", "properties": {
+            "id": int(), "role": role_schema(), "custom_role_id": { "type": ["integer", "null"] },
+            "joined_at": timestamp, "user": user_ref,
+        } },
+        "MemberRoleInput": { "type": "object", "required": ["role"], "properties": {
+            "role": { "type": "string", "enum": ["admin", "instructor", "member"] },
+        } },
+        "Invitation": { "type": "object", "properties": {
+            "id": int(), "email": string(), "role": role_schema(),
+            "status": { "type": "string", "enum": ["pending", "accepted", "revoked", "expired"] },
+            "expires_at": timestamp, "accepted_at": timestamp, "created_at": timestamp,
+        } },
+        "InvitationInput": { "type": "object", "required": ["email"], "properties": {
+            "email": { "type": "string", "format": "email" },
+            "role": { "type": "string", "enum": ["admin", "instructor", "member"], "default": "member" },
+        } },
+        "Assessment": { "type": "object", "properties": {
+            "id": int(), "course_id": int(), "title": string(),
+            "type": { "type": "string", "enum": ["quiz", "assignment", "survey"] },
+            "passing_score": int(), "required_for_completion": { "type": "boolean" },
+            "max_attempts": { "type": ["integer", "null"] }, "time_limit_minutes": { "type": ["integer", "null"] },
+            "opens_at": timestamp, "closes_at": timestamp,
+        } },
+        "AssessmentDetail": { "allOf": [{ "$ref": "#/components/schemas/Assessment" }, { "type": "object", "properties": {
+            "summary": { "type": "object", "properties": {
+                "submissions": int(), "passed": int(), "awaiting_grading": int(), "average_score": { "type": "number" },
+            } },
+        } }] },
+        "Submission": { "type": "object", "properties": {
+            "id": int(), "assessment_id": int(), "user": user_ref, "attempt_number": int(),
+            "status": { "type": "string", "enum": ["submitted", "graded", "returned"] },
+            "score": int(), "passed": { "type": "boolean" }, "feedback": { "type": ["string", "null"] },
+            "graded_at": timestamp, "submitted_at": timestamp,
+        } },
+        "AnalyticsTotals": { "type": "object", "properties": {
+            "learners": int(), "active_7d": int(), "active_30d": int(), "enrollments": int(), "completions": int(),
+            "completion_rate": { "type": "number" }, "avg_progress": { "type": "number" },
+        } },
+        "Revenue": { "type": "object", "properties": { "course_id": int(), "currency": string(), "net_cents": int() } },
+        "OrganizationAnalytics": { "type": "object", "properties": {
+            "organization_id": int(), "members": int(), "courses": int(),
+            "totals": { "$ref": "#/components/schemas/AnalyticsTotals" },
+            "revenue": { "type": "array", "items": { "$ref": "#/components/schemas/Revenue" } },
+        } },
+        "CourseAnalytics": { "type": "object", "properties": {
+            "course_id": int(), "title": string(),
+            "totals": { "$ref": "#/components/schemas/AnalyticsTotals" },
+            "metrics": { "type": ["object", "null"] },
+            "revenue": { "type": "array", "items": { "$ref": "#/components/schemas/Revenue" } },
+        } },
+        "Cohort": { "type": "object", "properties": {
+            "id": int(), "course_id": int(), "name": string(), "status": string(),
+            "capacity": { "type": ["integer", "null"] }, "starts_at": timestamp, "ends_at": timestamp, "members": int(),
+        } },
+        "LiveSession": { "type": "object", "properties": {
+            "id": int(), "course_id": int(), "cohort_id": { "type": ["integer", "null"] }, "title": string(),
+            "starts_at": { "type": "string", "format": "date-time" }, "duration_minutes": int(), "status": string(),
+        } },
+        "Category": { "type": "object", "properties": {
+            "id": int(), "parent_id": { "type": ["integer", "null"] }, "name": string(), "slug": string(),
+            "description": { "type": ["string", "null"] }, "position": int(), "global": { "type": "boolean" },
+        } },
         "WebhookEvent": { "type": "object", "properties": {
             "id": string(), "type": { "type": "string", "enum": EVENT_TYPES }, "api_version": string(),
             "created_at": string(), "organization_id": int(), "data": { "type": "object" },
@@ -236,6 +379,20 @@ fn op(tag: &str, id: &str, summary: &str, scope: Option<&str>, parameters: &[Val
         "parameters": parameters,
         "responses": responses,
     })
+}
+
+fn idempotency_key() -> Value {
+    json!({ "name": "Idempotency-Key", "in": "header", "description": "Makes retries safe for 24 hours; reuse with a different body returns 409.", "schema": { "type": "string", "maxLength": 255 } })
+}
+
+fn role_schema() -> Value {
+    json!({ "type": "string", "enum": ["owner", "admin", "instructor", "member"] })
+}
+
+fn data_list(schema: &str) -> Value {
+    json!({ "description": "OK", "content": { "application/json": { "schema": {
+        "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": format!("#/components/schemas/{schema}") } } },
+    } } } })
 }
 
 fn ok_ref(schema: &str) -> Value {

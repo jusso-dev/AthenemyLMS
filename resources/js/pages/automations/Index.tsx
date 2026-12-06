@@ -1,12 +1,12 @@
-import { Form, router } from '@inertiajs/react';
-import { Workflow } from 'lucide-react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { FlaskConical, Sparkles, Workflow } from 'lucide-react';
 
 import { eventLabel, RuleForm, type RuleOptions, type RuleRow } from '@/components/automations/rule-form';
 import { OrganizationSwitcher, StatusBadge, type ManagedOrganization } from '@/components/developer/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label, Select } from '@/components/ui/form';
+import { LogFilters, Pager, type PageMeta } from '@/components/automations/log-controls';
 import { EmptyState, PageHeader, Table, Td, Th } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/lib/utils';
@@ -39,35 +39,99 @@ interface NotificationRow {
     created_at: string;
 }
 
+interface Preset {
+    key: string;
+    name: string;
+    description: string;
+    event_type: string;
+    action_type: string;
+}
+
+interface RecipeTest {
+    rule_id: number;
+    enabled: boolean;
+    event: { type: string; payload: Record<string, unknown>; course_id: number | null };
+    preview: {
+        channel?: string;
+        recipient?: string;
+        subject?: string;
+        title?: string;
+        text?: string | null;
+        url?: string;
+        would?: string;
+        error?: string;
+        payload?: unknown;
+    };
+}
+
 interface Props {
     organization: ManagedOrganization;
     organizations: ManagedOrganization[];
     rules: RuleRow[];
     runs: RunRow[];
+    runs_pagination: PageMeta;
     notifications: NotificationRow[];
-    filters: { status: string | null; rule: number | null };
+    filters: { status: string | null; rule: number | null; from: string | null; to: string | null };
     options: RuleOptions;
+    presets: Preset[];
 }
 
 const statuses = ['pending', 'running', 'retrying', 'succeeded', 'skipped', 'failed'];
+
+function RecipeTestResult({ result }: { result: RecipeTest }) {
+    const preview = result.preview;
+    return (
+        <div
+            role="status"
+            aria-label="Recipe test result"
+            className="mt-3 space-y-2 rounded-md border border-dashed bg-muted/40 p-3 text-sm"
+        >
+            <div className="font-medium">
+                Dry run for <code>{result.event.type}</code> — nothing was sent or saved.
+            </div>
+            {preview.error ? <p className="text-destructive">{preview.error}</p> : null}
+            {preview.subject ? (
+                <p>
+                    Email to <strong>{preview.recipient}</strong>: “{preview.subject}”
+                </p>
+            ) : null}
+            {preview.title ? (
+                <p>
+                    In-app to <strong>{preview.recipient}</strong>: “{preview.title}”
+                </p>
+            ) : null}
+            {preview.would ? <p>Would {preview.would}.</p> : null}
+            {preview.text ? (
+                <pre className="max-h-48 overflow-auto rounded bg-card p-2 text-xs whitespace-pre-wrap">
+                    {preview.text}
+                </pre>
+            ) : null}
+            <details>
+                <summary className="cursor-pointer text-xs text-primary">Sample event payload</summary>
+                <pre className="mt-1 max-h-48 overflow-auto rounded bg-card p-2 text-xs">
+                    {JSON.stringify(result.event.payload, null, 2)}
+                </pre>
+            </details>
+        </div>
+    );
+}
 
 export default function AutomationsIndex({
     organization,
     organizations,
     rules,
     runs,
+    runs_pagination,
     notifications,
     filters,
     options,
+    presets,
 }: Props) {
     const actionLabel = (value: string | null) =>
         options.actions.find((item) => item.value === value)?.label ?? value ?? '—';
-    const filter = (changes: Record<string, string | number | null>) =>
-        router.get(
-            '/dashboard/automations',
-            { organization: organization.id, status: filters.status, rule: filters.rule, ...changes },
-            { preserveScroll: true, preserveState: true },
-        );
+    const flash = usePage().flash as { recipe_test?: RecipeTest } | undefined;
+    const recipeTest = flash?.recipe_test && typeof flash.recipe_test === 'object' ? flash.recipe_test : null;
+    const installed = new Set(rules.map((rule) => (rule.config as { preset?: string }).preset).filter(Boolean));
 
     return (
         <AppLayout title="Automations">
@@ -86,6 +150,40 @@ export default function AutomationsIndex({
 
             <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
                 <div className="min-w-0 space-y-8">
+                    <section aria-labelledby="presets-heading" className="space-y-3">
+                        <h2 id="presets-heading" className="flex items-center gap-2 text-lg font-semibold">
+                            <Sparkles className="h-4 w-4 text-gold" aria-hidden="true" /> Built-in recipes
+                        </h2>
+                        <ul className="grid gap-3 sm:grid-cols-2">
+                            {presets.map((preset) => (
+                                <li key={preset.key} className="rounded-lg border bg-card p-4">
+                                    <div className="font-medium">{preset.name}</div>
+                                    <p className="mt-1 text-sm text-muted-foreground">{preset.description}</p>
+                                    <Form
+                                        action={`/dashboard/automations/organizations/${organization.id}/presets`}
+                                        method="post"
+                                        className="mt-3"
+                                    >
+                                        {({ processing }) => (
+                                            <>
+                                                <input type="hidden" name="preset" value={preset.key} />
+                                                <Button
+                                                    type="submit"
+                                                    size="sm"
+                                                    variant={installed.has(preset.key) ? 'outline' : 'default'}
+                                                    disabled={processing}
+                                                    aria-label={`Add recipe: ${preset.name}`}
+                                                >
+                                                    {installed.has(preset.key) ? 'Add another' : 'Add recipe'}
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+
                     <section aria-labelledby="rules-heading" className="space-y-3">
                         <h2 id="rules-heading" className="text-lg font-semibold">
                             Recipes
@@ -99,7 +197,7 @@ export default function AutomationsIndex({
                         ) : (
                             <ul className="space-y-3">
                                 {rules.map((rule) => (
-                                    <li key={rule.id}>
+                                    <li key={rule.id} id={`rule-${rule.id}`}>
                                         <Card>
                                             <CardContent className="space-y-3 pt-5">
                                                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -122,6 +220,26 @@ export default function AutomationsIndex({
                                                         </div>
                                                     </div>
                                                     <div className="flex gap-2">
+                                                        <Form
+                                                            action={`/dashboard/automations/rules/${rule.id}/test`}
+                                                            method="post"
+                                                        >
+                                                            {({ processing }) => (
+                                                                <Button
+                                                                    type="submit"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    disabled={processing}
+                                                                    aria-label={`Test recipe ${rule.name}`}
+                                                                >
+                                                                    <FlaskConical
+                                                                        className="h-3.5 w-3.5"
+                                                                        aria-hidden="true"
+                                                                    />
+                                                                    Test
+                                                                </Button>
+                                                            )}
+                                                        </Form>
                                                         <Form
                                                             action={`/dashboard/automations/rules/${rule.id}/toggle`}
                                                             method="post"
@@ -159,6 +277,9 @@ export default function AutomationsIndex({
                                                         </Form>
                                                     </div>
                                                 </div>
+                                                {recipeTest?.rule_id === rule.id ? (
+                                                    <RecipeTestResult result={recipeTest} />
+                                                ) : null}
                                                 <details>
                                                     <summary className="cursor-pointer text-sm text-primary">
                                                         Edit recipe
@@ -186,39 +307,30 @@ export default function AutomationsIndex({
                             <h2 id="runs-heading" className="text-lg font-semibold">
                                 Runs
                             </h2>
-                            <div className="flex flex-wrap gap-3">
-                                <div className="grid gap-1">
-                                    <Label htmlFor="run-status">Status</Label>
-                                    <Select
-                                        id="run-status"
-                                        value={filters.status ?? ''}
-                                        onChange={(event) => filter({ status: event.target.value || null })}
-                                    >
-                                        <option value="">All statuses</option>
-                                        {statuses.map((status) => (
-                                            <option key={status} value={status}>
-                                                {status}
-                                            </option>
-                                        ))}
-                                    </Select>
-                                </div>
-                                <div className="grid gap-1">
-                                    <Label htmlFor="run-rule">Recipe</Label>
-                                    <Select
-                                        id="run-rule"
-                                        value={filters.rule ?? ''}
-                                        onChange={(event) => filter({ rule: event.target.value || null })}
-                                    >
-                                        <option value="">All recipes</option>
-                                        {rules.map((rule) => (
-                                            <option key={rule.id} value={rule.id}>
-                                                {rule.name}
-                                            </option>
-                                        ))}
-                                    </Select>
-                                </div>
-                            </div>
+                            <Link
+                                href={`/dashboard/automations/runs?organization=${organization.id}`}
+                                className="text-sm text-primary underline-offset-4 hover:underline"
+                            >
+                                Full run history
+                            </Link>
                         </div>
+                        <LogFilters
+                            path="/dashboard/automations"
+                            base={{ organization: organization.id }}
+                            filters={filters}
+                            selects={[
+                                {
+                                    name: 'status',
+                                    label: 'Status',
+                                    options: statuses.map((status) => ({ value: status, label: status })),
+                                },
+                                {
+                                    name: 'rule',
+                                    label: 'Recipe',
+                                    options: rules.map((rule) => ({ value: String(rule.id), label: rule.name })),
+                                },
+                            ]}
+                        />
                         {runs.length === 0 ? (
                             <p className="text-sm text-muted-foreground">No runs match.</p>
                         ) : (
@@ -238,7 +350,12 @@ export default function AutomationsIndex({
                                     {runs.map((run) => (
                                         <tr key={run.id}>
                                             <Td>
-                                                <div className="font-medium">{run.rule_name ?? 'Deleted recipe'}</div>
+                                                <Link
+                                                    href={`/dashboard/automations/runs/${run.id}`}
+                                                    className="font-medium text-primary underline-offset-4 hover:underline"
+                                                >
+                                                    {run.rule_name ?? 'Deleted recipe'}
+                                                </Link>
                                                 <div className="text-xs text-muted-foreground">
                                                     #{run.id} · {run.event_type ? eventLabel(run.event_type) : '—'} →{' '}
                                                     {actionLabel(run.action_type)}
@@ -297,12 +414,26 @@ export default function AutomationsIndex({
                                 </tbody>
                             </Table>
                         )}
+                        <Pager
+                            path="/dashboard/automations"
+                            query={{ organization: organization.id, ...filters }}
+                            meta={runs_pagination}
+                            label="Runs pages"
+                        />
                     </section>
 
                     <section aria-labelledby="log-heading" className="space-y-3">
-                        <h2 id="log-heading" className="text-lg font-semibold">
-                            Notification log
-                        </h2>
+                        <div className="flex flex-wrap items-end justify-between gap-3">
+                            <h2 id="log-heading" className="text-lg font-semibold">
+                                Notification log
+                            </h2>
+                            <Link
+                                href={`/dashboard/automations/notifications?organization=${organization.id}`}
+                                className="text-sm text-primary underline-offset-4 hover:underline"
+                            >
+                                Full notification log
+                            </Link>
+                        </div>
                         {notifications.length === 0 ? (
                             <p className="text-sm text-muted-foreground">No notifications sent yet.</p>
                         ) : (

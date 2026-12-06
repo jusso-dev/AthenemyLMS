@@ -9,13 +9,14 @@ use crate::actions::developer::webhooks::{self, EndpointInput};
 use crate::jobs::automations::DeliverWebhook;
 use crate::models::{User, WebhookDelivery, WebhookDeliveryAttempt, WebhookEndpoint};
 use crate::support::developer::{EVENT_TYPES, is_event_type, organizations, webhook_url};
+use crate::support::filters::DateRange;
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct StoreEndpoint {
     #[validate(required, min_value(1))]
     organization_id: i64,
-    #[validate(required, url("https"), max_length(2048))]
+    #[validate(required, url("https", "http"), max_length(2048))]
     url: String,
     #[validate(max_length(255))]
     description: Option<String>,
@@ -27,7 +28,7 @@ pub struct StoreEndpoint {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateEndpoint {
-    #[validate(required, url("https"), max_length(2048))]
+    #[validate(required, url("https", "http"), max_length(2048))]
     url: String,
     #[validate(max_length(255))]
     description: Option<String>,
@@ -97,13 +98,47 @@ struct AttemptRow {
     created_at: Timestamp,
 }
 
-pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<i64>) -> laravel::Result<Page> {
-    let endpoint = owned(&user, id).await?;
+#[laravel::query]
+pub struct DeliveryFilters {
+    status: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    #[default = 1]
+    #[validate(min_value(1))]
+    page: u32,
+}
 
-    let rows = WebhookDelivery::query()
-        .filter(WebhookDelivery::webhook_endpoint_id.eq(endpoint.id))
+const DELIVERY_STATUSES: &[&str] = &["pending", "sending", "retrying", "delivered", "failed", "skipped"];
+const PER_PAGE: u64 = 25;
+
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<i64>,
+    laravel::http::Query(filters): laravel::http::Query<DeliveryFilters>,
+) -> laravel::Result<Page> {
+    let endpoint = owned(&user, id).await?;
+    let status = filters
+        .status
+        .clone()
+        .filter(|status| DELIVERY_STATUSES.contains(&status.as_str()));
+    let range = DateRange::parse(filters.from.as_deref(), filters.to.as_deref());
+
+    let mut query = WebhookDelivery::query().filter(WebhookDelivery::webhook_endpoint_id.eq(endpoint.id));
+    if let Some(status) = &status {
+        query = query.filter(WebhookDelivery::status.eq(status.as_str()));
+    }
+    if let Some(from) = range.from {
+        query = query.filter(WebhookDelivery::created_at.ge(from));
+    }
+    if let Some(to) = range.to {
+        query = query.filter(WebhookDelivery::created_at.lt(to));
+    }
+    let total = query.clone().count().await?;
+    let page = u64::from(filters.page.max(1));
+    let rows = query
         .order_by(WebhookDelivery::id.desc())
-        .limit(50)
+        .offset((page - 1) * PER_PAGE)
+        .limit(PER_PAGE)
         .get()
         .await?;
     let ids: Vec<i64> = rows.iter().map(|delivery| delivery.id).collect();
@@ -156,6 +191,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, Params(id): Params<i
                 "last_delivery_at": endpoint.last_delivery_at,
             }),
             deliveries,
+            pagination => json!({ "page": page, "per_page": PER_PAGE, "total": total, "last_page": total.div_ceil(PER_PAGE).max(1) }),
+            filters => json!({ "status": status, "from": range.from_input, "to": range.to_input }),
+            statuses => DELIVERY_STATUSES,
             event_types => EVENT_TYPES,
             max_attempts => webhooks::MAX_ATTEMPTS,
         },
@@ -226,7 +264,7 @@ async fn owned(user: &User, id: i64) -> laravel::Result<WebhookEndpoint> {
 }
 
 fn check(url: &str, event_types: &[String]) -> laravel::Result<()> {
-    if let Err(message) = webhook_url::validate(url) {
+    if let Err(message) = webhook_url::validate_configured(url) {
         laravel::validation::invalid!(url => message);
     }
     if event_types.iter().any(|event_type| !is_event_type(event_type)) {

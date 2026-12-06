@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::developer::api;
+use crate::http::handlers::developer::{api, api_resources as resources};
 use crate::support::developer::api::authenticate;
 
 pub fn routes(route: &mut Router) {
@@ -25,6 +25,23 @@ pub fn routes(route: &mut Router) {
         route.get("/certificates/{number}/verify", api::certificates_verify);
 
         route.get("/portal", api::portal_show);
+
+        route.get("/members", resources::members_index);
+        route.patch("/members/{member}", resources::members_update);
+        route.delete("/members/{member}", resources::members_destroy);
+        route.get("/invitations", resources::invitations_index);
+        route.post("/invitations", resources::invitations_store);
+
+        route.get("/assessments", resources::assessments_index);
+        route.get("/assessments/{assessment}", resources::assessments_show);
+        route.get("/assessments/{assessment}/submissions", resources::submissions_index);
+
+        route.get("/analytics/organization", resources::analytics_organization);
+        route.get("/analytics/courses/{course}", resources::analytics_course);
+
+        route.get("/cohorts", resources::cohorts_index);
+        route.get("/live-sessions", resources::live_sessions_index);
+        route.get("/categories", resources::categories_index);
 
         route.get("/webhook-endpoints", api::webhooks_index);
         route.post("/webhook-endpoints", api::webhooks_store);

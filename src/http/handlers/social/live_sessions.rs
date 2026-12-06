@@ -64,6 +64,7 @@ pub async fn store(
     if session.recording_url.is_some() {
         community::notify_recording(&course, &session).await?;
     }
+    crate::actions::lifecycle::live_session_scheduled(&session, &course).await?;
 
     inertia::flash("toast", "Live session scheduled.")?;
 

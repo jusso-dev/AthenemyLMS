@@ -29,7 +29,7 @@ pub async fn create_endpoint(
     organization_id: i64,
     input: EndpointInput<'_>,
 ) -> laravel::Result<(WebhookEndpoint, String)> {
-    webhook_url::validate(input.url).map_err(|message| laravel::abort_with(422, message))?;
+    webhook_url::validate_configured(input.url).map_err(|message| laravel::abort_with(422, message))?;
 
     let secret = generate_signing_secret();
     let event_types = known_event_types(input.event_types);
@@ -65,7 +65,7 @@ pub async fn update_endpoint(
     input: EndpointInput<'_>,
     active: bool,
 ) -> laravel::Result<()> {
-    webhook_url::validate(input.url).map_err(|message| laravel::abort_with(422, message))?;
+    webhook_url::validate_configured(input.url).map_err(|message| laravel::abort_with(422, message))?;
     let event_types = known_event_types(input.event_types);
 
     update!(endpoint {
@@ -192,10 +192,11 @@ pub fn retry_delay(attempt: i32) -> i64 {
     (60_i64 * 4_i64.pow(exponent)).min(6 * 60 * 60)
 }
 
-/// Makes one signed delivery attempt and records its outcome and next retry.
-pub async fn deliver(delivery_id: i64) -> laravel::Result<()> {
+/// Makes one signed delivery attempt and records its outcome. Returns the delay before the next
+/// attempt when the delivery should be retried, so the queue job can release itself.
+pub async fn deliver(delivery_id: i64) -> laravel::Result<Option<i64>> {
     let Some(attempts) = claim(delivery_id).await? else {
-        return Ok(());
+        return Ok(None);
     };
 
     let mut delivery = WebhookDelivery::find_or_fail(delivery_id).await?;
@@ -208,7 +209,7 @@ pub async fn deliver(delivery_id: i64) -> laravel::Result<()> {
             next_retry_at: None::<laravel::time::Timestamp>,
         })
         .await?;
-        return Ok(());
+        return Ok(None);
     }
 
     let body = serde_json::to_string(&delivery.payload)?;
@@ -254,7 +255,8 @@ pub async fn deliver(delivery_id: i64) -> laravel::Result<()> {
         (Some(_), true) => "retrying",
         (Some(_), false) => "failed",
     };
-    let next_retry_at = retry.then(|| (laravel::now() + retry_delay(attempts).seconds()).timestamp());
+    let delay = retry.then(|| retry_delay(attempts));
+    let next_retry_at = delay.map(|delay| (laravel::now() + delay.seconds()).timestamp());
     let delivered_at = error.is_none().then(|| laravel::now().timestamp());
 
     update!(delivery {
@@ -275,7 +277,7 @@ pub async fn deliver(delivery_id: i64) -> laravel::Result<()> {
             .await?;
     }
 
-    Ok(())
+    Ok(delay)
 }
 
 enum Failure {
@@ -289,11 +291,12 @@ async fn send(
     body: &str,
     signed_at: i64,
 ) -> Result<i32, Failure> {
-    webhook_url::validate(&endpoint.url).map_err(Failure::Rejected)?;
+    webhook_url::validate_configured(&endpoint.url).map_err(Failure::Rejected)?;
     if body.len() > 256_000 {
         return Err(Failure::Rejected("Payload exceeds the 256 KB delivery limit."));
     }
 
+    let allowed_hosts = webhook_url::allowed_hosts();
     let response = client::post(&endpoint.url)
         .header(
             "athenemy-signature",
@@ -303,10 +306,13 @@ async fn send(
         .header("athenemy-delivery", delivery.id.to_string())
         .header("user-agent", "Athenemy-Webhooks/1")
         .timeout(15.seconds())
-        .configure_transport(|transport| {
+        .configure_transport(move |transport| {
             transport
+                .no_proxy()
                 .redirect(reqwest::redirect::Policy::none())
-                .dns_resolver(PublicOnlyResolver)
+                .dns_resolver(PublicOnlyResolver {
+                    allowed_hosts: allowed_hosts.clone(),
+                })
         })
         .body(body.to_owned(), "application/json")
         .await
