@@ -21,6 +21,8 @@ pub struct TemplateQuestion {
     pub prompt: String,
     pub options: Vec<String>,
     pub correct_index: usize,
+    #[serde(default)]
+    pub explanation: Option<String>,
 }
 
 pub struct Adoption {
@@ -167,6 +169,7 @@ async fn create_knowledge_check(
             prompt: &question.prompt,
             options: json!(question.options),
             correct_answers: json!([question.correct_index]),
+            explanation: question.explanation.as_deref(),
             points: 1,
             position: position as i32,
         })
