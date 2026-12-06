@@ -2,6 +2,7 @@ use laravel::model::{create, update};
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::json;
 
+use crate::actions::confirmations;
 use crate::actions::events::{self, NewEvent};
 use crate::models::{Course, Enrollment, EnrollmentStatus, User};
 
@@ -40,10 +41,13 @@ pub async fn enroll(user: &User, course: &Course, method: &str) -> laravel::Resu
             "user": { "id": user.id, "name": user.name, "email": user.email },
             "course": { "id": course.id, "title": course.title, "slug": course.slug },
             "method": method,
+            "required": course.required_for_members,
+            "due_at": due_at,
         }),
         idempotency_key: Some(format!("enrollment.created:{}", enrollment.id)),
     })
     .await?;
+    confirmations::send_for_enrollment(user, course, &enrollment).await?;
 
     Ok(enrollment)
 }

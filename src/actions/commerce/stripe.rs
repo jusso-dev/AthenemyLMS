@@ -107,6 +107,20 @@ pub struct NewCheckoutSession<'a> {
     pub name: &'a str,
     pub description: Option<&'a str>,
     pub unit_amount: i32,
+    pub add_on: Option<(&'a str, i32)>,
+    pub currency: &'a str,
+    pub success_url: String,
+    pub cancel_url: String,
+}
+
+pub struct NewSubscriptionSession<'a> {
+    pub customer: &'a str,
+    pub subscription_id: i64,
+    pub user_id: i64,
+    pub plan_id: i64,
+    pub name: &'a str,
+    pub unit_amount: i32,
+    pub interval: &'a str,
     pub currency: &'a str,
     pub success_url: String,
     pub cancel_url: String,
@@ -159,10 +173,63 @@ pub async fn create_checkout_session(
             description.to_owned(),
         ));
     }
+    if let Some((name, amount)) = session.add_on {
+        form.extend([
+            ("line_items[1][quantity]", "1".to_owned()),
+            ("line_items[1][price_data][currency]", session.currency.to_owned()),
+            ("line_items[1][price_data][unit_amount]", amount.to_string()),
+            ("line_items[1][price_data][product_data][name]", name.to_owned()),
+        ]);
+    }
 
     let created: Created = api(stripe)?
         .post("/v1/checkout/sessions")
         .header("idempotency-key", format!("checkout-{}", session.payment_id))
+        .form(form)
+        .await?
+        .json()?;
+
+    let url = created
+        .url
+        .ok_or_else(|| laravel::Error::msg("Stripe returned a checkout session without a URL"))?;
+
+    Ok(CheckoutSession { id: created.id, url })
+}
+
+pub async fn create_subscription_session(
+    stripe: &Stripe,
+    session: NewSubscriptionSession<'_>,
+) -> laravel::Result<CheckoutSession> {
+    let subscription_id = session.subscription_id.to_string();
+    let form = vec![
+        ("mode", "subscription".to_owned()),
+        ("customer", session.customer.to_owned()),
+        ("client_reference_id", subscription_id.clone()),
+        ("success_url", session.success_url),
+        ("cancel_url", session.cancel_url),
+        ("metadata[subscription_id]", subscription_id.clone()),
+        ("metadata[user_id]", session.user_id.to_string()),
+        ("metadata[plan_id]", session.plan_id.to_string()),
+        ("subscription_data[metadata][subscription_id]", subscription_id),
+        ("line_items[0][quantity]", "1".to_owned()),
+        ("line_items[0][price_data][currency]", session.currency.to_owned()),
+        (
+            "line_items[0][price_data][unit_amount]",
+            session.unit_amount.to_string(),
+        ),
+        (
+            "line_items[0][price_data][recurring][interval]",
+            session.interval.to_owned(),
+        ),
+        ("line_items[0][price_data][product_data][name]", session.name.to_owned()),
+    ];
+
+    let created: Created = api(stripe)?
+        .post("/v1/checkout/sessions")
+        .header(
+            "idempotency-key",
+            format!("subscription-checkout-{}", session.subscription_id),
+        )
         .form(form)
         .await?
         .json()?;

@@ -4,7 +4,7 @@ use laravel::validation::invalid;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::actions::authoring::{self, lifecycle};
+use crate::actions::authoring::{self, lifecycle, targeting};
 use crate::models::{
     Assessment, AssessmentQuestion, Course, CourseSection, CourseStatus, CourseTemplate, Lesson, QuestionType, User,
 };
@@ -26,7 +26,10 @@ pub struct TemplateQuestion {
 pub struct Adoption {
     pub organization_id: Option<i64>,
     pub required: bool,
+    pub auto_enroll_members: bool,
     pub auto_enroll_future_members: bool,
+    pub target: targeting::Target,
+    pub due_days: Option<i32>,
 }
 
 /// Creates an editable draft copy of a library template, with its lessons and knowledge check.
@@ -43,13 +46,10 @@ pub async fn adopt(template: &CourseTemplate, instructor: &User, adoption: Adopt
         }
     }
 
-    let lessons: Vec<TemplateLesson> = serde_json::from_value(template.lessons.clone()).unwrap_or_default();
-    let questions: Vec<TemplateQuestion> = template
-        .assessment
-        .clone()
-        .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_default();
+    let lessons = template_lessons(template);
+    let questions = template_questions(template);
     let slug = authoring::unique_course_slug(&template.slug).await?;
+    let in_organization = adoption.organization_id.is_some();
 
     let course = db::transaction(async |_| {
         let course = create!(Course {
@@ -67,33 +67,24 @@ pub async fn adopt(template: &CourseTemplate, instructor: &User, adoption: Adopt
             source_template_id: &template.id,
             source_template_version: template.version,
             template_category: &template.category,
-            required_for_members: adoption.required && adoption.organization_id.is_some(),
-            auto_enroll_future_members: adoption.auto_enroll_future_members && adoption.organization_id.is_some(),
+            required_for_members: adoption.required && in_organization,
+            auto_enroll_members: adoption.auto_enroll_members && in_organization,
+            auto_enroll_future_members: adoption.auto_enroll_future_members && in_organization,
+            required_due_days: adoption.due_days.filter(|_| in_organization),
+            target_roles: adoption.target.roles_json(),
+            target_cohort_ids: adoption.target.cohorts_json(),
         })
         .await?;
 
-        let section = create!(CourseSection { course_id: course.id, title: &template.title }).await?;
-
-        for (position, lesson) in lessons.iter().enumerate() {
-            create!(Lesson {
-                section_id: section.id,
-                title: &lesson.title,
-                slug: authoring::slugify(&lesson.title, &format!("lesson-{}", position + 1)),
-                content: &lesson.content,
-                duration_minutes: lesson.minutes,
-                preview: position == 0,
-                position: position as i32,
-            })
-            .await?;
-        }
-
-        if !questions.is_empty() {
-            create_knowledge_check(&course, template, &questions, adoption.required).await?;
-        }
+        copy_content(&course, template, &lessons, &questions, adoption.required).await?;
 
         Ok(course)
     })
     .await?;
+
+    if course.auto_enroll_members || course.required_for_members {
+        targeting::enroll_members(&course).await?;
+    }
 
     lifecycle::record(
         &course,
@@ -106,6 +97,52 @@ pub async fn adopt(template: &CourseTemplate, instructor: &User, adoption: Adopt
     .await?;
 
     Ok(course)
+}
+
+/// Copies the template's lessons (as one section) and its knowledge check into the course.
+pub async fn copy_content(
+    course: &Course,
+    template: &CourseTemplate,
+    lessons: &[TemplateLesson],
+    questions: &[TemplateQuestion],
+    required: bool,
+) -> laravel::Result<()> {
+    let section = create!(CourseSection {
+        course_id: course.id,
+        title: &template.title
+    })
+    .await?;
+
+    for (position, lesson) in lessons.iter().enumerate() {
+        create!(Lesson {
+            section_id: section.id,
+            title: &lesson.title,
+            slug: authoring::slugify(&lesson.title, &format!("lesson-{}", position + 1)),
+            content: &lesson.content,
+            duration_minutes: lesson.minutes,
+            preview: position == 0,
+            position: position as i32,
+        })
+        .await?;
+    }
+
+    if !questions.is_empty() {
+        create_knowledge_check(course, template, questions, required).await?;
+    }
+
+    Ok(())
+}
+
+pub fn template_lessons(template: &CourseTemplate) -> Vec<TemplateLesson> {
+    serde_json::from_value(template.lessons.clone()).unwrap_or_default()
+}
+
+pub fn template_questions(template: &CourseTemplate) -> Vec<TemplateQuestion> {
+    template
+        .assessment
+        .clone()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default()
 }
 
 async fn create_knowledge_check(

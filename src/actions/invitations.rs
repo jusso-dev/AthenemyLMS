@@ -1,9 +1,10 @@
 use laravel::model::{create, update};
 use serde_json::json;
 
+use crate::actions::authoring::targeting;
 use crate::actions::events::{self, NewEvent};
 use crate::actions::{audit, enrollments};
-use crate::models::{Course, InvitationStatus, OrganizationInvitation, OrganizationMembership, User};
+use crate::models::{Course, InvitationStatus, OrganizationInvitation, OrganizationMembership, OrganizationRole, User};
 
 /// Accepts every pending, unexpired invitation addressed to the user's email.
 pub async fn accept_pending_for(user: &User) -> laravel::Result<()> {
@@ -42,7 +43,7 @@ pub async fn accept(mut invitation: OrganizationInvitation, user: &User) -> lara
         accepted_at: laravel::now()
     })
     .await?;
-    auto_enroll(organization_id, user).await?;
+    auto_enroll(organization_id, user, membership.role).await?;
 
     if joined {
         record_joined(&membership, user).await?;
@@ -78,7 +79,8 @@ async fn record_joined(membership: &OrganizationMembership, user: &User) -> lara
     Ok(())
 }
 
-pub async fn auto_enroll(organization_id: i64, user: &User) -> laravel::Result<()> {
+/// Enrols a new member into the organisation's auto-enrol and required courses that target them.
+pub async fn auto_enroll(organization_id: i64, user: &User, role: OrganizationRole) -> laravel::Result<()> {
     let courses = Course::query()
         .filter(Course::organization_id.eq(organization_id))
         .filter(Course::auto_enroll_future_members.eq(true) | Course::required_for_members.eq(true))
@@ -86,7 +88,9 @@ pub async fn auto_enroll(organization_id: i64, user: &User) -> laravel::Result<(
         .await?;
 
     for course in courses {
-        enrollments::enroll(user, &course, "organization").await?;
+        if targeting::applies_to(&course, role, user.id).await? {
+            enrollments::enroll(user, &course, "organization").await?;
+        }
     }
 
     Ok(())

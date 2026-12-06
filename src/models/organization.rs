@@ -67,6 +67,8 @@ pub struct Organization {
     pub name: String,
     pub slug: String,
     pub support_email: Option<String>,
+    #[default]
+    pub enrollment_emails_enabled: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

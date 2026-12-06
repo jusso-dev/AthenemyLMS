@@ -43,6 +43,8 @@ const eventLabels: Record<string, string> = {
     'member.joined': 'Member joins organisation',
     'learner.inactive': 'Learner inactive (daily scan)',
     'enrollment.due_soon': 'Enrolment due soon (daily scan)',
+    'course.overdue': 'Required course overdue (daily scan)',
+    'subscription.payment_failed': 'Subscription payment failed',
 };
 
 export function eventLabel(event: string) {

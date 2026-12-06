@@ -160,3 +160,56 @@ async fn record(
     })
     .await
 }
+
+#[derive(db::FromRow)]
+struct Overdue {
+    enrollment_id: i64,
+    user_id: i64,
+    course_id: i64,
+    organization_id: i64,
+    title: String,
+    slug: String,
+    required: bool,
+    due_at: Timestamp,
+}
+
+/// Records one `course.overdue` event per enrolment per day while an active enrolment is past
+/// its due date, for every organisation (automations and webhooks subscribe to it).
+pub async fn overdue() -> laravel::Result<usize> {
+    let now = laravel::now();
+    let cutoff = now.timestamp();
+    let day = now.date();
+
+    let overdue = db::query!(
+        "SELECT e.id AS enrollment_id, e.user_id, e.course_id, c.organization_id, c.title, c.slug,
+                c.required_for_members AS required, e.due_at
+         FROM enrollments e
+         JOIN courses c ON c.id = e.course_id
+         WHERE c.organization_id IS NOT NULL AND e.status = 'active'
+           AND e.due_at IS NOT NULL AND e.due_at <= {cutoff}
+         ORDER BY e.id"
+    )
+    .select_as::<Overdue>()
+    .await?;
+
+    for item in &overdue {
+        let days_overdue = cutoff.diff_in_days(&item.due_at).abs();
+        events::record(NewEvent {
+            kind: "course.overdue",
+            organization_id: Some(item.organization_id),
+            user_id: Some(item.user_id),
+            course_id: Some(item.course_id),
+            payload: json!({
+                "enrollment_id": item.enrollment_id,
+                "course": { "id": item.course_id, "title": item.title, "slug": item.slug },
+                "required": item.required,
+                "due_at": item.due_at.to_string(),
+                "days_overdue": days_overdue,
+            }),
+            idempotency_key: Some(format!("course.overdue:{}:{day}", item.enrollment_id)),
+        })
+        .await?;
+    }
+
+    Ok(overdue.len())
+}

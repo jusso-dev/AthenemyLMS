@@ -109,3 +109,17 @@ impl DueDateReminders {
         Ok(())
     }
 }
+
+/// Daily scan recording `course.overdue` for active enrolments past their due date.
+#[derive(Queueable)]
+pub struct OverdueScan;
+
+#[job(name = "automations.overdue_scan")]
+impl OverdueScan {
+    async fn handle(self) -> laravel::Result<()> {
+        if scans::overdue().await? > 0 {
+            DispatchLearningEvents.dispatch().await?;
+        }
+        Ok(())
+    }
+}

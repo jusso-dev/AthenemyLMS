@@ -31,6 +31,8 @@ pub const EVENT_TYPES: &[&str] = &[
     "member.joined",
     "learner.inactive",
     "enrollment.due_soon",
+    "course.overdue",
+    "subscription.payment_failed",
 ];
 
 pub fn is_scope(scope: &str) -> bool {

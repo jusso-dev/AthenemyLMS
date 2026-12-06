@@ -7,6 +7,7 @@ pub mod calendar_feeds;
 pub mod commerce;
 pub mod community;
 pub mod completion_hook;
+pub mod confirmations;
 pub mod developer;
 pub mod enrollments;
 pub mod events;

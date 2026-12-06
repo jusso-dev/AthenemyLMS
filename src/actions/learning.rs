@@ -45,6 +45,10 @@ impl Completion {
 /// submission, and ready SCORM packages attached to the course without a completed attempt.
 pub async fn completion(user_id: i64, course_id: i64) -> laravel::Result<Completion> {
     let (total_lessons, completed_lessons) = progress::lesson_counts(user_id, course_id).await?;
+    let since = Enrollment::find_for(user_id, course_id)
+        .await?
+        .and_then(|enrollment| enrollment.progress_reset_at)
+        .unwrap_or(laravel::time::Timestamp::UNIX_EPOCH);
 
     let missing_assessments = db::query!(
         "SELECT a.id, a.title FROM assessments a
@@ -52,6 +56,7 @@ pub async fn completion(user_id: i64, course_id: i64) -> laravel::Result<Complet
            AND NOT EXISTS (
                SELECT 1 FROM assessment_submissions s
                WHERE s.assessment_id = a.id AND s.user_id = {user_id} AND s.passed AND NOT s.is_preview
+                 AND s.created_at >= {since}
            )
          ORDER BY a.position, a.id"
     )
@@ -74,7 +79,7 @@ pub async fn completion(user_id: i64, course_id: i64) -> laravel::Result<Complet
            AND NOT EXISTS (
                SELECT 1 FROM external_package_attempts t
                WHERE t.external_package_id = p.id AND t.user_id = {user_id}
-                 AND t.completion_status IN ('completed', 'passed')
+                 AND t.completion_status IN ('completed', 'passed') AND t.updated_at >= {since}
            )
          ORDER BY p.id"
     )
@@ -181,7 +186,10 @@ pub async fn evaluate_completion(user: &User, course: &Course) -> laravel::Resul
                 "user": { "id": user.id, "name": user.name, "email": user.email },
                 "course": { "id": course.id, "title": course.title, "slug": course.slug },
             }),
-            idempotency_key: Some(format!("course.completed:{}", enrollment.id)),
+            idempotency_key: Some(match enrollment.progress_reset_at {
+                Some(reset_at) => format!("course.completed:{}:{}", enrollment.id, reset_at.as_second()),
+                None => format!("course.completed:{}", enrollment.id),
+            }),
         })
         .await?;
     }
@@ -196,7 +204,7 @@ pub async fn evaluate_completion(user: &User, course: &Course) -> laravel::Resul
 /// Issues (or returns the existing) certificate for a completed course.
 pub async fn issue_certificate(user: &User, course: &Course) -> laravel::Result<Certificate> {
     if let Some(existing) = Certificate::find_for(user.id, course.id).await? {
-        return Ok(existing);
+        return reissue_after_reset(user, course, existing).await;
     }
 
     let (user_id, course_id) = (user.id, course.id);
@@ -223,6 +231,50 @@ pub async fn issue_certificate(user: &User, course: &Course) -> laravel::Result<
             "course": { "id": course.id, "title": course.title, "slug": course.slug },
         }),
         idempotency_key: Some(format!("certificate.issued:{}", certificate.id)),
+    })
+    .await?;
+
+    Ok(certificate)
+}
+
+/// A certificate revoked by a progress reset is reissued under a new number once the learner
+/// completes again; certificates revoked for any other reason stay revoked.
+async fn reissue_after_reset(
+    user: &User,
+    course: &Course,
+    mut certificate: Certificate,
+) -> laravel::Result<Certificate> {
+    let Some(revoked_at) = certificate.revoked_at else {
+        return Ok(certificate);
+    };
+    let reset_at = Enrollment::find_for(user.id, course.id)
+        .await?
+        .and_then(|enrollment| enrollment.progress_reset_at);
+    if reset_at.is_none_or(|reset_at| revoked_at > reset_at) {
+        return Ok(certificate);
+    }
+
+    update!(certificate {
+        certificate_number: Certificate::generate_number(),
+        issued_at: laravel::now(),
+        revoked_at: None::<laravel::time::Timestamp>,
+    })
+    .await?;
+    events::record(NewEvent {
+        kind: "certificate.issued",
+        organization_id: course.organization_id,
+        user_id: Some(user.id),
+        course_id: Some(course.id),
+        payload: json!({
+            "certificate_number": certificate.certificate_number,
+            "user": { "id": user.id, "name": user.name, "email": user.email },
+            "course": { "id": course.id, "title": course.title, "slug": course.slug },
+            "reissued": true,
+        }),
+        idempotency_key: Some(format!(
+            "certificate.issued:{}:{}",
+            certificate.id, certificate.certificate_number
+        )),
     })
     .await?;
 
@@ -266,4 +318,61 @@ impl LessonProgress {
         .select_as::<i64>()
         .await
     }
+}
+
+/// Lets a learner re-take a course: clears lesson progress, un-completes the enrolment, revokes
+/// the certificate, and records `progress_reset_at` so earlier assessment passes and SCORM
+/// completions no longer count. Submissions are kept as history.
+pub async fn reset_progress(actor: &User, enrollment: &Enrollment, course: &Course) -> laravel::Result<()> {
+    let (user_id, course_id) = (enrollment.user_id, course.id);
+    let now = laravel::now().timestamp();
+
+    let revoked = db::transaction(async |_| {
+        let mut enrollment = Enrollment::query()
+            .filter(Enrollment::id.eq(enrollment.id))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+
+        db::query!(
+            "DELETE FROM lesson_progress
+             WHERE user_id = {user_id}
+               AND lesson_id IN (SELECT l.id FROM lessons l
+                                 JOIN course_sections s ON s.id = l.section_id
+                                 WHERE s.course_id = {course_id})"
+        )
+        .update()
+        .await?;
+
+        let status = if enrollment.status == EnrollmentStatus::Completed {
+            EnrollmentStatus::Active
+        } else {
+            enrollment.status
+        };
+        update!(enrollment {
+            status,
+            completed_at: None::<laravel::time::Timestamp>,
+            progress_reset_at: now,
+        })
+        .await?;
+
+        update!(Certificate::query().filter(
+            Certificate::user_id.eq(user_id) & Certificate::course_id.eq(course_id) & Certificate::revoked_at.is_null()
+        ) {
+            revoked_at: Some(now),
+        })
+        .await
+    })
+    .await?;
+
+    crate::actions::audit::log(
+        course.organization_id,
+        Some(actor.id),
+        "enrollment.progress_reset",
+        "enrollment",
+        enrollment.id,
+        json!({ "course_id": course_id, "user_id": user_id, "certificate_revoked": revoked > 0 }),
+    )
+    .await
 }

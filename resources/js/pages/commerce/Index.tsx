@@ -4,6 +4,16 @@ import { useState, type FormEvent } from 'react';
 
 import { BundleEditor, type Bundle, type CourseOption } from '@/components/commerce/bundle-editor';
 import { CouponEditor, type Coupon } from '@/components/commerce/coupon-editor';
+import {
+    AffiliatesPanel,
+    EnrollmentEmailPanel,
+    FunnelsPanel,
+    PlansPanel,
+    type AffiliateRow,
+    type EmailSettings,
+    type Funnel,
+    type Plan,
+} from '@/components/commerce/growth-panels';
 import { PaymentStatusBadge, type PaymentStatus } from '@/components/commerce/payment-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,6 +63,11 @@ interface Props {
     bundles: Bundle[];
     courses: CourseOption[];
     payments_available: boolean;
+    plans: Plan[];
+    affiliates: AffiliateRow[];
+    funnels: Funnel[];
+    email_settings: EmailSettings;
+    app_url: string;
 }
 
 const statuses: PaymentStatus[] = ['paid', 'partially_refunded', 'refunded', 'disputed', 'failed'];
@@ -67,6 +82,11 @@ export default function CommerceIndex({
     bundles,
     courses,
     payments_available,
+    plans,
+    affiliates,
+    funnels,
+    email_settings,
+    app_url,
 }: Props) {
     const [editingCoupon, setEditingCoupon] = useState<number | 'new' | null>(null);
     const [editingBundle, setEditingBundle] = useState<number | 'new' | null>(null);
@@ -94,7 +114,7 @@ export default function CommerceIndex({
         <AppLayout title="Commerce">
             <PageHeader
                 title="Commerce"
-                description="Revenue, payments, coupons and course bundles."
+                description="Revenue, payments, coupons, bundles, subscriptions, affiliates and checkout offers."
                 actions={
                     organizations.length > 1 ? (
                         <Select
@@ -508,6 +528,15 @@ export default function CommerceIndex({
                         )}
                     </CardContent>
                 </Card>
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                <PlansPanel organizationId={organization.id} plans={plans} courses={courses} />
+                <FunnelsPanel courses={courses} funnels={funnels} />
+            </div>
+            <div className="mt-6 grid gap-6">
+                <AffiliatesPanel organizationId={organization.id} affiliates={affiliates} appUrl={app_url} />
+                <EnrollmentEmailPanel organizationId={organization.id} settings={email_settings} />
             </div>
         </AppLayout>
     );

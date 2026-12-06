@@ -1,5 +1,8 @@
+pub mod affiliates;
 pub mod bundles;
 pub mod coupons;
+pub mod funnels;
+pub mod plans;
 pub mod refunds;
 
 use std::collections::HashMap;
@@ -9,10 +12,11 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::actions::commerce::checkout;
+use crate::actions::commerce::{affiliates as affiliate_sales, checkout};
+use crate::actions::confirmations;
 use crate::models::{
-    CommerceCoupon, CommercePolicy, Course, CourseBundle, CourseBundleItem, Organization, OrganizationMembership,
-    Payment, PaymentStatus, User,
+    CommerceCoupon, CommercePolicy, Course, CourseBundle, CourseBundleItem, CourseFunnel, Organization,
+    OrganizationMembership, Payment, PaymentStatus, SubscriptionPlan, SubscriptionPlanCourse, User,
 };
 
 #[laravel::query]
@@ -65,6 +69,14 @@ struct BundleRow {
 }
 
 #[derive(Serialize)]
+struct PlanRow {
+    #[serde(flatten)]
+    plan: SubscriptionPlan,
+    course_ids: Vec<i64>,
+    subscribers: i64,
+}
+
+#[derive(Serialize)]
 struct CourseOption {
     id: i64,
     title: String,
@@ -101,6 +113,11 @@ pub async fn index(
         .get()
         .await?;
 
+    let course_ids: Vec<i64> = courses.iter().map(|course| course.id).collect();
+    let funnels = CourseFunnel::query()
+        .filter(CourseFunnel::course_id.is_in(course_ids))
+        .get()
+        .await?;
     let course_titles: HashMap<i64, String> = courses.iter().map(|course| (course.id, course.title.clone())).collect();
     let bundle_titles: HashMap<i64, String> = bundles.iter().map(|bundle| (bundle.id, bundle.title.clone())).collect();
     let payments = payments_for(&organization, &filters)
@@ -133,8 +150,47 @@ pub async fn index(
                 .map(|course| CourseOption { id: course.id, title: course.title, price_cents: course.price_cents, currency: course.currency })
                 .collect::<Vec<_>>(),
             payments_available => checkout::payments_available(),
+            plans => plan_rows(organization.id).await?,
+            affiliates => affiliate_sales::report(organization.id).await?,
+            funnels,
+            email_settings => serde_json::json!({
+                "enrollment_emails_enabled": organization.enrollment_emails_enabled,
+                "automation_sends_welcome": confirmations::automation_sends_welcome(organization.id).await?,
+            }),
+            app_url => laravel::config().app.url.trim_end_matches('/').to_owned(),
         },
     ))
+}
+
+async fn plan_rows(organization_id: i64) -> laravel::Result<Vec<PlanRow>> {
+    let plans = SubscriptionPlan::query()
+        .filter(SubscriptionPlan::organization_id.eq(organization_id))
+        .order_by(SubscriptionPlan::created_at.desc())
+        .get()
+        .await?;
+
+    let mut rows = Vec::with_capacity(plans.len());
+    for plan in plans {
+        let plan_id = plan.id;
+        let course_ids = SubscriptionPlanCourse::query()
+            .filter(SubscriptionPlanCourse::subscription_plan_id.eq(plan_id))
+            .pluck(SubscriptionPlanCourse::course_id)
+            .await?;
+        let subscribers = db::query!(
+            "SELECT COUNT(*) FROM subscriptions
+             WHERE subscription_plan_id = {plan_id} AND status IN ('active', 'trialing', 'past_due')"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
+        rows.push(PlanRow {
+            plan,
+            course_ids,
+            subscribers,
+        });
+    }
+
+    Ok(rows)
 }
 
 /// Resolves an organisation the user may manage commerce for; others look missing.
@@ -175,6 +231,16 @@ async fn payments_for(
                 CourseBundle::query()
                     .filter(CourseBundle::organization_id.eq(organization_id))
                     .select_column(CourseBundle::id),
+            ) | Payment::subscription_id.is_in(
+                crate::models::Subscription::query()
+                    .filter(
+                        crate::models::Subscription::subscription_plan_id.is_in(
+                            SubscriptionPlan::query()
+                                .filter(SubscriptionPlan::organization_id.eq(organization_id))
+                                .select_column(SubscriptionPlan::id),
+                        ),
+                    )
+                    .select_column(crate::models::Subscription::id),
             ),
         )
         .with(Payment::user)
@@ -208,6 +274,7 @@ fn payment_row(payment: Payment, courses: &HashMap<i64, String>, bundles: &HashM
         .and_then(|id| courses.get(&id))
         .or_else(|| payment.bundle_id.and_then(|id| bundles.get(&id)))
         .cloned()
+        .or_else(|| payment.subscription_id.map(|_| "Subscription invoice".to_owned()))
         .unwrap_or_default();
     let refundable = matches!(payment.status, PaymentStatus::Paid | PaymentStatus::PartiallyRefunded)
         && payment.stripe_payment_id.is_some()
@@ -240,7 +307,9 @@ async fn revenue(organization_id: i64) -> laravel::Result<Vec<Revenue>> {
          FROM payments p
          LEFT JOIN courses c ON c.id = p.course_id
          LEFT JOIN course_bundles b ON b.id = p.bundle_id
-         WHERE COALESCE(c.organization_id, b.organization_id) = {organization_id}
+         LEFT JOIN subscriptions s ON s.id = p.subscription_id
+         LEFT JOIN subscription_plans sp ON sp.id = s.subscription_plan_id
+         WHERE COALESCE(c.organization_id, b.organization_id, sp.organization_id) = {organization_id}
            AND p.status IN ('paid', 'partially_refunded', 'refunded', 'disputed')
          GROUP BY p.currency
          ORDER BY p.currency"

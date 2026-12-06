@@ -2,8 +2,11 @@ use laravel::inertia::{self, HttpResponse, Page, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::actions::commerce::checkout::{self, Product};
-use crate::http::handlers::commerce::{begin, owns_all};
+use laravel::validation::ValidRequest;
+
+use crate::actions::commerce::checkout::{self, Extras, Product};
+use crate::actions::commerce::funnels;
+use crate::http::handlers::commerce::{begin, owns_all, referrer};
 use crate::models::{Course, CourseVisibility, Payment, PaymentStatus, User};
 
 #[laravel::query]
@@ -17,6 +20,8 @@ pub struct StartCheckout {
     #[transform(uppercase)]
     #[validate(max_length(64))]
     pub coupon_code: Option<String>,
+    #[serde(default)]
+    pub add_bump: bool,
 }
 
 #[derive(Serialize)]
@@ -62,6 +67,7 @@ pub async fn show(
             already_enrolled => owns_all(&user, &product).await?,
             payments_available => checkout::payments_available(),
             simulated => checkout::simulated_payments_enabled(),
+            bump => funnels::bump_offer(&course, &user).await?,
         },
     ))
 }
@@ -69,7 +75,7 @@ pub async fn show(
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     course: Course,
-    Valid(input): Valid<StartCheckout>,
+    input: ValidRequest<StartCheckout>,
 ) -> laravel::Result<HttpResponse> {
     ensure_purchasable(&course)?;
 
@@ -79,8 +85,13 @@ pub async fn store(
     }
 
     let quote = checkout::quote(&product, input.coupon_code.as_deref()).await?;
+    let extras = Extras {
+        bump: funnels::chosen_bump(&course, &user, input.add_bump).await?,
+        affiliate: referrer(input.request(), &user, course.organization_id).await?,
+        upsell_of_payment_id: None,
+    };
 
-    begin(&user, &product, &quote).await
+    begin(&user, &product, &quote, &extras).await
 }
 
 fn ensure_purchasable(course: &Course) -> laravel::Result<()> {
@@ -120,10 +131,14 @@ pub async fn success(
     Query(query): Query<ReturnQuery>,
 ) -> laravel::Result<Page> {
     let payment = find_own_payment(&user, &query).await?;
+    let upsell = match payment.upsell_of_payment_id {
+        Some(_) => None,
+        None => funnels::upsell_offer(&payment, &user).await?,
+    };
 
     Ok(inertia::render(
         "commerce/Success",
-        props! { payment => receipt(payment).await? },
+        props! { upsell, payment => receipt(payment).await? },
     ))
 }
 
@@ -161,8 +176,7 @@ async fn find_own_payment(user: &User, query: &ReturnQuery) -> laravel::Result<P
 
 async fn receipt(payment: Payment) -> laravel::Result<Receipt> {
     let product = Product::for_payment(&payment).await?;
-    let courses = product
-        .courses()
+    let courses = checkout::payment_courses(&payment)
         .await?
         .into_iter()
         .map(|course| CourseLink {
@@ -189,5 +203,6 @@ pub(crate) async fn retry_url(payment: &Payment) -> laravel::Result<String> {
             let organization = crate::models::Organization::find_or_fail(bundle.organization_id).await?;
             format!("/bundles/{}/{}", organization.slug, bundle.slug)
         }
+        Product::Plan(plan) => format!("/subscriptions/{}", plan.id),
     })
 }

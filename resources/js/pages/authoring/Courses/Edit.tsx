@@ -1,11 +1,12 @@
 import { Form, usePage } from '@inertiajs/react';
-import { Archive, Copy, Download, EyeOff, Rocket, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, Copy, Download, EyeOff, LibraryBig, Rocket, RotateCcw, Trash2, UsersRound } from 'lucide-react';
 
+import { AssignmentFields, type CohortOption } from '@/components/authoring/assignment-fields';
 import { CourseForm } from '@/components/authoring/course-form';
 import { CourseNav } from '@/components/authoring/course-nav';
 import { ReadinessPanel } from '@/components/authoring/readiness-panel';
 import type { CategoryOption, Course, OrganizationOption, Readiness } from '@/components/authoring/types';
-import { Button } from '@/components/ui/button';
+import { Button, LinkButton } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input, InputError } from '@/components/ui/form';
 import AppLayout from '@/layouts/app-layout';
@@ -28,6 +29,8 @@ interface Props {
     readiness: Readiness;
     deletion_blocker: string | null;
     history: LifecycleEvent[];
+    template_update: number | null;
+    cohorts: CohortOption[];
 }
 
 export default function EditCourse({
@@ -38,6 +41,8 @@ export default function EditCourse({
     readiness,
     deletion_blocker,
     history,
+    template_update,
+    cohorts,
 }: Props) {
     const { errors } = usePage<SharedProps>().props;
     const base = `/dashboard/courses/${course.slug}`;
@@ -132,6 +137,66 @@ export default function EditCourse({
                             </div>
                         </CardContent>
                     </Card>
+
+                    {course.organization_id ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <UsersRound className="h-4 w-4 text-gold" aria-hidden="true" /> Assignment
+                                </CardTitle>
+                                <CardDescription>Make this course required for some or all members.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <Form
+                                    action={`${base}/assignment`}
+                                    method="put"
+                                    className="grid gap-3"
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ errors: formErrors, processing }) => (
+                                        <>
+                                            <AssignmentFields
+                                                prefix="assignment"
+                                                cohorts={cohorts}
+                                                errors={formErrors}
+                                                defaults={{
+                                                    required: course.required_for_members,
+                                                    auto_enroll_members: course.auto_enroll_members,
+                                                    auto_enroll_future_members: course.auto_enroll_future_members,
+                                                    target_roles: course.target_roles,
+                                                    target_cohort_ids: course.target_cohort_ids,
+                                                    due_days: course.required_due_days,
+                                                }}
+                                            />
+                                            <Button type="submit" size="sm" disabled={processing}>
+                                                Save assignment
+                                            </Button>
+                                        </>
+                                    )}
+                                </Form>
+                            </CardContent>
+                        </Card>
+                    ) : null}
+
+                    {course.source_template_id ? (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <LibraryBig className="h-4 w-4 text-gold" aria-hidden="true" /> Library template
+                                </CardTitle>
+                                <CardDescription>
+                                    {template_update
+                                        ? `Template version ${template_update} is available (this course is on v${course.source_template_version ?? 1}).`
+                                        : `Based on template version ${course.source_template_version ?? 1}.`}
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <LinkButton href={`${base}/template-reset`} variant="outline" size="sm">
+                                    Reset from template…
+                                </LinkButton>
+                            </CardContent>
+                        </Card>
+                    ) : null}
 
                     <Card>
                         <CardHeader>

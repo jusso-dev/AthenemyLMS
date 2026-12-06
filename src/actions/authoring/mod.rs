@@ -2,6 +2,8 @@ pub mod curriculum;
 pub mod lifecycle;
 pub mod media;
 pub mod readiness;
+pub mod targeting;
+pub mod template_resets;
 pub mod templates;
 pub mod transfer;
 
