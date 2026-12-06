@@ -5,6 +5,7 @@ use laravel::time::Timestamp;
 use laravel::validation::invalid;
 
 use super::{authorize_manage, course_summary, session_in};
+use crate::actions::community;
 use crate::models::{Cohort, Course, LiveSession, User};
 
 #[laravel::input(fills = LiveSession)]
@@ -54,12 +55,15 @@ pub async fn store(
     authorize_manage(&user, &course).await?;
     ensure_cohort(&course, form.cohort_id).await?;
 
-    create!(LiveSession {
+    let session = create!(LiveSession {
         course_id: course.id,
         instructor_id: user.id,
         ..form
     })
     .await?;
+    if session.recording_url.is_some() {
+        community::notify_recording(&course, &session).await?;
+    }
 
     inertia::flash("toast", "Live session scheduled.")?;
 
@@ -76,7 +80,11 @@ pub async fn update(
     session_in(&live_session, &course)?;
     ensure_cohort(&course, form.cohort_id).await?;
 
+    let had_recording = live_session.recording_url.is_some();
     update!(live_session { ..form }).await?;
+    if !had_recording && live_session.recording_url.is_some() {
+        community::notify_recording(&course, &live_session).await?;
+    }
     inertia::flash("toast", "Live session updated.")?;
 
     Ok(redirect!(index, &course))

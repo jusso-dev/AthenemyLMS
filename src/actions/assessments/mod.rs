@@ -13,7 +13,11 @@ use crate::models::{Assessment, AssessmentSubmission, Course, SubmissionStatus};
 /// Follow-up once a submission has a grade: tell the learning slice when a required assessment
 /// was passed so it can re-evaluate course completion.
 pub async fn after_graded(submission: &AssessmentSubmission, assessment: &Assessment) -> laravel::Result<()> {
-    if submission.passed && assessment.required_for_completion && submission.status != SubmissionStatus::Submitted {
+    if submission.passed
+        && !submission.is_preview
+        && assessment.required_for_completion
+        && submission.status != SubmissionStatus::Submitted
+    {
         completion_hook::course_progress_changed(submission.user_id, assessment.course_id).await?;
     }
 

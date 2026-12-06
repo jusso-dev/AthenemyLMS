@@ -5,6 +5,8 @@ pub mod attempts;
 pub mod bank_imports;
 pub mod bank_questions;
 pub mod course_assessments;
+pub mod grade_categories;
+pub mod grade_letters;
 pub mod gradebook;
 pub mod gradebook_exports;
 pub mod grades;

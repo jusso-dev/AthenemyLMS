@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { CalendarDays, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -26,8 +26,9 @@ interface Props {
     previous_month: string;
     next_month: string;
     today: string;
+    timezone: string;
     items: Item[];
-    feed_url: string;
+    has_feed: boolean;
 }
 
 const kindLabel: Record<Kind, string> = {
@@ -42,14 +43,18 @@ const kindVariant: Record<Kind, 'default' | 'warning' | 'destructive'> = {
 };
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-function localDay(value: string) {
-    const date = new Date(value);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+/** The calendar day of an instant in the user's profile timezone, as `YYYY-MM-DD`. */
+function zonedDay(value: string, timeZone: string) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+        new Date(value),
+    );
 }
 
-export default function Calendar({ month, previous_month, next_month, today, items, feed_url }: Props) {
+export default function Calendar({ month, previous_month, next_month, today, timezone, items, has_feed }: Props) {
     const [view, setView] = useState<'month' | 'agenda'>('month');
     const [copied, setCopied] = useState(false);
+    const flash = usePage().flash as Record<string, unknown> | undefined;
+    const feedUrl = typeof flash?.feed_url === 'string' ? flash.feed_url : null;
     const [year, monthIndex] = month.split('-').map(Number);
     const first = new Date(year, monthIndex - 1, 1);
     const title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -61,7 +66,7 @@ export default function Calendar({ month, previous_month, next_month, today, ite
     });
     const byDay = new Map<string, Item[]>();
     for (const item of items) {
-        const key = localDay(item.starts_at);
+        const key = zonedDay(item.starts_at, timezone);
         byDay.set(key, [...(byDay.get(key) ?? []), item]);
     }
 
@@ -70,19 +75,49 @@ export default function Calendar({ month, previous_month, next_month, today, ite
             <PageHeader
                 eyebrow="Learn"
                 title="Calendar"
-                description="Live sessions, assessment deadlines, and course due dates."
+                description={`Live sessions, assessment deadlines, and course due dates. Times shown in ${timezone}.`}
                 actions={
-                    <Button
-                        variant="outline"
-                        onClick={() => {
-                            void navigator.clipboard.writeText(feed_url).then(() => setCopied(true));
-                        }}
-                    >
-                        <Copy className="h-4 w-4" aria-hidden="true" />{' '}
-                        {copied ? 'Feed URL copied' : 'Copy calendar feed (ICS)'}
-                    </Button>
+                    <Form action="/dashboard/calendar/feed" method="post" options={{ preserveScroll: true }}>
+                        {({ processing }) => (
+                            <Button type="submit" variant="outline" disabled={processing}>
+                                <RefreshCw className="h-4 w-4" aria-hidden="true" />{' '}
+                                {has_feed ? 'Regenerate calendar link' : 'Create calendar link (ICS)'}
+                            </Button>
+                        )}
+                    </Form>
                 }
             />
+
+            {feedUrl ? (
+                <div
+                    className="mb-4 grid gap-2 rounded-md border bg-card p-4 text-sm"
+                    role="region"
+                    aria-label="Calendar feed link"
+                >
+                    <p>
+                        Subscribe to this private link in your calendar app. It's shown once; regenerate it any time to
+                        stop the old link working.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1" data-testid="feed-url">
+                            {feedUrl}
+                        </code>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                void navigator.clipboard.writeText(feedUrl).then(() => setCopied(true));
+                            }}
+                        >
+                            <Copy className="h-4 w-4" aria-hidden="true" /> {copied ? 'Copied' : 'Copy link'}
+                        </Button>
+                    </div>
+                </div>
+            ) : has_feed ? (
+                <p className="mb-4 text-sm text-muted-foreground">
+                    Your private calendar link is active. Regenerate it to get a new copy; the old link stops working.
+                </p>
+            ) : null}
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
@@ -167,7 +202,7 @@ export default function Calendar({ month, previous_month, next_month, today, ite
                                                         <ul className="grid gap-1">
                                                             {entries.map((item) => (
                                                                 <li key={`${item.kind}-${item.id}`}>
-                                                                    <EventChip item={item} />
+                                                                    <EventChip item={item} timezone={timezone} />
                                                                 </li>
                                                             ))}
                                                         </ul>
@@ -196,6 +231,7 @@ export default function Calendar({ month, previous_month, next_month, today, ite
                                     {new Date(item.starts_at).toLocaleString(undefined, {
                                         dateStyle: 'full',
                                         timeStyle: 'short',
+                                        timeZone: timezone,
                                     })}{' '}
                                     · {item.course_title}
                                 </div>
@@ -227,8 +263,12 @@ function ItemLink({ item }: { item: Item }) {
     );
 }
 
-function EventChip({ item }: { item: Item }) {
-    const time = new Date(item.starts_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+function EventChip({ item, timezone }: { item: Item; timezone: string }) {
+    const time = new Date(item.starts_at).toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: timezone,
+    });
     const href =
         item.kind === 'live_session' ? `/learn/${item.course_slug}/live-sessions` : `/learn/${item.course_slug}`;
     return (

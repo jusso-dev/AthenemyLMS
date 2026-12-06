@@ -1,11 +1,15 @@
-import { router } from '@inertiajs/react';
-import { Download, Users } from 'lucide-react';
+import { Form, router, useForm } from '@inertiajs/react';
+import { Download, Plus, Trash2, Users } from 'lucide-react';
+import type { FormEvent } from 'react';
+
+import { Pagination, type Paginator } from '@/components/analytics/pagination';
 
 import { CourseTabs } from '@/components/assessments/course-tabs';
 import { assessmentTypeLabels, manageUrl, type AssessmentType, type CourseRef } from '@/components/assessments/types';
 import { Badge } from '@/components/ui/badge';
-import { buttonClass } from '@/components/ui/button';
-import { Select } from '@/components/ui/form';
+import { Button, buttonClass } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, Input, InputError, Select } from '@/components/ui/form';
 import { EmptyState, PageHeader, Table, Td, Th } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
@@ -19,6 +23,18 @@ interface Column {
     points: number;
     passing_score: number;
     required: boolean;
+    category_id: number | null;
+}
+
+interface Category {
+    id: number | null;
+    name: string;
+    weight: number;
+}
+
+interface Letter {
+    letter: string;
+    min_score: number;
 }
 
 interface Cell {
@@ -34,19 +50,27 @@ interface Row {
     email: string;
     completion: number;
     cells: Cell[];
+    categories: (number | null)[];
     overall: number | null;
+    letter: string | null;
 }
 
 export default function Gradebook({
     course,
     weighting,
     columns,
+    categories,
+    letters,
+    defined_categories,
     rows,
 }: {
     course: CourseRef;
     weighting: Weighting;
     columns: Column[];
-    rows: Row[];
+    categories: Category[];
+    letters: Letter[];
+    defined_categories: { id: number; name: string; weight: number }[];
+    rows: Paginator<Row>;
 }) {
     return (
         <AppLayout title={`Gradebook · ${course.title}`} wide>
@@ -84,7 +108,7 @@ export default function Gradebook({
             />
             <CourseTabs course={course} active="gradebook" />
 
-            {rows.length === 0 ? (
+            {rows.data.length === 0 ? (
                 <EmptyState
                     icon={<Users className="h-8 w-8" />}
                     title="No learners enrolled"
@@ -105,11 +129,18 @@ export default function Gradebook({
                                     </div>
                                 </Th>
                             ))}
+                            {categories.map((category) => (
+                                <Th key={category.id ?? 'none'} className="min-w-28 text-right">
+                                    <div className="font-medium text-foreground">{category.name}</div>
+                                    <div className="text-xs font-normal">{category.weight}% of total</div>
+                                </Th>
+                            ))}
                             <Th className="text-right">Course grade</Th>
+                            <Th className="text-right">Letter</Th>
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map((row) => (
+                        {rows.data.map((row) => (
                             <tr key={row.user_id}>
                                 <Td className="sticky left-0 bg-card">
                                     <div className="font-medium">{row.name}</div>
@@ -121,14 +152,28 @@ export default function Gradebook({
                                         <GradeCell cell={cell} passingScore={columns[i].passing_score} />
                                     </Td>
                                 ))}
-                                <Td className="text-right font-semibold tabular-nums">
+                                {row.categories.map((score, i) => (
+                                    <Td key={categories[i]?.id ?? 'none'} className="text-right tabular-nums">
+                                        {score === null ? '—' : `${score}%`}
+                                    </Td>
+                                ))}
+                                <Td className="text-right font-semibold tabular-nums" data-testid="course-grade">
                                     {row.overall === null ? '—' : `${row.overall}%`}
+                                </Td>
+                                <Td className="text-right font-semibold" data-testid="course-letter">
+                                    {row.letter ?? '—'}
                                 </Td>
                             </tr>
                         ))}
                     </tbody>
                 </Table>
             )}
+            <Pagination links={rows.links} label="Learner pages" />
+
+            <div className="mt-8 grid gap-6 lg:grid-cols-2">
+                <CategoriesCard course={course} categories={defined_categories} />
+                <LettersCard course={course} letters={letters} />
+            </div>
         </AppLayout>
     );
 }
@@ -153,5 +198,200 @@ function GradeCell({ cell, passingScore }: { cell: Cell; passingScore: number })
                 {cell.pending ? ' · 1 to grade' : ''}
             </span>
         </span>
+    );
+}
+
+function CategoriesCard({
+    course,
+    categories,
+}: {
+    course: CourseRef;
+    categories: { id: number; name: string; weight: number }[];
+}) {
+    const used = categories.reduce((sum, category) => sum + category.weight, 0);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Grade categories</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                    Group items and weight each group in the course total. Assign items to a category in each
+                    assessment's settings. {used}% of 100% allocated.
+                </p>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+                {categories.length ? (
+                    <ul className="grid gap-2">
+                        {categories.map((category) => (
+                            <li key={category.id}>
+                                <Form
+                                    action={manageUrl(course, `/grade-categories/${category.id}`)}
+                                    method="put"
+                                    options={{ preserveScroll: true }}
+                                    className="flex flex-wrap items-end gap-2"
+                                >
+                                    {({ errors, processing }) => (
+                                        <>
+                                            <Field label="Name" htmlFor={`category-${category.id}-name`}>
+                                                <Input
+                                                    id={`category-${category.id}-name`}
+                                                    name="name"
+                                                    defaultValue={category.name}
+                                                    required
+                                                />
+                                            </Field>
+                                            <Field label="Weight %" htmlFor={`category-${category.id}-weight`}>
+                                                <Input
+                                                    id={`category-${category.id}-weight`}
+                                                    name="weight"
+                                                    type="number"
+                                                    min={0}
+                                                    max={100}
+                                                    className="w-24"
+                                                    defaultValue={category.weight}
+                                                    required
+                                                />
+                                            </Field>
+                                            <Button type="submit" variant="outline" disabled={processing}>
+                                                Save
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                aria-label={`Remove ${category.name}`}
+                                                onClick={() =>
+                                                    router.delete(
+                                                        manageUrl(course, `/grade-categories/${category.id}`),
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    )
+                                                }
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                            <InputError message={errors.weight ?? errors.name} className="w-full" />
+                                        </>
+                                    )}
+                                </Form>
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
+                <Form
+                    action={manageUrl(course, '/grade-categories')}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                    resetOnSuccess
+                    className="flex flex-wrap items-end gap-2"
+                    aria-label="New grade category"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label="Category name" htmlFor="new-category-name">
+                                <Input id="new-category-name" name="name" required />
+                            </Field>
+                            <Field label="Category weight %" htmlFor="new-category-weight">
+                                <Input
+                                    id="new-category-weight"
+                                    name="weight"
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    className="w-24"
+                                    required
+                                />
+                            </Field>
+                            <Button type="submit" disabled={processing}>
+                                <Plus className="h-4 w-4" /> Add category
+                            </Button>
+                            <InputError message={errors.weight ?? errors.name} className="w-full" />
+                        </>
+                    )}
+                </Form>
+            </CardContent>
+        </Card>
+    );
+}
+
+function LettersCard({ course, letters }: { course: CourseRef; letters: Letter[] }) {
+    const form = useForm<{ letters: Letter[] }>({ letters });
+    const errors = form.errors as Record<string, string | undefined>;
+
+    function update(index: number, patch: Partial<Letter>) {
+        form.setData(
+            'letters',
+            form.data.letters.map((letter, i) => (i === index ? { ...letter, ...patch } : letter)),
+        );
+    }
+
+    function onSubmit(event: FormEvent) {
+        event.preventDefault();
+        form.put(manageUrl(course, '/grade-letters'), { preserveScroll: true });
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Letter grades</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                    Scores at or above each boundary earn that letter. The lowest letter starts at 0%.
+                </p>
+            </CardHeader>
+            <CardContent>
+                <form onSubmit={onSubmit} className="grid gap-3" aria-label="Letter grade scale">
+                    {form.data.letters.map((letter, index) => (
+                        <div key={index} className="flex items-end gap-2">
+                            <Field label="Letter" htmlFor={`letter-${index}`}>
+                                <Input
+                                    id={`letter-${index}`}
+                                    value={letter.letter}
+                                    className="w-24"
+                                    onChange={(e) => update(index, { letter: e.target.value })}
+                                    required
+                                />
+                            </Field>
+                            <Field label="From %" htmlFor={`letter-${index}-min`}>
+                                <Input
+                                    id={`letter-${index}-min`}
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    className="w-24"
+                                    value={letter.min_score}
+                                    onChange={(e) => update(index, { min_score: Number(e.target.value) })}
+                                    required
+                                />
+                            </Field>
+                            <Button
+                                variant="ghost"
+                                aria-label={`Remove letter ${letter.letter}`}
+                                onClick={() =>
+                                    form.setData(
+                                        'letters',
+                                        form.data.letters.filter((_, i) => i !== index),
+                                    )
+                                }
+                            >
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    ))}
+                    <InputError message={errors.letters} />
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                form.setData('letters', [...form.data.letters, { letter: '', min_score: 0 }])
+                            }
+                        >
+                            <Plus className="h-4 w-4" /> Add letter
+                        </Button>
+                        <Button type="submit" disabled={form.processing}>
+                            Save letter grades
+                        </Button>
+                    </div>
+                </form>
+            </CardContent>
+        </Card>
     );
 }

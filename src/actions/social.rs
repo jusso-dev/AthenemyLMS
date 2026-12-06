@@ -63,11 +63,13 @@ pub async fn start_thread(
     title: &str,
     body: &str,
     lesson_id: Option<i64>,
+    cohort_id: Option<i64>,
 ) -> laravel::Result<DiscussionThread> {
     db::transaction(async |_| {
         let thread = create!(DiscussionThread {
             course_id: course.id,
             lesson_id,
+            cohort_id,
             author_id: author.id,
             title,
             last_post_at: laravel::now(),

@@ -84,6 +84,7 @@ pub struct Assessment {
     pub closes_at: Option<Timestamp>,
     #[default]
     pub position: i32,
+    pub grade_category_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -149,6 +150,10 @@ pub struct AssessmentAttempt {
     pub submitted_at: Option<Timestamp>,
     #[default]
     pub answers: serde_json::Value,
+    #[serde(skip)]
+    pub question_snapshot: Option<serde_json::Value>,
+    #[default]
+    pub is_preview: bool,
 }
 
 #[model]
@@ -175,6 +180,8 @@ pub struct AssessmentSubmission {
     pub graded_at: Option<Timestamp>,
     #[default]
     pub question_scores: serde_json::Value,
+    #[default]
+    pub is_preview: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

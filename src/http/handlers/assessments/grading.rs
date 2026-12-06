@@ -11,6 +11,8 @@ use crate::models::{
     Assessment, AssessmentAttempt, AssessmentSubmission, Course, RubricCriterion, SubmissionStatus, User,
 };
 
+const PER_PAGE: u64 = 50;
+
 #[laravel::query]
 pub struct QueueFilters {
     #[serde(default)]
@@ -44,20 +46,19 @@ pub async fn index(
         .filter(Assessment::course_id.eq(course.id))
         .get()
         .await?;
-    let mut query = AssessmentSubmission::query().filter(AssessmentSubmission::assessment_id.is_in(assessments.keys()));
+    let mut query = AssessmentSubmission::query()
+        .filter(AssessmentSubmission::assessment_id.is_in(assessments.keys()))
+        .filter(AssessmentSubmission::is_preview.eq(false));
     if !filters.all {
         query = query.filter(AssessmentSubmission::status.eq(SubmissionStatus::Submitted));
     }
-    let submissions = query
+    let rows = query
         .with((AssessmentSubmission::user, AssessmentSubmission::assessment))
         .order_by(AssessmentSubmission::created_at.asc())
         .order_by(AssessmentSubmission::id.asc())
-        .limit(200)
-        .get()
-        .await?;
-
-    let rows: Vec<Value> = submissions
-        .iter()
+        .paginate(PER_PAGE)
+        .await?
+        .with_query_string()
         .map(|submission| {
             json!({
                 "id": submission.id,
@@ -68,8 +69,7 @@ pub async fn index(
                 "score": submission.score,
                 "submitted_at": submission.created_at,
             })
-        })
-        .collect();
+        });
 
     Ok(inertia::render(
         "assessments/GradingQueue",

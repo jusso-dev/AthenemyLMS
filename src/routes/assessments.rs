@@ -2,9 +2,9 @@ use laravel::auth::Authenticate;
 use laravel::prelude::*;
 
 use crate::http::handlers::assessments::{
-    attempt_submissions, attempts, bank_imports, bank_questions, course_assessments, gradebook, gradebook_exports,
-    grades, grading, learner_assessments, question_banks, question_order, questions, results, rubric_criteria,
-    submission_files,
+    attempt_submissions, attempts, bank_imports, bank_questions, course_assessments, grade_categories, grade_letters,
+    gradebook, gradebook_exports, grades, grading, learner_assessments, question_banks, question_order, questions,
+    results, rubric_criteria, submission_files,
 };
 
 /// Routes owned by the `assessments` slice. Registered on the `web` group in `src/app.rs`.
@@ -63,6 +63,10 @@ pub fn routes(route: &mut Router) {
 
             route.get("/gradebook", gradebook::show);
             route.get("/gradebook/export", gradebook_exports::show);
+            route.post("/grade-categories", grade_categories::store);
+            route.put("/grade-categories/{grade_category}", grade_categories::update);
+            route.delete("/grade-categories/{grade_category}", grade_categories::destroy);
+            route.put("/grade-letters", grade_letters::update);
         });
 
         route.prefix("/learn/{course}/assessments/{assessment}").group(|route| {

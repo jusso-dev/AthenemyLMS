@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { AlertTriangle, Check, Download, Minus } from 'lucide-react';
 
 import { Pagination, type Paginator } from '@/components/analytics/pagination';
@@ -44,6 +45,8 @@ interface Props {
     lessons: { id: number; title: string }[];
     learners: Paginator<Learner>;
     at_risk: AtRisk[];
+    at_risk_total: number;
+    risk_only: boolean;
 }
 
 const riskLabel: Record<Risk, string> = { on_track: 'On track', inactive: 'Inactive 14+ days', overdue: 'Overdue' };
@@ -53,7 +56,18 @@ function RiskBadge({ risk }: { risk: Risk }) {
     return <Badge variant={variant}>{riskLabel[risk]}</Badge>;
 }
 
-export default function CourseReport({ course, totals, revenue, lessons, learners, at_risk }: Props) {
+export default function CourseReport({
+    course,
+    totals,
+    revenue,
+    lessons,
+    learners,
+    at_risk,
+    at_risk_total,
+    risk_only,
+}: Props) {
+    const reportUrl = `/dashboard/courses/${course.slug}/reports`;
+
     return (
         <AppLayout title={`${course.title} · Reports`}>
             <PageHeader
@@ -96,7 +110,17 @@ export default function CourseReport({ course, totals, revenue, lessons, learner
                     </CardTitle>
                     <CardDescription>
                         Inactive for more than 14 days or past their due date without completing.
+                        {at_risk_total > at_risk.length ? ` Showing ${at_risk.length} of ${at_risk_total}.` : ''}
                     </CardDescription>
+                    {at_risk_total > 0 ? (
+                        <Link
+                            href={`${reportUrl}?risk=1`}
+                            preserveScroll
+                            className="text-sm font-medium text-primary hover:underline"
+                        >
+                            View all {at_risk_total} at-risk learners
+                        </Link>
+                    ) : null}
                 </CardHeader>
                 <CardContent>
                     {at_risk.length === 0 ? (
@@ -126,7 +150,14 @@ export default function CourseReport({ course, totals, revenue, lessons, learner
                 </CardContent>
             </Card>
 
-            <h2 className="mb-3 text-lg font-semibold">Learner progress</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold">{risk_only ? 'At-risk learners' : 'Learner progress'}</h2>
+                {risk_only ? (
+                    <Link href={reportUrl} preserveScroll className="text-sm text-primary hover:underline">
+                        Show all learners
+                    </Link>
+                ) : null}
+            </div>
             {learners.data.length === 0 ? (
                 <EmptyState title="No learners yet" description="Progress appears once learners enrol." />
             ) : (

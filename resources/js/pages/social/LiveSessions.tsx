@@ -1,4 +1,4 @@
-import { Form, router } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 import { Trash2, Video } from 'lucide-react';
 
 import { CourseManageTabs, fromLocalInput, toLocalInput, type CourseRef } from '@/components/social/course-tabs';
@@ -174,6 +174,12 @@ export default function LiveSessions({ course, sessions, cohorts }: Props) {
                                     >
                                         {session.status}
                                     </Badge>
+                                    <Link
+                                        href={`${base}/${session.id}/attendances`}
+                                        className="text-sm font-medium text-primary hover:underline"
+                                    >
+                                        Attendance<span className="sr-only"> for {session.title}</span>
+                                    </Link>
                                     <Button
                                         variant="ghost"
                                         size="icon"

@@ -32,7 +32,8 @@ async fn fixture() -> laravel::Result<Fixture> {
 
 async fn thread(fixture: &Fixture, author: &User) -> laravel::Result<(DiscussionThread, DiscussionPost)> {
     let thread =
-        app::actions::social::start_thread(&fixture.course, author, "Week 1 questions", "Hello **all**", None).await?;
+        app::actions::social::start_thread(&fixture.course, author, "Week 1 questions", "Hello **all**", None, None)
+            .await?;
     let post = DiscussionPost::query()
         .filter(DiscussionPost::discussion_thread_id.eq(thread.id))
         .first_or_fail()
@@ -535,38 +536,6 @@ async fn the_calendar_lists_sessions_assessments_and_due_dates(app: Application)
         .await
         .assert_inertia()
         .has_count("items", 1);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_calendar_feed_requires_a_valid_signature(app: Application) -> laravel::Result<()> {
-    let fixture = fixture().await?;
-    create!(LiveSession {
-        course_id: fixture.course.id,
-        title: "Feed session",
-        provider_url: "https://zoom.us/j/3",
-        starts_at: laravel::now().plus(3.days()),
-    })
-    .await?;
-
-    app.get(format!("/calendar/{}/feed.ics", fixture.learner.id))
-        .await
-        .assert_forbidden();
-
-    let page = app.get("/dashboard/calendar").acting_as(&fixture.learner).await;
-    let feed_url = page
-        .assert_inertia()
-        .prop("feed_url")
-        .and_then(Value::as_str)
-        .unwrap()
-        .to_string();
-
-    app.get(feed_url)
-        .await
-        .assert_ok()
-        .assert_header_contains("content-type", "text/calendar")
-        .assert_see("SUMMARY:Live: Feed session");
 
     Ok(())
 }

@@ -82,7 +82,7 @@ function SessionList({ title, sessions, course }: { title: string; sessions: Ses
                         <CardContent className="flex flex-wrap gap-3 text-sm">
                             {session.status === 'scheduled' ? (
                                 <a
-                                    href={session.provider_url}
+                                    href={`/learn/${course.slug}/live-sessions/${session.id}/join`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 text-primary hover:underline"

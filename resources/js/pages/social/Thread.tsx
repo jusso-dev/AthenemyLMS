@@ -1,5 +1,5 @@
 import { Form, Link, router } from '@inertiajs/react';
-import { CheckCircle2, EyeOff, Lock, Pin } from 'lucide-react';
+import { Bell, BellOff, CheckCircle2, EyeOff, Lock, Pin, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,7 @@ interface Post {
     body: string | null;
     hidden: boolean;
     is_answer: boolean;
+    unread: boolean;
     created_at: string;
     edited: boolean;
     can_edit: boolean;
@@ -32,9 +33,20 @@ interface Props {
     can_reply: boolean;
     can_mark_answer: boolean;
     current_user_id: number;
+    following: boolean;
+    cohort_name: string | null;
 }
 
-export default function Thread({ course, thread, posts, membership, can_reply, can_mark_answer }: Props) {
+export default function Thread({
+    course,
+    thread,
+    posts,
+    membership,
+    can_reply,
+    can_mark_answer,
+    following,
+    cohort_name,
+}: Props) {
     const base = `/learn/${course.slug}/discussions/${thread.id}`;
     const [opening, ...replies] = posts;
     const topLevel = replies.filter((post) => post.parent_id === null || post.parent_id === opening?.id);
@@ -50,7 +62,31 @@ export default function Thread({ course, thread, posts, membership, can_reply, c
             <PageHeader
                 title={thread.title}
                 actions={
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {cohort_name ? (
+                            <Badge variant="outline">
+                                <Users className="mr-1 h-3 w-3" aria-hidden="true" /> {cohort_name} only
+                            </Badge>
+                        ) : null}
+                        <Form
+                            action={`${base}/subscription`}
+                            method={following ? 'delete' : 'post'}
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing }) => (
+                                <Button type="submit" size="sm" variant="outline" disabled={processing}>
+                                    {following ? (
+                                        <>
+                                            <BellOff className="h-4 w-4" aria-hidden="true" /> Unfollow
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Bell className="h-4 w-4" aria-hidden="true" /> Follow thread
+                                        </>
+                                    )}
+                                </Button>
+                            )}
+                        </Form>
                         {thread.pinned ? (
                             <Badge variant="gold">
                                 <Pin className="mr-1 h-3 w-3" aria-hidden="true" /> Pinned
@@ -204,6 +240,7 @@ function PostCard({
                 post.is_answer && 'border-emerald-400 ring-1 ring-emerald-300',
                 post.hidden && 'opacity-70',
             )}
+            id={`post-${post.id}`}
             aria-label={`Post by ${post.author_name}`}
         >
             <header className="mb-2 flex flex-wrap items-center gap-2 text-sm">
@@ -212,6 +249,7 @@ function PostCard({
                     {formatDateTime(post.created_at)}
                 </time>
                 {post.edited ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+                {post.unread ? <Badge variant="gold">New</Badge> : null}
                 {post.is_answer ? (
                     <Badge variant="success">
                         <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" /> Answer

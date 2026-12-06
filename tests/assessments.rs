@@ -573,9 +573,9 @@ async fn grading_methods_choose_the_course_grade(app: Application) -> laravel::R
             .await
             .assert_inertia()
             .component("assessments/Gradebook")
-            .equals("rows.0.cells.0.score", expected)
-            .equals("rows.0.cells.0.attempts", 3)
-            .equals("rows.0.overall", expected);
+            .equals("rows.data.0.cells.0.score", expected)
+            .equals("rows.data.0.cells.0.attempts", 3)
+            .equals("rows.data.0.overall", expected);
     }
 
     Ok(())
@@ -663,7 +663,7 @@ async fn essays_wait_for_manual_grading(app: Application) -> laravel::Result<()>
         .await
         .assert_inertia()
         .component("assessments/GradingQueue")
-        .has_count("submissions", 1);
+        .has_count("submissions.data", 1);
 
     app.put(format!("{base}/{}", submission.id))
         .acting_as(&quiz.teacher)
@@ -688,7 +688,7 @@ async fn essays_wait_for_manual_grading(app: Application) -> laravel::Result<()>
         .acting_as(&quiz.teacher)
         .await
         .assert_inertia()
-        .has_count("submissions", 0);
+        .has_count("submissions.data", 0);
     let graded_events = LearningEvent::query()
         .filter(LearningEvent::course_id.eq(quiz.course.id))
         .filter(LearningEvent::kind.eq("assessment.graded"))
@@ -860,8 +860,8 @@ async fn gradebook_exports_csv_and_learners_see_their_grades(app: Application) -
     let lines: Vec<&str> = csv.lines().collect();
     assert_eq!(lines.len(), 3);
     assert!(lines[0].starts_with("Learner,Email,Lesson completion %,"));
-    assert!(lines[0].ends_with(",Course grade %"));
-    assert!(csv.contains(&format!("{},{},0,50,50", quiz.learner.name, quiz.learner.email)));
+    assert!(lines[0].ends_with(",Course grade %,Letter"));
+    assert!(csv.contains(&format!("{},{},0,50,50,F", quiz.learner.name, quiz.learner.email)));
     assert!(csv.contains("'=Zed"));
 
     app.get("/dashboard/grades")

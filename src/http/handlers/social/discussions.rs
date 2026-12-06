@@ -7,9 +7,10 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use super::{course_summary, participant, thread_in};
+use crate::actions::community;
 use crate::actions::social::{self, POST_HIDDEN};
 use crate::http::handlers::scorm::packages::course_lessons;
-use crate::models::{Course, DiscussionThread, User};
+use crate::models::{Cohort, CohortMembership, Course, DiscussionThread, User};
 use crate::support::social::markdown;
 
 #[laravel::input]
@@ -20,6 +21,7 @@ pub struct NewThread {
     #[validate(required, max_length(20000))]
     body: String,
     lesson_id: Option<i64>,
+    cohort_id: Option<i64>,
 }
 
 #[laravel::input]
@@ -34,6 +36,9 @@ pub struct ThreadSettings {
 #[laravel::query]
 pub struct ThreadFilters {
     lesson: Option<i64>,
+    cohort: Option<i64>,
+    #[validate(max_length(200))]
+    q: Option<String>,
 }
 
 #[derive(Serialize, db::FromRow)]
@@ -44,9 +49,13 @@ struct ThreadRow {
     locked: bool,
     lesson_id: Option<i64>,
     lesson_title: Option<String>,
+    cohort_id: Option<i64>,
+    cohort_name: Option<String>,
     author_name: String,
     replies: i64,
     answered: bool,
+    unread: i64,
+    following: bool,
     last_post_at: Option<Timestamp>,
     created_at: Timestamp,
 }
@@ -74,6 +83,7 @@ struct PostView {
     body: Option<String>,
     hidden: bool,
     is_answer: bool,
+    unread: bool,
     created_at: Timestamp,
     edited: bool,
     can_edit: bool,
@@ -86,19 +96,39 @@ pub async fn index(
 ) -> laravel::Result<Page> {
     let membership = participant(&user, &course).await?;
     let course_id = course.id;
+    let user_id = user.id;
+    let manager = membership.manager;
     let lesson = filters.lesson;
+    let cohort = filters.cohort;
+    let search = filters
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+        .map(|q| format!("%{}%", q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
 
     let threads = db::query!(
-        "SELECT t.id, t.title, t.pinned, t.locked, t.lesson_id, l.title AS lesson_title, u.name AS author_name,
+        "SELECT t.id, t.title, t.pinned, t.locked, t.lesson_id, l.title AS lesson_title,
+                t.cohort_id, co.name AS cohort_name, u.name AS author_name,
                 GREATEST(COUNT(p.id) - 1, 0) AS replies,
                 COALESCE(BOOL_OR(p.is_answer), false) AS answered,
+                COUNT(p.id) FILTER (WHERE p.author_id <> {user_id} AND (r.last_read_at IS NULL OR p.created_at > r.last_read_at)) AS unread,
+                EXISTS (SELECT 1 FROM discussion_subscriptions ds WHERE ds.discussion_thread_id = t.id AND ds.user_id = {user_id}) AS following,
                 t.last_post_at, t.created_at
          FROM discussion_threads t
          JOIN users u ON u.id = t.author_id
          LEFT JOIN lessons l ON l.id = t.lesson_id
+         LEFT JOIN cohorts co ON co.id = t.cohort_id
+         LEFT JOIN discussion_reads r ON r.discussion_thread_id = t.id AND r.user_id = {user_id}
          LEFT JOIN discussion_posts p ON p.discussion_thread_id = t.id AND p.status = 'visible'
-         WHERE t.course_id = {course_id} AND ({lesson}::bigint IS NULL OR t.lesson_id = {lesson})
-         GROUP BY t.id, l.title, u.name
+         WHERE t.course_id = {course_id}
+           AND ({lesson}::bigint IS NULL OR t.lesson_id = {lesson})
+           AND ({cohort}::bigint IS NULL OR t.cohort_id = {cohort})
+           AND (t.cohort_id IS NULL OR {manager}
+                OR EXISTS (SELECT 1 FROM cohort_memberships m WHERE m.cohort_id = t.cohort_id AND m.user_id = {user_id}))
+           AND ({search}::text IS NULL OR t.title ILIKE {search} OR EXISTS (
+                SELECT 1 FROM discussion_posts sp WHERE sp.discussion_thread_id = t.id AND sp.status = 'visible' AND sp.body ILIKE {search}))
+         GROUP BY t.id, l.title, co.name, u.name, r.last_read_at
          ORDER BY t.pinned DESC, COALESCE(t.last_post_at, t.created_at) DESC, t.id DESC
          LIMIT 100"
     )
@@ -111,7 +141,10 @@ pub async fn index(
             course => course_summary(&course),
             threads,
             lessons => course_lessons(course.id).await?,
+            cohorts => postable_cohorts(&course, &user, membership.manager).await?,
             lesson_filter => lesson,
+            cohort_filter => cohort,
+            search => filters.q.clone().unwrap_or_default(),
             membership,
         },
     ))
@@ -122,7 +155,7 @@ pub async fn store(
     course: Course,
     Valid(form): Valid<NewThread>,
 ) -> laravel::Result<Redirect> {
-    participant(&user, &course).await?;
+    let membership = participant(&user, &course).await?;
 
     if let Some(lesson_id) = form.lesson_id {
         let course_id = course.id;
@@ -140,7 +173,23 @@ pub async fn store(
         }
     }
 
-    let thread = social::start_thread(&course, &user, &form.title, &form.body, form.lesson_id).await?;
+    if let Some(cohort_id) = form.cohort_id {
+        let allowed = postable_cohorts(&course, &user, membership.manager)
+            .await?
+            .iter()
+            .any(|cohort| cohort["id"] == cohort_id);
+        if !allowed {
+            invalid!(cohort_id => "Choose a cohort you belong to.");
+        }
+    }
+
+    let thread = social::start_thread(&course, &user, &form.title, &form.body, form.lesson_id, form.cohort_id).await?;
+    community::follow(&thread, user.id).await?;
+    let opening = crate::models::DiscussionPost::query()
+        .filter(crate::models::DiscussionPost::discussion_thread_id.eq(thread.id))
+        .first_or_fail()
+        .await?;
+    community::notify_post(&course, &thread, &opening, &user).await?;
 
     Ok(redirect!(show, &course, &thread))
 }
@@ -152,7 +201,11 @@ pub async fn show(
 ) -> laravel::Result<Page> {
     let membership = participant(&user, &course).await?;
     thread_in(&discussion_thread, &course)?;
+    laravel::abort_unless(community::can_see(&discussion_thread, &user, membership).await?, 404)?;
 
+    let last_read = community::last_read(&discussion_thread, user.id).await?;
+    community::mark_read(&discussion_thread, user.id).await?;
+    let following = community::is_following(&discussion_thread, user.id).await?;
     let thread_id = discussion_thread.id;
     let rows = db::query!(
         "SELECT p.id, p.parent_id, p.author_id, u.name AS author_name, p.body, p.status, p.is_answer, p.created_at, p.updated_at
@@ -179,6 +232,7 @@ pub async fn show(
                 body: (row.author_id == user.id && !hidden).then_some(row.body),
                 hidden,
                 is_answer: row.is_answer,
+                unread: row.author_id != user.id && last_read.is_none_or(|read| row.created_at > read),
                 created_at: row.created_at,
                 edited: row.updated_at > row.created_at,
             }
@@ -195,6 +249,11 @@ pub async fn show(
             can_reply => social::can_post_in(&discussion_thread, membership),
             can_mark_answer => social::can_mark_answer(&discussion_thread, &user, membership),
             current_user_id => user.id,
+            following,
+            cohort_name => match discussion_thread.cohort_id {
+                Some(id) => Cohort::find(id).await?.map(|cohort| cohort.name),
+                None => None,
+            },
         },
     ))
 }
@@ -231,4 +290,24 @@ pub async fn destroy(
     inertia::flash("toast", "Thread deleted.")?;
 
     Ok(redirect!(index, &course))
+}
+
+/// Cohorts the user may start a thread in: every course cohort for staff, their own for learners.
+async fn postable_cohorts(course: &Course, user: &User, manager: bool) -> laravel::Result<Vec<serde_json::Value>> {
+    let mut cohorts = Cohort::query().filter(Cohort::course_id.eq(course.id));
+    if !manager {
+        let mine = CohortMembership::query()
+            .filter(CohortMembership::user_id.eq(user.id))
+            .pluck(CohortMembership::cohort_id)
+            .await?;
+        cohorts = cohorts.filter(Cohort::id.is_in(mine));
+    }
+
+    Ok(cohorts
+        .order_by(Cohort::name.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|cohort| serde_json::json!({ "id": cohort.id, "name": cohort.name }))
+        .collect())
 }

@@ -69,6 +69,7 @@ pub async fn show(
                 "started_at": attempt.started_at,
                 "deadline_at": effective_deadline(&assessment, &attempt),
                 "answers": attempt.answers,
+                "is_preview": attempt.is_preview,
             }),
             server_now => laravel::now().timestamp(),
             questions,

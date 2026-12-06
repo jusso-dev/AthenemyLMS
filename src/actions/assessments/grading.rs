@@ -90,8 +90,10 @@ pub async fn grade(
     })
     .await?;
 
-    record_event("assessment.graded", course, assessment, &submission).await?;
-    after_graded(&submission, assessment).await?;
+    if !submission.is_preview {
+        record_event("assessment.graded", course, assessment, &submission).await?;
+        after_graded(&submission, assessment).await?;
+    }
 
     Ok(submission)
 }

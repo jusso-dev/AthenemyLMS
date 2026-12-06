@@ -18,10 +18,19 @@ import { PageHeader } from '@/components/ui/misc';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 
+import { PreviewNotice } from './Intro';
+
 interface Props {
     course: CourseRef;
     assessment: { id: number; title: string; description: string | null; type: AssessmentType };
-    attempt: { id: number; attempt_number: number; started_at: string; deadline_at: string | null; answers: Answers };
+    attempt: {
+        id: number;
+        attempt_number: number;
+        started_at: string;
+        deadline_at: string | null;
+        answers: Answers;
+        is_preview: boolean;
+    };
     server_now: string;
     questions: LearnerQuestion[];
 }
@@ -88,10 +97,11 @@ export default function Take({ course, assessment, attempt, server_now, question
     return (
         <AppLayout title={assessment.title}>
             <PageHeader
-                eyebrow={`${course.title} · Attempt ${attempt.attempt_number}`}
+                eyebrow={`${course.title} · ${attempt.is_preview ? 'Preview' : `Attempt ${attempt.attempt_number}`}`}
                 title={assessment.title}
                 description={assessment.description ?? undefined}
             />
+            {attempt.is_preview ? <PreviewNotice /> : null}
 
             <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-3 backdrop-blur">
                 <div className="text-sm text-muted-foreground">

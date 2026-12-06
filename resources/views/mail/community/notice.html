@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ email.heading }}</h1>
+    <p>Hi {{ email.recipient_name }},</p>
+    <p>{{ email.body }}</p>
+    {% if email.excerpt %}<blockquote>{{ email.excerpt }}</blockquote>{% endif %}
+    {{ mail.button(email.action_label, email.action_url) }}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        You're receiving this because you follow this discussion or were mentioned in {{ email.course_title }}.
+        If the button doesn't work, paste this link into your browser: {{ email.action_url }}
+    {% endcall %}
+{% endblock %}

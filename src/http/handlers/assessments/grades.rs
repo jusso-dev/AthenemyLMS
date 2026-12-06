@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::authorize_learner;
-use crate::actions::assessments::gradebook::{self, Weighting};
+use crate::actions::assessments::gradebook::{self, Learners, Weighting};
 use crate::actions::assessments::scoring;
 use crate::models::{Assessment, Course, Enrollment, EnrollmentStatus, User};
 
@@ -56,7 +56,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, course: Course) -> l
 /// Hides any score whose feedback policy hasn't released it, and leaves it out of the overall
 /// grade so the learner can't infer it...
 async fn learner_breakdown(course: &Course, user: &User) -> laravel::Result<(Vec<Value>, Option<i32>, u8)> {
-    let book = gradebook::for_course(course, Weighting::Equal, Some(user.id)).await?;
+    let book = gradebook::for_course(course, Weighting::Equal, Learners::Only(user.id)).await?;
     let Some(row) = book.rows.into_iter().next() else {
         return Ok((Vec::new(), None, 0));
     };

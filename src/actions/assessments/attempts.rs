@@ -4,10 +4,11 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
-use super::{after_graded, questions, record_event, scoring};
+use super::questions::{self, Question};
+use super::{after_graded, record_event, scoring};
 use crate::models::{
     Assessment, AssessmentAttempt, AssessmentQuestion, AssessmentSubmission, AssessmentType, Course, Enrollment,
-    SubmissionStatus, User,
+    QuestionBankQuestion, SubmissionStatus, User,
 };
 
 /// Seconds after the deadline a submission still counts, covering ordinary network latency.
@@ -45,7 +46,12 @@ pub fn now() -> Timestamp {
 }
 
 /// The attempt's deadline, pulled in if the teacher has since moved the closing time earlier.
+/// Previews ignore the assessment window so staff can try it before it opens or after it closes.
 pub fn effective_deadline(assessment: &Assessment, attempt: &AssessmentAttempt) -> Option<Timestamp> {
+    if attempt.is_preview {
+        return attempt.deadline_at;
+    }
+
     match (attempt.deadline_at, assessment.closes_at) {
         (Some(deadline), Some(closes_at)) => Some(deadline.min(closes_at)),
         (deadline, closes_at) => deadline.or(closes_at),
@@ -57,10 +63,7 @@ pub fn is_expired(assessment: &Assessment, attempt: &AssessmentAttempt) -> bool 
 }
 
 pub fn deadline_for(assessment: &Assessment, started_at: Timestamp) -> Option<Timestamp> {
-    let timed = assessment
-        .time_limit_minutes
-        .filter(|minutes| *minutes > 0)
-        .map(|minutes| started_at + i64::from(minutes).minutes());
+    let timed = timed_deadline(assessment, started_at);
 
     match (timed, assessment.closes_at) {
         (Some(timed), Some(closes_at)) => Some(timed.min(closes_at)),
@@ -68,17 +71,34 @@ pub fn deadline_for(assessment: &Assessment, started_at: Timestamp) -> Option<Ti
     }
 }
 
+/// Real attempts the learner has used. Staff previews never count.
+fn timed_deadline(assessment: &Assessment, started_at: Timestamp) -> Option<Timestamp> {
+    assessment
+        .time_limit_minutes
+        .filter(|minutes| *minutes > 0)
+        .map(|minutes| started_at + i64::from(minutes).minutes())
+}
+
 pub async fn attempts_used(assessment_id: i64, user_id: i64) -> laravel::Result<i32> {
     let attempts = AssessmentAttempt::query()
         .filter(AssessmentAttempt::assessment_id.eq(assessment_id) & AssessmentAttempt::user_id.eq(user_id))
+        .filter(AssessmentAttempt::is_preview.eq(false))
         .max(AssessmentAttempt::attempt_number)
         .await?;
     let submissions = AssessmentSubmission::query()
         .filter(AssessmentSubmission::assessment_id.eq(assessment_id) & AssessmentSubmission::user_id.eq(user_id))
+        .filter(AssessmentSubmission::is_preview.eq(false))
         .max(AssessmentSubmission::attempt_number)
         .await?;
 
     Ok(attempts.unwrap_or(0).max(submissions.unwrap_or(0)))
+}
+
+/// Course staff without a learner enrolment take assessments in preview mode: the attempt is
+/// graded so they can see the learner experience, but it never reaches the gradebook, events,
+/// attempt limits, or course completion.
+pub async fn is_preview_for(user: &User, course: &Course) -> laravel::Result<bool> {
+    Ok(!Enrollment::has_access(user.id, course.id).await?)
 }
 
 pub async fn open_attempt(assessment_id: i64, user_id: i64) -> laravel::Result<Option<AssessmentAttempt>> {
@@ -112,6 +132,7 @@ pub async fn start(
     user: &User,
 ) -> laravel::Result<Result<AssessmentAttempt, Blocked>> {
     finalize_expired(course, assessment, user).await?;
+    let preview = is_preview_for(user, course).await?;
 
     db::transaction(async |_| {
         Enrollment::query()
@@ -125,24 +146,32 @@ pub async fn start(
         }
 
         let used = attempts_used(assessment.id, user.id).await?;
-        if let Some(blocked) = blocked_from_starting(assessment, used) {
+        if !preview && let Some(blocked) = blocked_from_starting(assessment, used) {
             return Ok(Err(blocked));
         }
 
-        let question_ids = select_questions(assessment).await?;
-        if question_ids.is_empty() && assessment.kind != AssessmentType::Assignment {
+        let questions = select_questions(assessment).await?;
+        if questions.is_empty() && assessment.kind != AssessmentType::Assignment {
             return Ok(Err(Blocked::NoQuestions));
         }
 
+        discard_previews(assessment.id, user.id).await?;
         let started_at = now();
+        let deadline_at = if preview {
+            timed_deadline(assessment, started_at)
+        } else {
+            deadline_for(assessment, started_at)
+        };
         let inserted = db::transaction(async |_| {
             create!(AssessmentAttempt {
                 assessment_id: assessment.id,
                 user_id: user.id,
                 attempt_number: used + 1,
-                question_ids: json!(question_ids),
+                question_ids: json!(questions.iter().map(|question| question.id).collect::<Vec<_>>()),
+                question_snapshot: json!(questions),
+                is_preview: preview,
                 started_at,
-                deadline_at: deadline_for(assessment, started_at),
+                deadline_at,
             })
             .await
         })
@@ -241,7 +270,15 @@ pub async fn finalize_expired(course: &Course, assessment: &Assessment, user: &U
     Ok(())
 }
 
-pub async fn questions_for(attempt: &AssessmentAttempt) -> laravel::Result<Vec<AssessmentQuestion>> {
+/// The questions exactly as the attempt saw them. Attempts from before snapshots existed fall
+/// back to the assessment's current questions.
+pub async fn questions_for(attempt: &AssessmentAttempt) -> laravel::Result<Vec<Question>> {
+    if let Some(snapshot) = &attempt.question_snapshot
+        && let Ok(questions) = serde_json::from_value::<Vec<Question>>(snapshot.clone())
+    {
+        return Ok(questions);
+    }
+
     let ids: Vec<i64> = serde_json::from_value(attempt.question_ids.clone()).unwrap_or_default();
     let mut questions = AssessmentQuestion::query()
         .filter(AssessmentQuestion::id.is_in(ids.clone()))
@@ -250,7 +287,23 @@ pub async fn questions_for(attempt: &AssessmentAttempt) -> laravel::Result<Vec<A
 
     questions.sort_by_key(|question| ids.iter().position(|id| *id == question.id));
 
-    Ok(questions)
+    Ok(questions.iter().map(Question::from).collect())
+}
+
+/// Clears a user's finished previews so each preview starts clean and never piles up.
+async fn discard_previews(assessment_id: i64, user_id: i64) -> laravel::Result<()> {
+    AssessmentSubmission::query()
+        .filter(AssessmentSubmission::assessment_id.eq(assessment_id) & AssessmentSubmission::user_id.eq(user_id))
+        .filter(AssessmentSubmission::is_preview.eq(true))
+        .delete()
+        .await?;
+    AssessmentAttempt::query()
+        .filter(AssessmentAttempt::assessment_id.eq(assessment_id) & AssessmentAttempt::user_id.eq(user_id))
+        .filter(AssessmentAttempt::is_preview.eq(true) & AssessmentAttempt::submitted_at.is_not_null())
+        .delete()
+        .await?;
+
+    Ok(())
 }
 
 async fn finalize(
@@ -295,47 +348,99 @@ async fn finalize(
         status,
         question_scores,
         graded_at: (!manual).then_some(submitted_at),
+        is_preview: attempt.is_preview,
     })
     .await?;
 
-    record_event("assessment.submitted", course, assessment, &submission).await?;
-    if !manual {
-        record_event("assessment.graded", course, assessment, &submission).await?;
+    if !submission.is_preview {
+        record_event("assessment.submitted", course, assessment, &submission).await?;
+        if !manual {
+            record_event("assessment.graded", course, assessment, &submission).await?;
+        }
     }
 
     Ok(submission)
 }
 
-/// Chooses the attempt's questions: a random draw of `random_question_count` from the pool, shown
-/// shuffled or in authored order.
-async fn select_questions(assessment: &Assessment) -> laravel::Result<Vec<i64>> {
-    let ordered = AssessmentQuestion::query()
+/// Chooses the attempt's questions from the assessment's own questions plus, when it links a
+/// question bank, the bank's current questions. A `random_question_count` draws that many at
+/// random, shown shuffled or in authored order.
+async fn select_questions(assessment: &Assessment) -> laravel::Result<Vec<Question>> {
+    let mut pool: Vec<Question> = AssessmentQuestion::query()
         .filter(AssessmentQuestion::assessment_id.eq(assessment.id))
         .order_by(AssessmentQuestion::position.asc())
         .order_by(AssessmentQuestion::id.asc())
-        .pluck(AssessmentQuestion::id)
-        .await?;
-    let draw = assessment.random_question_count.filter(|count| *count > 0);
-
-    if !assessment.shuffle_questions && draw.is_none() {
-        return Ok(ordered);
-    }
-
-    let id = assessment.id;
-    let mut picked = Vec::with_capacity(ordered.len());
-    for row in db::query!("SELECT id FROM assessment_questions WHERE assessment_id = {id} ORDER BY random()")
-        .select()
+        .get()
         .await?
-    {
-        picked.push(row.try_get::<i64>("id")?);
+        .iter()
+        .map(Question::from)
+        .collect();
+    if let Some(bank_id) = assessment.question_bank_id {
+        let bank = QuestionBankQuestion::query()
+            .filter(QuestionBankQuestion::question_bank_id.eq(bank_id))
+            .order_by(QuestionBankQuestion::id.asc())
+            .get()
+            .await?;
+        pool.extend(bank.iter().map(Question::from));
     }
 
+    let draw = assessment
+        .random_question_count
+        .filter(|count| *count > 0)
+        .map(|count| count as usize);
+    if !assessment.shuffle_questions && draw.is_none() {
+        return Ok(pool);
+    }
+
+    let mut order: Vec<usize> = (0..pool.len()).collect();
+    shuffle(&mut order, random_seed());
     if let Some(count) = draw {
-        picked.truncate(count as usize);
+        order.truncate(count);
     }
     if !assessment.shuffle_questions {
-        picked.sort_by_key(|id| ordered.iter().position(|other| other == id));
+        order.sort_unstable();
     }
 
-    Ok(picked)
+    Ok(order.into_iter().map(|index| pool[index].clone()).collect())
+}
+
+/// Fisher-Yates driven by SplitMix64, so a draw is reproducible from its seed and doesn't depend
+/// on the database's random function...
+pub fn shuffle<T>(items: &mut [T], seed: u64) {
+    let mut state = seed;
+    for i in (1..items.len()).rev() {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        items.swap(i, (z % (i as u64 + 1)) as usize);
+    }
+}
+
+fn random_seed() -> u64 {
+    laravel::str::random(16)
+        .bytes()
+        .fold(0xCBF2_9CE4_8422_2325, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shuffle;
+
+    #[test]
+    fn shuffles_are_reproducible_permutations() {
+        let mut first: Vec<u32> = (0..20).collect();
+        let mut second = first.clone();
+        shuffle(&mut first, 42);
+        shuffle(&mut second, 42);
+
+        assert_eq!(first, second);
+        assert_ne!(first, (0..20).collect::<Vec<_>>());
+        let mut sorted = first.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..20).collect::<Vec<_>>());
+    }
 }

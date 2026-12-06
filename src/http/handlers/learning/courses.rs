@@ -115,7 +115,7 @@ async fn passed_assessment_ids(user_id: i64, course_id: i64) -> laravel::Result<
     laravel::db::query!(
         "SELECT DISTINCT s.assessment_id FROM assessment_submissions s
          JOIN assessments a ON a.id = s.assessment_id
-         WHERE s.user_id = {user_id} AND a.course_id = {course_id} AND s.passed"
+         WHERE s.user_id = {user_id} AND a.course_id = {course_id} AND s.passed AND NOT s.is_preview"
     )
     .select_as::<i64>()
     .await

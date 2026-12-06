@@ -39,6 +39,7 @@ interface Props {
     open_attempt: { id: number; attempt_number: number; deadline_at: string | null } | null;
     blocked: string | null;
     history: HistoryRow[];
+    preview: boolean;
 }
 
 export interface HistoryRow {
@@ -51,7 +52,7 @@ export interface HistoryRow {
     passed: boolean | null;
 }
 
-export default function Intro({ course, assessment, attempts_used, open_attempt, blocked, history }: Props) {
+export default function Intro({ course, assessment, attempts_used, open_attempt, blocked, history, preview }: Props) {
     const remaining = assessment.max_attempts ? Math.max(0, assessment.max_attempts - attempts_used) : null;
 
     return (
@@ -63,6 +64,7 @@ export default function Intro({ course, assessment, attempts_used, open_attempt,
                 <ArrowLeft className="h-4 w-4" /> Back to {course.title}
             </Link>
             <PageHeader eyebrow={assessmentTypeLabels[assessment.type]} title={assessment.title} />
+            {preview ? <PreviewNotice /> : null}
 
             <div className="grid max-w-3xl gap-6">
                 {assessment.description ? (
@@ -105,7 +107,7 @@ export default function Intro({ course, assessment, attempts_used, open_attempt,
                                     variant="gold"
                                     href={learnUrl(course, assessment.id, `/attempts/${open_attempt.id}`)}
                                 >
-                                    Resume attempt
+                                    {preview ? 'Resume preview' : 'Resume attempt'}
                                 </LinkButton>
                             </>
                         ) : blocked ? (
@@ -122,7 +124,11 @@ export default function Intro({ course, assessment, attempts_used, open_attempt,
                                 <Form action={learnUrl(course, assessment.id, '/attempts')} method="post">
                                     {({ processing }) => (
                                         <Button type="submit" variant="gold" disabled={processing}>
-                                            {attempts_used > 0 ? 'Start new attempt' : 'Start'}
+                                            {preview
+                                                ? 'Start preview'
+                                                : attempts_used > 0
+                                                  ? 'Start new attempt'
+                                                  : 'Start'}
                                         </Button>
                                     )}
                                 </Form>
@@ -206,5 +212,17 @@ export function HistoryTable({
                 ))}
             </tbody>
         </Table>
+    );
+}
+
+export function PreviewNotice() {
+    return (
+        <p
+            role="note"
+            className="mb-6 max-w-3xl rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+        >
+            Preview mode: you're viewing this as staff. Preview attempts are graded for you but never count towards
+            attempts, the gradebook, or course completion.
+        </p>
     );
 }
