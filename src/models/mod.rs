@@ -1,5 +1,6 @@
 mod assessment;
 mod catalog_extra;
+mod authoring_extra;
 mod commerce;
 mod course;
 mod curriculum;
@@ -11,6 +12,7 @@ mod user;
 
 pub use assessment::*;
 pub use catalog_extra::*;
+pub use authoring_extra::*;
 pub use commerce::*;
 pub use course::*;
 pub use curriculum::*;
