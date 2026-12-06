@@ -735,9 +735,9 @@ async fn the_library_lists_seeded_templates(app: Application) -> laravel::Result
         .await
         .assert_inertia()
         .component("authoring/Library/Index")
-        .has_count("templates", 6);
+        .has_count("templates", 15);
 
-    app.get("/dashboard/library?category=Privacy")
+    app.get("/dashboard/library?category=Policy")
         .acting_as(&owner)
         .await
         .assert_inertia()
@@ -764,8 +764,8 @@ async fn using_a_template_creates_an_org_course_with_lessons_and_a_quiz(app: App
         .await?
         .expect("course");
     assert_eq!(course.organization_id, Some(organization.id));
-    assert_eq!(course.source_template_version, Some(1));
-    assert_eq!(course.template_category.as_deref(), Some("Security"));
+    assert_eq!(course.source_template_version, Some(2));
+    assert_eq!(course.template_category.as_deref(), Some("Security Awareness"));
     assert!(course.required_for_members);
     assert_eq!(course.status, CourseStatus::Draft);
 
@@ -778,7 +778,7 @@ async fn using_a_template_creates_an_org_course_with_lessons_and_a_quiz(app: App
             .filter(Lesson::section_id.is_in(sections))
             .count()
             .await?,
-        5
+        4
     );
     let assessment = Assessment::first_where(Assessment::course_id.eq(course.id))
         .await?
@@ -789,7 +789,7 @@ async fn using_a_template_creates_an_org_course_with_lessons_and_a_quiz(app: App
             .filter(AssessmentQuestion::assessment_id.eq(assessment.id))
             .count()
             .await?,
-        2
+        7
     );
 
     app.post(adopt)
