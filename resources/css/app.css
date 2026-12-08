@@ -1,0 +1,276 @@
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource-variable/geist-mono';
+@import 'tailwindcss';
+@import './tokens.css';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-paper-2: var(--paper-2);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary-dark: var(--primary-dark);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-gold: var(--gold);
+    --color-gold-ink: var(--gold-ink);
+    --color-navy: var(--navy);
+    --color-navy-foreground: var(--navy-foreground);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-destructive: var(--destructive);
+    --color-destructive-soft: var(--destructive-soft);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --radius-sm: calc(var(--radius) - 2px);
+    --radius-md: var(--radius);
+    --radius-lg: calc(var(--radius) + 2px);
+    --radius-xl: calc(var(--radius) + 4px);
+    --font-sans: var(--font-body);
+    --font-serif: var(--font-display);
+    --font-mono: var(--font-code);
+}
+
+* {
+    border-color: var(--border);
+}
+
+html,
+body {
+    overflow-x: clip;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* iOS zooms into any field under 16px; raw inputs outside the Input primitive get the same floor. */
+@media (max-width: 639px) {
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    select,
+    textarea {
+        font-size: max(16px, 1em);
+    }
+}
+
+body {
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Grid items default to min-width: auto, so one long word or wide table stretches the
+   whole column past a phone screen. Let them shrink; wide content scrolls inside its own region. */
+:where(.grid) > * {
+    min-width: 0;
+}
+
+/* Horizontal scrollers show a soft edge where more content is hidden (pure CSS, scroll-driven). */
+/* The timeline is inactive when nothing overflows, so short tables are never faded. */
+.scroll-fade,
+.tab-scroll {
+    scrollbar-width: none;
+}
+
+/* Overflow scrollers are containing blocks, so absolutely positioned children (sr-only labels) stay inside. */
+:where(.overflow-x-auto, .overflow-auto) {
+    position: relative;
+}
+.scroll-fade::-webkit-scrollbar,
+.tab-scroll::-webkit-scrollbar {
+    display: none;
+}
+@supports (animation-timeline: scroll(x self)) {
+    .scroll-fade,
+    .tab-scroll {
+        animation: scroll-edge linear both;
+        animation-timeline: scroll(x self);
+    }
+}
+@keyframes scroll-edge {
+    from {
+        mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+    }
+    1% {
+        mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+    }
+    99% {
+        mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+    }
+    to {
+        mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+    }
+}
+
+h1,
+h2,
+h3,
+h4 {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+:where(.font-serif) {
+    font-style: normal;
+    letter-spacing: -0.02em;
+}
+
+:focus-visible {
+    outline-color: var(--ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 1ms !important;
+        animation-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+
+/* Links inside running text must not rely on colour alone (WCAG 1.4.1). */
+:where(p, li, dd, td) > a.text-primary,
+:where(p, li, dd) > a[href]:not([class*='inline-flex']):not([class*='rounded']) {
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+}
+
+.prose-lesson {
+    @apply text-base leading-[1.75];
+}
+.prose-lesson > * {
+    max-width: 70ch;
+}
+.prose-lesson h1 {
+    @apply mt-10 mb-3 font-serif text-2xl font-semibold;
+}
+.prose-lesson h2 {
+    @apply mt-10 mb-3 font-serif text-xl font-semibold;
+}
+.prose-lesson h3 {
+    @apply mt-8 mb-2 text-lg font-semibold;
+}
+.prose-lesson p {
+    @apply my-4;
+}
+.prose-lesson ul {
+    @apply my-3 list-disc pl-6;
+}
+.prose-lesson ol {
+    @apply my-3 list-decimal pl-6;
+}
+.prose-lesson blockquote {
+    @apply my-6 border-l-2 border-gold pl-5 text-lg leading-relaxed text-foreground;
+}
+.prose-lesson code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;
+}
+.prose-lesson pre {
+    @apply my-4 overflow-x-auto rounded-md bg-muted p-4;
+}
+.prose-lesson a {
+    @apply text-primary underline underline-offset-2;
+}
+.prose-lesson img {
+    @apply my-4 h-auto max-w-full rounded-md border;
+}
+.prose-lesson table {
+    @apply my-4 block w-full overflow-x-auto border-collapse text-sm;
+}
+.prose-lesson th,
+.prose-lesson td {
+    @apply border px-3 py-2 align-top;
+}
+.prose-lesson th {
+    @apply bg-muted font-semibold;
+}
+.prose-lesson del {
+    @apply text-muted-foreground;
+}
+.prose-lesson li:has(> input[type='checkbox']) {
+    @apply list-none;
+}
+.prose-lesson li > input[type='checkbox'] {
+    @apply mr-2 -ml-5 align-middle accent-primary;
+}
+.prose-lesson sup.footnote-reference a {
+    @apply text-xs no-underline;
+}
+.prose-lesson .footnote-definition {
+    @apply mt-2 flex gap-2 border-t pt-2 text-sm text-muted-foreground first-of-type:mt-6;
+}
+.prose-lesson .footnote-definition p {
+    @apply my-0;
+}
+.prose-lesson pre code {
+    @apply bg-transparent p-0;
+}
+
+/* Syntax highlighting: classes are syntect scopes prefixed `hl-`, coloured with brand tokens. */
+.prose-lesson .hl-comment {
+    @apply text-muted-foreground italic;
+}
+.prose-lesson .hl-keyword,
+.prose-lesson .hl-storage {
+    color: #8a3ffc;
+}
+.prose-lesson .hl-string {
+    color: #0f7b3d;
+}
+.prose-lesson .hl-constant,
+.prose-lesson .hl-numeric {
+    color: #b45309;
+}
+.prose-lesson .hl-entity.hl-name,
+.prose-lesson .hl-support.hl-function {
+    color: #1d4ed8;
+}
+.prose-lesson .hl-invalid {
+    @apply text-destructive;
+}
+.dark .prose-lesson .hl-keyword,
+.dark .prose-lesson .hl-storage {
+    color: #c4a7ff;
+}
+.dark .prose-lesson .hl-string {
+    color: #7ee2a8;
+}
+.dark .prose-lesson .hl-constant,
+.dark .prose-lesson .hl-numeric {
+    color: #fbbf72;
+}
+.dark .prose-lesson .hl-entity.hl-name,
+.dark .prose-lesson .hl-support.hl-function {
+    color: #93c5fd;
+}

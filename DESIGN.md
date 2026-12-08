@@ -1,195 +1,157 @@
-# Athenemy Design System
+# Athenemy Design System — Scholarly Ledger
 
-## Brand Direction
+This is the locked design system for Athenemy. Read it before you build or restyle any page. Pages share this system; they do not each invent their own. If a page needs something this file doesn't allow, amend the file first.
 
-Athenemy should feel calm, premium, scholarly, and trustworthy. The visual language is inspired by Athena as a symbol of wisdom, but the product must remain a modern LMS and SaaS application, not a mythology-themed website.
+Tokens live in [`resources/css/tokens.css`](resources/css/tokens.css) and are mapped to Tailwind utilities in [`resources/css/app.css`](resources/css/app.css). Shared primitives live in [`resources/js/components/ui/`](resources/js/components/ui/).
 
-The brand expression is minimalist Greek wisdom: geometric, disciplined, spacious, and direct. Use symbolic references sparingly through simple shapes such as an owl eye, shield, open book, or Greek column. Avoid decorative mythology art.
+## Direction
 
-## Logo
+Calm, scholarly, trustworthy. The product should read like a well-kept ledger on warm paper: plain Poppins type in navy ink, with structure from thin rules and whitespace rather than boxes. It is a working LMS, not a mythology site. The Athena idea lives in the logo mark and nowhere else.
 
-The primary logo is a clean vector-style mark plus wordmark.
+Genre: editorial, applied to product UI.
 
-- Composition: icon on the left, wordmark "Athenemy" on the right.
-- Background: deep royal navy.
-- Mark color: metallic gold.
-- Wordmark color: metallic gold.
-- Style: flat vector, minimalist, geometric, premium.
-- Use case: SaaS app header, sidebar, public portal header, auth screens, certificates, and export surfaces.
+## Page families
 
-The logo must remain legible at small sizes. Prefer strong simple geometry over detailed illustration.
+| Family    | Routes                                        | Shape                                                                                                                               |
+| --------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Marketing | `/`, `/courses`, `/courses/{slug}`, `/pricing`, `/about` | Large display heading, a short paragraph, one primary action, then a ruled list or grid. No full-bleed navy slabs.            |
+| App       | `/dashboard/**`, `/learn/**`                  | Light paper sidebar, `PageHeader`, then `Section` blocks separated by rules. Cards only for forms, framed tools and side panels.     |
+| Reading   | Lessons, pages, discussions                   | `.prose-lesson` at about 70 characters per line, gold rule on block quotes.                                                         |
+| Auth      | `/login`, `/register`, password flows         | Navy panel with the quote (5/12 width), form on paper (7/12 width).                                                                 |
+| Portals   | `/p/**`                                       | Use the organisation's own colours through `portal-theme.tsx`. The system's type and spacing still apply.                           |
 
-### Logo Motif
+## Colour
 
-Use one subtle Athena-inspired symbol only:
+OKLCH throughout. The brand is two colours, used sparingly:
 
-- Owl-eye motif for wisdom.
-- Shield motif for trust and structure.
-- Open book motif for learning.
-- Greek column motif for scholarship.
+| Token            | Value                    | Role                                                                    |
+| ---------------- | ------------------------ | ----------------------------------------------------------------------- |
+| `--background`   | `oklch(98.4% 0.007 85)`  | Warm ivory paper, the page background                                   |
+| `--paper-2`      | `oklch(96.6% 0.01 85)`   | Sidebar, table heads, thumbnails without images                         |
+| `--card`         | `oklch(99.6% 0.003 85)`  | Form panels and framed tools                                            |
+| `--foreground`   | `oklch(21% 0.06 262)`    | Navy ink for text                                                       |
+| `--muted-foreground` | `oklch(47% 0.03 262)` | Secondary text (≥ 4.5:1 on paper)                                       |
+| `--border`       | `oklch(90.5% 0.012 85)`  | Hairline rules                                                          |
+| `--navy`         | `oklch(21% 0.075 262)`   | Primary buttons, avatar discs, the auth panel                           |
+| `--gold`         | `oklch(76% 0.14 86)`     | Progress fills, the current-page marker, active tab underline, certificates |
+| `--gold-ink`     | `oklch(50% 0.1 80)`      | Gold when it has to be text or an icon on paper                         |
 
-Do not combine multiple symbols unless the result still reads as one simple mark.
+Status colours come in pairs: an ink for text and icons, and a soft wash behind it. The pairs are `success`, `warning`, `destructive` and `info`. Use `text-success`, `bg-warning-soft` and so on. **Never use raw Tailwind palette colours** (`emerald-*`, `amber-*`, `red-*`, `slate-*`) in app code.
 
-### Logo Constraints
+**Gold discipline.** Gold covers at most about 5 % of any viewport. It is never a button fill outside ceremonial moments (certificates, upgrade), never body text, and never decoration.
 
-Do not use:
-
-- Multiple logo variations in one asset.
-- Logo sheets.
-- Mockup backgrounds.
-- 3D effects.
-- Gradients.
-- Glow.
-- Bevels.
-- Shadows.
-- Tiny details.
-- Full goddess faces.
-- Realistic helmets.
-- Illustration scenes.
-- Taglines.
-- Extra icons.
-- Color palette displays inside logo artwork.
-- Typography boards inside logo artwork.
-
-## Color
-
-The brand palette is intentionally narrow. Use only two main brand colors.
-
-| Token         |       Hex | Role                                                         |
-| ------------- | --------: | ------------------------------------------------------------ |
-| Royal Navy    | `#071A3D` | Primary brand background, app chrome, high-emphasis surfaces |
-| Metallic Gold | `#D4AF37` | Brand mark, wordmark, premium accents, certificate emphasis  |
-
-### Color Strategy
-
-Product UI should be restrained. Royal Navy and Metallic Gold are brand anchors, not decoration. Gold should be used for brand identity, selected premium moments, certificate surfaces, and high-value visual emphasis. It should not become the default color for every button, badge, link, or chart.
-
-### Light Theme Tokens
-
-Use tinted neutrals that harmonize with Royal Navy.
-
-| Token              | Suggested Value | Usage                                  |
-| ------------------ | --------------: | -------------------------------------- |
-| Background         |       `#F8FAFC` | Main app background                    |
-| Foreground         |       `#0B1630` | Primary text                           |
-| Card               |       `#FFFFFF` | Cards and form panels                  |
-| Muted              |       `#F1F5F9` | Secondary panels and inactive controls |
-| Muted Foreground   |       `#64748B` | Helper text and secondary metadata     |
-| Border             |       `#E2E8F0` | Dividers, cards, form inputs           |
-| Primary            |       `#071A3D` | Primary buttons and app identity       |
-| Primary Foreground |       `#F8FAFC` | Text on primary                        |
-| Gold               |       `#D4AF37` | Brand accent and certificate emphasis  |
-
-### Dark Theme Tokens
-
-Dark mode should protect uploaded learning content and slide imagery. Use dark navy as structure, not pure black.
-
-| Token              | Suggested Value | Usage                                  |
-| ------------------ | --------------: | -------------------------------------- |
-| Background         |       `#061226` | Main dark app background               |
-| Foreground         |       `#F8FAFC` | Primary text                           |
-| Card               |       `#0B1730` | Cards and editing panels               |
-| Muted              |       `#111E38` | Secondary panels and inactive controls |
-| Muted Foreground   |       `#A7B4C8` | Helper text and secondary metadata     |
-| Border             |       `#22314D` | Dividers, cards, form inputs           |
-| Primary            |       `#D4AF37` | Primary emphasis where brand-led       |
-| Primary Foreground |       `#071A3D` | Text on gold primary                   |
-| Navy               |       `#071A3D` | Header, sidebar, branded surfaces      |
+Dark mode exists only for public portals that opt into it. The dashboard stays on paper.
 
 ## Typography
 
-Use a modern, legible sans-serif for product UI. System fonts are acceptable and aligned with the product’s pragmatic LMS direction.
+One family, plain and friendly: **Poppins** for everything, with **Geist Mono** only for code.
 
-- Prefer: Geist, Inter, SF Pro, or system UI.
-- Wordmark: custom or refined geometric sans treatment, medium to semibold weight.
-- UI labels: 12-14px, medium weight.
-- Body: 14-16px with comfortable line height.
-- Page headings: clear hierarchy, never ornamental.
+| Role | Face | Use |
+| --- | --- | --- |
+| Headings | Poppins 600 | `h1`, section `h2`, card titles, stat numerals, course titles in lists, the wordmark. Tracking −0.02em. |
+| Body and UI | Poppins 400 / 500 | Copy, forms, tables, labels, buttons. |
+| Code | Geist Mono (variable) | Codes, IDs, API paths, certificate numbers. |
 
-Avoid display fonts, Greek novelty fonts, and decorative classical lettering in the product UI.
+The fonts are self-hosted with `@fontsource/poppins` (weights 400, 500 and 600) and `@fontsource-variable/geist-mono`, so pages make no third-party font requests. The `font-serif` utility maps to the heading role, which is also Poppins. It is kept as a semantic hook for headings so the face can change in one place.
 
-## Layout
+Sizes:
 
-The interface should feel like a serious learning operations tool.
+| Element | Size and leading |
+| --- | --- |
+| Page title (`PageHeader`) | 1.75–2rem, leading 1.2 |
+| Marketing display | 2.25–3.75rem, leading 1.1 |
+| Section heading (`Section`, `CardTitle`) | 1.125rem |
+| Labels and UI | 0.8125–0.875rem, weight 500 |
+| Body | 0.9375–1rem |
+| Reading copy | 1rem, leading 1.75 |
 
-- Prioritize content and workflows over decorative framing.
-- Keep dashboards dense but readable.
-- Use cards for repeated items, forms, and framed tools only.
-- Do not nest cards inside cards.
-- Use clear section hierarchy, predictable navigation, and visible status.
-- Public portal pages should have generous spacing, but authenticated tools should remain efficient.
+Rules:
+
+- No italic headings.
+- No uppercase tracked eyebrows. Use a plain muted line above the title, or nothing.
+- Headings use weight 600. Never use 700+ in product UI.
+
+## Space and shape
+
+- 4-point spacing. App pages use `py-8`–`py-12` page padding and `mb-12` between sections. Marketing heroes use `pt-16`–`pt-24`.
+- Radius is `--radius` (0.375rem) for controls and cards. Badges use `rounded-sm`.
+- No shadows on cards. Borders and rules carry structure.
+- Never nest a card inside a card. Inside a card, use rules.
 
 ## Components
 
-### Buttons
+- **Button.** Navy fill is the default. `outline` is the secondary action. `link` is an underlined text action for "View all" style links. `gold` is ceremonial only. Height is 36px by default.
+- **Section.** A rule (`border-foreground/70`) above an `h2` with optional actions on the right. This is the default container on app pages.
+- **Stat.** A dark rule above a muted label and a large numeral. Stats are not cards.
+- **Badge.** Soft status wash with a status ink, small radius, no ring.
+- **Table.** Paper-2 head row, hairline rows, wrapped in a focusable scroll region.
+- **Tabs and segmented filters.** Underline with gold on the active item for navigation. Use an ink-filled pill only for genuine mode switches (Day/Week/Month).
+- **Sidebar item.** The active item gets a card background, a hairline ring and a 2px gold bar on the left edge.
+- **Empty state.** Dashed rule, a round icon well, a title and one action.
+- **Course card.** No frame. A thumbnail, or a paper tile with a gold rule and the title initial. Below it, the title and a muted meta line (level · duration · price).
 
-- Primary product actions can use Royal Navy in light mode.
-- Gold buttons should be reserved for premium or ceremonial actions, such as certificates, billing upgrade moments, or brand-forward public portal CTAs.
-- Destructive actions must remain visually distinct from brand colors.
+## Mobile
 
-### Cards
+Every page must work at 320, 375, 414 and 768px with no sideways page scroll.
 
-Cards should be quiet, functional, and low radius. Use subtle borders and restrained shadows.
-
-### Forms
-
-Forms should use explicit labels, helper text where useful, inline validation, and friendly action feedback. Do not rely on crashes or raw validation output.
-
-### Navigation
-
-Navigation should be stable and predictable:
-
-- Dashboard: work-focused, compact, clear current state.
-- Public portal: brand-led but still simple.
-- Sidebar logo should use the icon plus wordmark where space allows, icon-only when collapsed.
-
-## Public Portal
-
-Portal theming should let organizations express their brand while keeping Athenemy’s LMS structure clear.
-
-- Preserve learner readability above brand decoration.
-- Render uploaded slides and images on surfaces that protect contrast in both light and dark mode.
-- Allow public portals to use light, dark, or system theme defaults.
-- Visitor theme controls should be scoped to the portal and must not affect the dashboard.
+- **Grids:** direct children of `.grid` get `min-width: 0` globally, so long words and wide tables can't stretch a column.
+- **Wide content:** tables and similar blocks scroll inside their own region (`Table`). Tab strips use `TabNav`, which scrolls, runs to the screen edge on phones, and fades where more is hidden.
+- **Tap targets:**
+  - Buttons are 44px tall below `sm` and 36px from `sm` up.
+  - Text fields are 16px text and 44px tall on phones, so iOS doesn't zoom in on focus.
+  - Sidebar rows have 10px vertical padding on phones.
+- **Headers:**
+  - The public header shows the logo, Log in, Get started and a menu button.
+  - The app header is a sticky bar with a drawer. The drawer closes on navigation and on Escape, locks page scroll while open, and respects the safe-area insets.
+- **Rows that carry actions** (curriculum, lists) wrap. The title gets the full width and the actions drop below it. Don't truncate the title.
+- **Calendar** opens in Agenda view below 640px.
 
 ## Motion
 
-Motion should communicate state, not decorate.
+- 150–240ms, `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Animate colour, opacity and transform only.
+- Buttons press down 1px on `:active`.
+- `prefers-reduced-motion` collapses every transition to 1ms.
+- The focus ring shows instantly; it is never animated.
 
-- Use 150-250ms transitions.
-- Animate opacity, color, and transform only.
-- Avoid bouncy, elastic, or theatrical motion.
-- Respect reduced motion.
+## Microinteractions
+
+- Success is silent or a single flash line. There are no celebratory toasts.
+- Destructive actions use the destructive button, and ask for confirmation only when they cannot be undone.
+- Pending forms show the button label change ("Saving…") and `aria-busy`, never a full-page spinner.
 
 ## Accessibility
 
-The product should meet WCAG AA contrast.
-
-- Ensure Metallic Gold on Royal Navy passes contrast for wordmark and large UI text.
-- Do not use gold for small body text on light backgrounds unless contrast is verified.
-- Keep focus states visible.
-- All icon-only controls need accessible names.
-- Forms need labels, errors, and pending states.
-- Drag-and-drop interactions need keyboard-accessible alternatives.
+- WCAG AA contrast. `--muted-foreground` on `--background` passes 4.5:1, and gold is never used as small text on paper (use `--gold-ink`).
+- Every control has a visible `:focus-visible` ring (`--ring`, offset from the paper).
+- Icon-only controls need accessible names.
+- The current page is marked with `aria-current`.
 
 ## Voice
 
-Copy should be calm, capable, and direct.
+Calm, capable and direct. Use practical LMS language and clear task labels. No mythology puns, no inflated SaaS claims, no invented numbers. A status message says what happened and what to do next.
 
-- Use practical LMS language.
-- Prefer clear task labels over marketing phrases.
-- Avoid mythology puns.
-- Avoid inflated SaaS claims.
-- Status messages should explain what happened and what the user can do next.
+## Logo
 
-## Anti-Patterns
+A clean vector mark (the gold crest on navy, `public/athenemy-mark.svg`) beside the "Athenemy" wordmark in Poppins 600. On paper the wordmark is navy ink; on navy it is gold. Keep the mark flat: no gradients, glow, bevels or mockups.
 
-Avoid:
+## Anti-patterns
 
-- Moodle-style clutter.
-- Generic SaaS card grids.
-- Decorative Greek borders, meanders, statues, marble textures, or mythology scenes.
-- Overusing gold as a general accent.
-- Dark-mode treatments that make imported images, slides, or screenshots hard to read.
-- Raw CRUD screens.
-- Hidden failures or unhandled validation errors.
+- Stacks of bordered cards as page structure.
+- Uppercase letter-spaced eyebrows above every heading.
+- Full-bleed navy hero slabs on app or catalogue pages.
+- Gold icons or gold button fills used as decoration.
+- Raw Tailwind palette colours instead of status tokens.
+- Generic four-up icon feature grids.
+- Placeholder thumbnails that repeat the same icon.
+- Decorative Greek borders, meanders, statues, marble or mythology scenes.
+
+## Exports
+
+### Tailwind v4 (`resources/css/app.css` `@theme inline`)
+
+The colour tokens map to `bg-*`, `text-*` and `border-*` (`paper-2`, `navy`, `gold`, `gold-ink`, plus `success`, `warning`, `destructive` and `info` each with a `-soft` wash). `font-serif` (the heading role) and `font-sans` both map to Poppins. `font-mono` maps to Geist Mono.
+
+### shadcn/ui compatibility
+
+The variable names follow the shadcn convention (`--background`, `--foreground`, `--primary`, `--muted`, `--border`, `--ring`, `--radius`), so shadcn-style components drop in without remapping.

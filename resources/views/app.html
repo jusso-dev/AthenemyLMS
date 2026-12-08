@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="{{ page.props.locale|default('en') }}" dir="{{ page.props.dir|default('ltr') }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="theme-color" content="#faf8f4">
+
+        {{ vite_react_refresh() }}
+        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
+        {{ inertia_head }}
+    </head>
+    <body class="antialiased">
+        {{ inertia }}
+    </body>
+</html>

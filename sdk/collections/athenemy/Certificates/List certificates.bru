@@ -1,0 +1,11 @@
+meta {
+  name: List certificates
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/certificates?limit=25
+  body: none
+  auth: inherit
+}

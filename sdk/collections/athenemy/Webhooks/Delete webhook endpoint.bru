@@ -1,0 +1,11 @@
+meta {
+  name: Delete webhook endpoint
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/webhook-endpoints/1
+  body: none
+  auth: inherit
+}

@@ -1,0 +1,70 @@
+[package]
+name = "athenemy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+ammonia = "4"
+hex = "0.4"
+hmac = "0.13"
+laravel-rust = { version = "0.2", features = ["database-postgres", "redis", "s3", "sqs"] }
+lettre = { version = "0.11.25", default-features = false, features = [
+    "tokio1",
+    "tokio1-rustls",
+    "rustls-platform-verifier",
+    "smtp-transport",
+    "builder",
+    "hostname",
+    "ring",
+] }
+mimalloc = "0.1"
+printpdf = { version = "0.8", default-features = false }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+mime_guess = "2"
+quick-xml = "0.38"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+syntect = { version = "5", default-features = false, features = ["default-fancy"] }
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "sync"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tracing = "0.1"
+url = "2"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sha1 = "0.11"
+getrandom = "0.3"
+getrandom4 = { package = "getrandom", version = "0.4", features = ["sys_rng"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+rust_xlsxwriter = { version = "0.95", default-features = false }
+lopdf = { version = "0.35", default-features = false, features = ["nom_parser"] }
+crc32fast = "1.5"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+base64 = "0.22"
+csv = "1"
+tar = "0.4"
+flate2 = "1"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# RSA key generation for LTI is unusably slow unoptimised.
+[profile.dev.package.rsa]
+opt-level = 3
+
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+
+[profile.dev.package.crypto-primes]
+opt-level = 3

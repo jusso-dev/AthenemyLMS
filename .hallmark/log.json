@@ -1,0 +1,12 @@
+[
+    {
+        "date": "2026-12-06",
+        "scope": "app",
+        "macrostructure": "Workbench (app) · Split Studio (marketing) · Long Document (reading)",
+        "theme": "custom: Scholarly Ledger",
+        "theme_axes": "light / high-contrast-serif / warm (gold)",
+        "vibe": "scholarly ledger, navy ink on warm paper",
+        "enrichment": "none",
+        "brief": "Athenemy LMS app-wide redesign; design system locked in DESIGN.md"
+    }
+]

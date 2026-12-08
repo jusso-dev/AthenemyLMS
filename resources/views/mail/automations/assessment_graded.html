@@ -1,0 +1,16 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your assessment has been graded</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>Hi {{ email.learner_name }}, your work in <strong>{{ email.course_title }}</strong> has been graded.</p>
+    {% if email.score %}
+        {% call mail.panel() %}
+            <strong>Score</strong><br>
+            {{ email.score }}
+        {% endcall %}
+    {% endif %}
+    {{ mail.button("See feedback", email.action_url) }}
+{% endblock %}
+{% block footer %}{% include "mail.automations.footer" %}{% endblock %}

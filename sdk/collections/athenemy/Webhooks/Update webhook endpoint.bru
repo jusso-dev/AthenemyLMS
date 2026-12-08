@@ -1,0 +1,18 @@
+meta {
+  name: Update webhook endpoint
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/webhook-endpoints/1
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "url": "https://example.com/athenemy/webhooks",
+    "active": false
+  }
+}

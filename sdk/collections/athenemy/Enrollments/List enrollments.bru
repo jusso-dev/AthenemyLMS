@@ -1,0 +1,11 @@
+meta {
+  name: List enrollments
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/enrollments?limit=25
+  body: none
+  auth: inherit
+}

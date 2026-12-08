@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>You've been assigned a required course</h1>
+    {% if email.intro %}<p>{{ email.intro }}</p>{% endif %}
+    <p>
+        Hi {{ email.learner_name }}, <strong>{{ email.course_title }}</strong> is required for your organisation.
+        {% if email.due_at %}Please complete it by {{ email.due_at }}.{% endif %}
+    </p>
+    {{ mail.button("Start course", email.action_url) }}
+{% endblock %}
+{% block footer %}{% include "mail.automations.footer" %}{% endblock %}

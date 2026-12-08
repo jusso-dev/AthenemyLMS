@@ -1,27 +1,18 @@
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices } from '@playwright/test';
+
+const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8000';
 
 export default defineConfig({
-  testDir: "./tests/e2e",
-  outputDir: "test-results/setup",
-  timeout: 30_000,
-  use: {
-    baseURL: "http://localhost:3100",
-    trace: "on-first-retry",
-  },
-  webServer: {
-    command:
-      "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY= CLERK_SECRET_KEY= DATABASE_URL= DIRECT_URL= npx next dev -p 3100",
-    url: "http://localhost:3100",
-    reuseExistingServer: false,
-  },
-  projects: [
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
-      name: "mobile-chrome",
-      use: { ...devices["Pixel 5"] },
-    },
-  ],
+    testDir: './tests/e2e',
+    outputDir: 'test-results/e2e',
+    fullyParallel: false,
+    workers: 1,
+    retries: process.env.CI ? 1 : 0,
+    timeout: 60_000,
+    reporter: [['list'], ['html', { outputFolder: 'test-results/report', open: 'never' }]],
+    use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+    projects: [
+        { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+        { name: 'mobile', use: { ...devices['Pixel 5'] }, grep: /@mobile/ },
+    ],
 });

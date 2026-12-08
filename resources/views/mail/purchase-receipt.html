@@ -1,0 +1,23 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Thanks for your purchase, {{ name }}</h1>
+    <p>Your payment for <strong>{{ product }}</strong> was successful and your access is ready.</p>
+
+    {% call mail.panel() %}
+        <strong>Receipt #{{ payment_id }}</strong><br>
+        Subtotal: {{ subtotal }}<br>
+        {% if discount %}Discount: -{{ discount }}<br>{% endif %}
+        <strong>Total paid: {{ total }}</strong>
+    {% endcall %}
+
+    <p>Courses included:</p>
+    <ul>
+        {% for course in courses %}
+            <li><a href="{{ course.url }}">{{ course.title }}</a></li>
+        {% endfor %}
+    </ul>
+
+    {{ mail.button("Manage billing", billing_url) }}
+{% endblock %}
