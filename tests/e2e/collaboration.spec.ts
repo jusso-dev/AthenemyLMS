@@ -268,7 +268,7 @@ test.describe('collaborative activities', () => {
         for (const idea of ['Role-play the help desk', 'Escape room review']) {
             await learner.getByLabel('Idea *').fill(idea);
             await learner.getByRole('button', { name: 'Add entry' }).click();
-            await expect(learner.getByText('Entry added.')).toBeVisible();
+            await expect(learner.getByRole('cell', { name: idea })).toBeVisible();
         }
         await learner.getByPlaceholder('Search entries').fill('escape');
         await learner.getByRole('button', { name: 'Search' }).click();
