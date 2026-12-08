@@ -6,6 +6,26 @@ export const users = {
     student: { email: 'student@athenemy.test', password: 'password', name: 'Sam Student' },
 };
 
+const defaultE2ePassword = process.env.E2E_USER_PASSWORD ?? 'E2E-Dummy-Pass-2026!';
+
+export const e2eUsers = {
+    admin: {
+        email: process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@athenemy.test',
+        password: process.env.E2E_ADMIN_PASSWORD ?? defaultE2ePassword,
+        name: 'E2E Admin',
+    },
+    instructor: {
+        email: process.env.E2E_INSTRUCTOR_EMAIL ?? 'e2e-instructor@athenemy.test',
+        password: process.env.E2E_INSTRUCTOR_PASSWORD ?? defaultE2ePassword,
+        name: 'E2E Instructor',
+    },
+    student: {
+        email: process.env.E2E_STUDENT_EMAIL ?? 'e2e-student@athenemy.test',
+        password: process.env.E2E_STUDENT_PASSWORD ?? defaultE2ePassword,
+        name: 'E2E Student',
+    },
+};
+
 export const mailpitURL = process.env.E2E_MAILPIT_URL ?? 'http://127.0.0.1:58025';
 
 export function unique(prefix: string) {

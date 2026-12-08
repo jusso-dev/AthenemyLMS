@@ -10,6 +10,7 @@ pub mod organizations;
 
 pub use community::community;
 mod developer;
+pub mod e2e;
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -32,6 +33,7 @@ pub async fn database() -> laravel::Result<()> {
     collaboration::collaboration().await?;
 
     developer::developer().await?;
+    e2e::e2e().await?;
 
     Ok(())
 }

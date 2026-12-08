@@ -388,3 +388,32 @@ async fn the_seeded_academy_portal_is_live(app: Application) -> laravel::Result<
 
     Ok(())
 }
+
+#[laravel::test]
+async fn e2e_seeder_is_idempotent_and_dummy_creds_authenticate(app: Application) -> laravel::Result<()> {
+    app.seed(app::seeders::database).await;
+    app.seed(app::seeders::e2e::e2e).await;
+
+    for email in [
+        "e2e-admin@athenemy.test",
+        "e2e-instructor@athenemy.test",
+        "e2e-student@athenemy.test",
+    ] {
+        let user = User::query()
+            .filter(User::email.eq(email))
+            .first()
+            .await?
+            .expect("dummy E2E user seeded");
+
+        app.post("/login")
+            .from("/login")
+            .form([("email", email), ("password", app::seeders::e2e::DEFAULT_E2E_PASSWORD)])
+            .await
+            .assert_redirect()
+            .assert_authenticated_as(&user);
+
+        app.post("/logout").await.assert_redirect().assert_guest();
+    }
+
+    Ok(())
+}
