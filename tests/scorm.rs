@@ -559,3 +559,75 @@ async fn commits_keep_empty_string_values_like_real_runtimes_send(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn relaunching_after_finishing_restores_passed_status_and_suspend_data(app: Application) -> laravel::Result<()> {
+    let fixture = fixture().await?;
+    let package = upload(&app, &fixture).await?;
+
+    let first = launch(&app, &fixture, &package).await;
+    let first_commit = first["commit_url"].as_str().unwrap().to_string();
+
+    app.post(&first_commit)
+        .acting_as(&fixture.learner)
+        .json(json!({
+            "sequence": 1,
+            "finish": false,
+            "cmi": {
+                "cmi.core.lesson_status": "incomplete",
+                "cmi.core.lesson_location": "page-1",
+                "cmi.core.score.raw": "",
+                "cmi.core.score.min": "0",
+                "cmi.core.score.max": "100",
+                "cmi.core.session_time": "0000:00:00",
+                "cmi.core.exit": "",
+                "cmi.suspend_data": "1",
+            },
+        }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "saved": true }));
+
+    app.post(&first_commit)
+        .acting_as(&fixture.learner)
+        .json(json!({
+            "sequence": 2,
+            "finish": true,
+            "cmi": {
+                "cmi.core.lesson_status": "passed",
+                "cmi.core.lesson_location": "page-1",
+                "cmi.core.score.raw": "90",
+                "cmi.core.score.min": "0",
+                "cmi.core.score.max": "100",
+                "cmi.core.session_time": "00:05:00",
+                "cmi.core.exit": "",
+                "cmi.suspend_data": "1",
+            },
+        }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "saved": true }));
+
+    app.get(format!("/learn/{}/packages/{}", fixture.course.slug, package.id))
+        .acting_as(&fixture.learner)
+        .await
+        .assert_inertia()
+        .component("scorm/Player")
+        .equals("attempt.completion_status", "passed")
+        .equals("attempt.score_raw", 90.0)
+        .equals("attempt.total_time_seconds", 300);
+
+    let second = launch(&app, &fixture, &package).await;
+    let second_token = second["token"].as_str().unwrap().to_string();
+
+    app.get(format!("/scorm/content/{second_token}/index.html"))
+        .await
+        .assert_ok()
+        .assert_see("\"cmi.core.lesson_status\":\"passed\"")
+        .assert_see("\"cmi.suspend_data\":\"1\"")
+        .assert_see("\"cmi.core.score.raw\":\"90\"")
+        .assert_see("\"cmi.core.entry\":\"resume\"")
+        .assert_see("\"cmi.core.total_time\":\"0000:05:00\"");
+
+    Ok(())
+}

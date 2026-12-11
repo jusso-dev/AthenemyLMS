@@ -118,8 +118,12 @@ test.describe('course structure engine', () => {
             .getByRole('link', { name: /Foundations/ })
             .first()
             .click();
-        await page.getByRole('button', { name: 'Mark lesson complete' }).click();
-        await expect(page.getByRole('button', { name: 'Mark lesson complete' })).toBeHidden();
+        const complete = page.getByRole('button', { name: 'Mark lesson complete' });
+        await Promise.all([
+            page.waitForResponse((r) => r.url().includes('/completion') && r.request().method() === 'POST'),
+            complete.click(),
+        ]);
+        await expect(complete).toBeHidden();
 
         await page.goto(`/learn/${slug}`);
         await expect(locked).toHaveCount(0);
@@ -200,8 +204,12 @@ test.describe('course structure engine', () => {
             .getByRole('link', { name: /Kick-off/ })
             .first()
             .click();
-        await page.getByRole('button', { name: 'Mark lesson complete' }).click();
-        await expect(page.getByRole('button', { name: 'Mark lesson complete' })).toBeHidden();
+        const complete = page.getByRole('button', { name: 'Mark lesson complete' });
+        await Promise.all([
+            page.waitForResponse((r) => r.url().includes('/completion') && r.request().method() === 'POST'),
+            complete.click(),
+        ]);
+        await expect(complete).toBeHidden();
         await logout(page);
 
         await login(page, users.instructor);

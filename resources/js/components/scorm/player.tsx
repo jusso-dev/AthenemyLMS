@@ -32,6 +32,7 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
     const dirty = useRef(false);
     const latest = useRef(launch.sequence);
     const [status, setStatus] = useState('Ready. Progress saves when the activity commits and every 30 seconds.');
+    const [savedSequence, setSavedSequence] = useState(launch.sequence);
     const [failed, setFailed] = useState(false);
     const [expired, setExpired] = useState(false);
 
@@ -39,6 +40,22 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
         (ok: boolean) =>
             frame.current?.contentWindow?.postMessage({ type: 'athenemy:scorm:saved', channel: launch.token, ok }, '*'),
         [launch.token],
+    );
+
+    const postCommit = useCallback(
+        (payload: Commit) =>
+            fetch(launch.commit_url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': xsrfToken(),
+                },
+                body: JSON.stringify(payload),
+            }),
+        [launch.commit_url],
     );
 
     const flush = useCallback(async () => {
@@ -52,17 +69,7 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
             setStatus('Saving progress…');
 
             try {
-                const response = await fetch(launch.commit_url, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    keepalive: true,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-XSRF-TOKEN': xsrfToken(),
-                    },
-                    body: JSON.stringify(payload),
-                });
+                const response = await postCommit(payload);
                 const result = (await response.json().catch(() => ({}))) as { message?: string };
 
                 if (response.status === 410 || response.status === 404) {
@@ -74,6 +81,8 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
                 }
 
                 notify(true);
+                setSavedSequence(payload.sequence);
+                if (pending.current) continue;
                 setStatus(
                     dirty.current
                         ? 'Unsaved progress. Keep this page open until it is saved.'
@@ -93,7 +102,7 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
         }
 
         saving.current = false;
-    }, [launch.commit_url, notify]);
+    }, [notify, postCommit]);
 
     useEffect(() => {
         function receive(event: MessageEvent) {
@@ -123,6 +132,7 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
             latest.current = data.sequence;
             pending.current = { sequence: data.sequence, cmi: data.cmi, finish: Boolean(data.finish) };
             dirty.current = false;
+            setStatus('Saving progress…');
             void flush();
         }
 
@@ -130,18 +140,27 @@ export function ScormPlayer({ launch, title }: { launch: Launch; title: string }
             if (dirty.current || pending.current || saving.current) event.preventDefault();
         }
 
+        function flushPending() {
+            const payload = pending.current;
+            if (!payload) return;
+            pending.current = null;
+            void postCommit(payload).catch(() => {});
+        }
+
         window.addEventListener('message', receive);
         window.addEventListener('beforeunload', protect);
+        window.addEventListener('pagehide', flushPending);
         return () => {
             window.removeEventListener('message', receive);
             window.removeEventListener('beforeunload', protect);
+            window.removeEventListener('pagehide', flushPending);
         };
-    }, [flush, launch.token]);
+    }, [flush, launch.token, postCommit]);
 
     return (
         <div className="grid gap-3">
             <div className="flex flex-wrap items-center gap-3 rounded-md border bg-card p-3">
-                <p role="status" aria-live="polite" className="flex-1 text-sm">
+                <p role="status" aria-live="polite" data-saved-sequence={savedSequence} className="flex-1 text-sm">
                     {status}
                 </p>
                 {failed && !expired ? (
