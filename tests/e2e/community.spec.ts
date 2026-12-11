@@ -25,15 +25,63 @@ test.describe('SCORM, discussion, calendar and analytics journeys', () => {
         await expect(frame.getByText(/Visit 1\. Status: incomplete/)).toBeVisible({ timeout: 20_000 });
         await frame.getByRole('button', { name: /Mark complete/ }).click();
         await expect(frame.getByText('Completed. You can return to your course.')).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: /saved/i }).first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByRole('status')).toHaveText('Progress saved. You can return to your course.', {
+            timeout: 15_000,
+        });
 
         await page.reload();
-        const resume = page.getByRole('button', { name: /Start activity|Resume|Continue|Review/ });
-        if (await resume.isVisible()) await resume.click();
+        await expect(page.getByText('passed', { exact: true })).toBeVisible();
+        await expect(page.getByText('Score 90')).toBeVisible();
+        await page.getByRole('button', { name: 'Resume activity' }).click();
         await expect(frame.getByText(/Visit 2\. Status: passed/)).toBeVisible({ timeout: 20_000 });
 
         await page.goto('/learn/interactive-learning-lab');
         await expect(page.getByText(/lessons complete/).first()).toBeVisible();
+    });
+
+    test('SCORM completion waits for a delayed finish commit before relaunching', async ({ page }) => {
+        test.setTimeout(120_000);
+        await register(page, 'Scorm Delayed', `${unique('scorm-delay')}@example.test`);
+        await enrolInLab(page);
+
+        let releaseFinish: (() => void) | null = null;
+        const finishPending = new Promise<void>((resolve) => {
+            releaseFinish = resolve;
+        });
+        let sawFinishCommit = false;
+
+        await page.route('**/scorm/sessions/*/commit', async (route) => {
+            const body = route.request().postDataJSON() as { finish?: boolean } | null;
+            if (body?.finish) {
+                sawFinishCommit = true;
+                await finishPending;
+            }
+            await route.continue();
+        });
+
+        await page.goto('/learn/interactive-learning-lab/packages');
+        await page.getByRole('link', { name: 'Athenemy Sample SCO' }).click();
+        await page.getByRole('button', { name: 'Start activity' }).click();
+
+        const frame = page.frameLocator('iframe[title="Athenemy Sample SCO"]');
+        await expect(frame.getByText(/Visit 1\. Status: incomplete/)).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole('status')).toHaveText('Progress saved', { timeout: 15_000 });
+
+        await frame.getByRole('button', { name: /Mark complete/ }).click();
+        await expect(frame.getByText('Completed. You can return to your course.')).toBeVisible();
+        await expect(page.getByRole('status')).toHaveText('Saving progress…', { timeout: 15_000 });
+        await expect.poll(() => sawFinishCommit).toBe(true);
+
+        releaseFinish!();
+        await expect(page.getByRole('status')).toHaveText('Progress saved. You can return to your course.', {
+            timeout: 15_000,
+        });
+
+        await page.unroute('**/scorm/sessions/*/commit');
+        await page.reload();
+        await expect(page.getByText('passed', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Resume activity' }).click();
+        await expect(frame.getByText(/Visit 2\. Status: passed/)).toBeVisible({ timeout: 20_000 });
     });
 
     test('learners start a discussion and reply; the thread is visible to classmates', async ({ page }) => {
