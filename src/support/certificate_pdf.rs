@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use printpdf::{
-    BuiltinFont, Color, FontId, Line, LinePoint, Op, PaintMode, ParsedFont, PdfDocument, PdfPage, PdfSaveOptions,
-    Point, Polygon, PolygonRing, Pt, Rgb, TextItem, WindingOrder,
+    BuiltinFont, Color, FontId, Line, LinePoint, Op, PaintMode, ParsedFont, PdfDocument, PdfFontHandle, PdfPage,
+    PdfSaveOptions, Point, Polygon, PolygonRing, Pt, Rgb, TextItem, WindingOrder,
 };
 
 pub struct CertificateDocument<'a> {
@@ -185,16 +185,15 @@ impl EmbeddedFonts {
             ops.extend([
                 Op::StartTextSection,
                 Op::SetFillColor { col: color.clone() },
-                Op::SetFontSize {
+                Op::SetFont {
+                    font: PdfFontHandle::External(font.id.clone()),
                     size: Pt(size),
-                    font: font.id.clone(),
                 },
                 Op::SetTextCursor {
                     pos: Point { x: Pt(x), y: Pt(y) },
                 },
-                Op::WriteText {
+                Op::ShowText {
                     items: vec![TextItem::Text(run.clone())],
-                    font: font.id.clone(),
                 },
                 Op::EndTextSection,
             ]);
@@ -229,10 +228,13 @@ fn run_width(font: &ParsedFont, run: &str, size: f32) -> f32 {
         .map(|c| {
             match font
                 .lookup_glyph_index(c as u32)
-                .map(|glyph| font.get_horizontal_advance(glyph))
+                .and_then(|glyph| font.get_glyph_width_internal(glyph))
             {
-                Some(advance) if advance > 0 => f32::from(advance),
-                _ if c.is_whitespace() => font.get_space_width().map_or(units_per_em / 4.0, |width| width as f32),
+                Some(advance) if advance > 0 => advance as f32,
+                _ if c.is_whitespace() => font
+                    .lookup_glyph_index(u32::from(' '))
+                    .and_then(|glyph| font.get_glyph_width_internal(glyph))
+                    .map_or(units_per_em / 4.0, |w| w as f32),
                 _ => units_per_em / 2.0,
             }
         })
@@ -252,13 +254,15 @@ fn centered_at(ops: &mut Vec<Op>, text: &str, font: BuiltinFont, size: f32, cent
     ops.extend([
         Op::StartTextSection,
         Op::SetFillColor { col: color.clone() },
-        Op::SetFontSizeBuiltinFont { size: Pt(size), font },
+        Op::SetFont {
+            font: PdfFontHandle::Builtin(font),
+            size: Pt(size),
+        },
         Op::SetTextCursor {
             pos: Point { x: Pt(x), y: Pt(y) },
         },
-        Op::WriteTextBuiltinFont {
+        Op::ShowText {
             items: vec![TextItem::Text(text)],
-            font,
         },
         Op::EndTextSection,
     ]);
@@ -307,9 +311,7 @@ fn font_metrics(font: BuiltinFont) -> &'static FontMetrics {
 }
 
 fn parse_metrics(font: BuiltinFont) -> FontMetrics {
-    let bytes = font.get_subset_font().bytes;
-    let mut warnings = Vec::new();
-    let Some(parsed) = ParsedFont::from_bytes(&bytes, 0, &mut warnings) else {
+    let Some(parsed) = font.get_parsed_font() else {
         return FontMetrics {
             advances: HashMap::new(),
             units_per_em: 1000.0,
@@ -322,8 +324,8 @@ fn parse_metrics(font: BuiltinFont) -> FontMetrics {
         .map(char::from)
         .filter_map(|c| {
             let glyph = parsed.lookup_glyph_index(c as u32)?;
-            let advance = parsed.get_horizontal_advance(glyph);
-            (advance > 0).then_some((c, f32::from(advance)))
+            let advance = parsed.get_glyph_width_internal(glyph)?;
+            (advance > 0).then_some((c, advance as f32))
         })
         .collect();
     let fallback = advances.get(&'n').copied().unwrap_or(units_per_em * 0.52);
