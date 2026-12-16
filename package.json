@@ -30,7 +30,7 @@
         "clsx": "^2.1.1",
         "laravel-echo": "^2.6.3",
         "lucide-react": "^1.88.0",
-        "pdfjs-dist": "^5.7.284",
+        "pdfjs-dist": "^6.2.108",
         "pusher-js": "^8.6.0",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",

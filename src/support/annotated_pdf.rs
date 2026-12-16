@@ -375,7 +375,7 @@ mod tests {
 
         let doc = Document::load_mem(&annotated).expect("valid pdf");
         assert_eq!(doc.get_pages().len(), 2);
-        let appendix = doc.get_page_content(doc.get_pages()[&2]).expect("content");
+        let appendix = doc.get_page_content(doc.get_pages()[&2]);
         assert!(String::from_utf8_lossy(&appendix).contains("Strong opening"));
     }
 }
