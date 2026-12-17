@@ -561,6 +561,49 @@ async fn annotations_are_released_with_the_mark(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn concurrent_annotation_saves_upsert_without_conflict(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let setup = setup().await?;
+    let submission = hand_in(&app, &setup, &setup.learner, "See PDF").await?;
+    let file = AssessmentFile::query()
+        .filter(AssessmentFile::submission_id.eq(submission.id) & AssessmentFile::role.eq(FileRole::Submission))
+        .first_or_fail()
+        .await?;
+    let url = manage(&setup, &format!("/assessment-files/{}/annotations", file.id));
+
+    let (first, second) = tokio::join!(
+        app.put(&url).acting_as(&setup.teacher).json(json!({
+            "page": 1,
+            "items": [{ "id": "a", "type": "comment", "x": 0.2, "y": 0.2, "text": "" }],
+        })),
+        app.put(&url).acting_as(&setup.teacher).json(json!({
+            "page": 1,
+            "items": [{ "id": "a", "type": "comment", "x": 0.2, "y": 0.2, "text": "Strong opening." }],
+        })),
+    );
+    first.assert_ok();
+    second.assert_ok();
+
+    app.put(&url)
+        .acting_as(&setup.teacher)
+        .json(json!({
+            "page": 1,
+            "items": [{ "id": "a", "type": "comment", "x": 0.2, "y": 0.2, "text": "Final note." }],
+        }))
+        .await
+        .assert_ok();
+
+    let rows = SubmissionAnnotation::query()
+        .filter(SubmissionAnnotation::file_id.eq(file.id) & SubmissionAnnotation::page.eq(1))
+        .get()
+        .await?;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].items[0]["text"], "Final note.");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn workflow_filters_and_api_expose_state(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let setup = setup().await?;
