@@ -37,6 +37,9 @@ export default defineConfig({
     resolve: {
         alias: { '@': fileURLToPath(new URL('./resources/js', import.meta.url)) },
     },
+    test: {
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+    },
     server: {
         host: 'localhost',
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.

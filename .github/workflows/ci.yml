@@ -17,6 +17,7 @@ jobs:
             - run: npm ci
             - run: npm run check
             - run: npm run types:check
+            - run: npm run test:unit
             - run: npm run build
 
     audit:
