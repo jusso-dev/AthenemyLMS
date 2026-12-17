@@ -24,12 +24,16 @@ export default defineConfig({
         ],
     },
     plugins: lazyPlugins(() => [
-        laravel({
-            input: 'resources/js/app.tsx',
-            refresh: ['resources/views/**'],
-            // The Rust server uses HTTP by default.
-            detectTls: false,
-        }),
+        ...(process.env.VITEST
+            ? []
+            : [
+                  laravel({
+                      input: 'resources/js/app.tsx',
+                      refresh: ['resources/views/**'],
+                      // The Rust server uses HTTP by default.
+                      detectTls: false,
+                  }),
+              ]),
         inertia(),
         react(),
         tailwindcss(),
