@@ -81,6 +81,8 @@ test.describe('assignment marking workflow, quiz depth and scales', () => {
         page,
     }) => {
         test.setTimeout(240_000);
+        const pageErrors: Error[] = [];
+        page.on('pageerror', (error) => pageErrors.push(error));
         const { base, slug } = await publishedCourse(page, `Marking ${unique('mk')}`);
         await createAssessment(page, base, 'Reflective essay', async (form) => {
             await form.getByLabel('Type', { exact: true }).selectOption('assignment');
@@ -159,6 +161,11 @@ test.describe('assignment marking workflow, quiz depth and scales', () => {
         expect(pdf.status()).toBe(200);
         expect(pdf.headers()['content-type']).toContain('application/pdf');
         expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+        // Navigating away unmounts the read-only PdfAnnotator without crashing.
+        await page.getByRole('link', { name: 'Back to Reflective essay' }).click();
+        await expect(page).toHaveURL(/\/assessments\/\d+$/);
+        expect(pageErrors).toEqual([]);
     });
 
     test('quiz with matching and numerical questions grades automatically', async ({ page }) => {

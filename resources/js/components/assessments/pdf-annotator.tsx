@@ -1,5 +1,6 @@
 import { useHttp } from '@inertiajs/react';
 import { Check, Highlighter, MessageSquare, MousePointer2, PenLine, Stamp, Trash2 } from 'lucide-react';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -12,25 +13,58 @@ type StampKind = 'tick' | 'cross' | 'question' | 'star';
 
 const stampGlyph: Record<StampKind, string> = { tick: '✓', cross: '✗', question: '?', star: '★' };
 
-interface PdfDoc {
-    numPages: number;
-    getPage: (n: number) => Promise<PdfPage>;
-    destroy: () => void;
-}
-interface PdfPage {
-    getViewport: (options: { scale: number }) => { width: number; height: number };
-    render: (options: { canvasContext: CanvasRenderingContext2D; viewport: unknown; canvas: HTMLCanvasElement }) => {
-        promise: Promise<void>;
-        cancel: () => void;
-    };
+/** Starts loading a PDF lazily so pdf.js only ships to pages that show PDFs. */
+async function startPdfLoad(url: string): Promise<PDFDocumentLoadingTask> {
+    const [pdfjs, worker] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]);
+    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+    return pdfjs.getDocument({ url, withCredentials: true });
 }
 
-/** Loads pdf.js lazily so its large bundle only ships to pages that show PDFs. */
-async function loadPdf(url: string): Promise<PdfDoc> {
-    const pdfjs = await import('pdfjs-dist');
-    const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-    return (await pdfjs.getDocument({ url, withCredentials: true }).promise) as unknown as PdfDoc;
+interface PdfLoadCallbacks {
+    onLoad: (doc: PDFDocumentProxy) => void;
+    onError: () => void;
+}
+
+/**
+ * Coordinates a pdf.js loading task with React effect cleanup so the `PDFDocumentLoadingTask` is
+ * always destroyed on unmount (pdfjs-dist v6 removed `.destroy()` from `PDFDocumentProxy`).
+ */
+export function mountPdfDocument(
+    start: () => Promise<PDFDocumentLoadingTask>,
+    { onLoad, onError }: PdfLoadCallbacks,
+): () => void {
+    let active = true;
+    let loadingTask: PDFDocumentLoadingTask | null = null;
+
+    const destroy = (task: PDFDocumentLoadingTask | null) => {
+        void task?.destroy().catch(() => {});
+    };
+
+    start()
+        .then((task) => {
+            if (!active) {
+                destroy(task);
+                return null;
+            }
+            loadingTask = task;
+            return task.promise;
+        })
+        .then((pdf) => {
+            if (!pdf) return;
+            if (active) onLoad(pdf);
+            else destroy(pdf.loadingTask);
+        })
+        .catch(() => {
+            if (active) onError();
+        });
+
+    return () => {
+        active = false;
+        destroy(loadingTask);
+    };
 }
 
 function uid() {
@@ -52,28 +86,28 @@ export function PdfAnnotator({
     initial: Record<string, AnnotationItem[]>;
     editable: boolean;
 }) {
-    const [doc, setDoc] = useState<PdfDoc | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [loaded, setLoaded] = useState<{ url: string; doc: PDFDocumentProxy } | null>(null);
+    const [error, setError] = useState<{ url: string; message: string } | null>(null);
     const [pages, setPages] = useState<Record<string, AnnotationItem[]>>(initial);
     const [tool, setTool] = useState<Tool>(editable ? 'comment' : 'select');
     const [stamp, setStamp] = useState<StampKind>('tick');
     const [savedPage, setSavedPage] = useState<number | null>(null);
 
     useEffect(() => {
-        let active = true;
-        let loaded: PdfDoc | null = null;
-        loadPdf(fileUrl)
-            .then((pdf) => {
-                loaded = pdf;
-                if (active) setDoc(pdf);
-                else pdf.destroy();
-            })
-            .catch(() => active && setError('This PDF could not be displayed. Download it instead.'));
-        return () => {
-            active = false;
-            loaded?.destroy();
-        };
+        return mountPdfDocument(() => startPdfLoad(fileUrl), {
+            onLoad: (pdf) => {
+                setError(null);
+                setLoaded({ url: fileUrl, doc: pdf });
+            },
+            onError: () => {
+                setLoaded(null);
+                setError({ url: fileUrl, message: 'This PDF could not be displayed. Download it instead.' });
+            },
+        });
     }, [fileUrl]);
+
+    const doc = loaded?.url === fileUrl ? loaded.doc : null;
+    const activeError = error?.url === fileUrl ? error.message : null;
 
     const http = useHttp<{ page: number; items: AnnotationItem[] }>('put', saveUrl ?? '', { page: 1, items: [] });
 
@@ -84,7 +118,7 @@ export function PdfAnnotator({
         void http.put(saveUrl).then(() => setSavedPage(page));
     }
 
-    if (error) return <p className="text-sm text-destructive">{error}</p>;
+    if (activeError) return <p className="text-sm text-destructive">{activeError}</p>;
     if (!doc) return <p className="text-sm text-muted-foreground">Loading PDF…</p>;
 
     return (
@@ -189,7 +223,7 @@ function PdfPageView({
     editable,
     onChange,
 }: {
-    doc: PdfDoc;
+    doc: PDFDocumentProxy;
     number: number;
     items: AnnotationItem[];
     tool: Tool;
@@ -206,24 +240,28 @@ function PdfPageView({
 
     useEffect(() => {
         let cancelled = false;
-        let task: { cancel: () => void } | null = null;
-        void doc.getPage(number).then((page) => {
-            if (cancelled || !canvas.current) return;
-            const viewport = page.getViewport({ scale: 1.4 });
-            const ratio = window.devicePixelRatio || 1;
-            const target = canvas.current;
-            target.width = viewport.width * ratio;
-            target.height = viewport.height * ratio;
-            target.style.width = `${viewport.width}px`;
-            target.style.height = `${viewport.height}px`;
-            const context = target.getContext('2d');
-            if (!context) return;
-            context.setTransform(ratio, 0, 0, ratio, 0, 0);
-            setSize({ width: viewport.width, height: viewport.height });
-            const render = page.render({ canvasContext: context, viewport, canvas: target });
-            task = render;
-            render.promise.catch(() => {});
-        });
+        let task: RenderTask | null = null;
+        void doc
+            .getPage(number)
+            .then((page) => {
+                if (cancelled || !canvas.current) return;
+                const viewport = page.getViewport({ scale: 1.4 });
+                const ratio = window.devicePixelRatio || 1;
+                const target = canvas.current;
+                target.width = Math.floor(viewport.width * ratio);
+                target.height = Math.floor(viewport.height * ratio);
+                target.style.width = `${viewport.width}px`;
+                target.style.height = `${viewport.height}px`;
+                setSize({ width: viewport.width, height: viewport.height });
+                const render = page.render({
+                    canvas: target,
+                    viewport,
+                    transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined,
+                });
+                task = render;
+                return render.promise;
+            })
+            .catch(() => {});
         return () => {
             cancelled = true;
             task?.cancel();

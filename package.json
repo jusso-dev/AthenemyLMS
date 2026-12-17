@@ -12,6 +12,7 @@
         "types:check": "tsc --noEmit",
         "check": "vp check",
         "check:fix": "vp check --fix",
+        "test:unit": "vp test run",
         "test:e2e": "playwright test",
         "sdk:generate": "node sdk/typescript/scripts/generate.mjs",
         "sdk:check": "node sdk/typescript/scripts/generate.mjs --check && tsc -p sdk/typescript/tsconfig.json --noEmit && tsc -p sdk/examples/tsconfig.json",
