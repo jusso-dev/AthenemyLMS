@@ -110,12 +110,21 @@ export function PdfAnnotator({
     const activeError = error?.url === fileUrl ? error.message : null;
 
     const http = useHttp<{ page: number; items: AnnotationItem[] }>('put', saveUrl ?? '', { page: 1, items: [] });
+    const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
     function updatePage(page: number, items: AnnotationItem[]) {
         setPages((current) => ({ ...current, [page]: items }));
         if (!editable || !saveUrl) return;
-        http.transform(() => ({ page, items }));
-        void http.put(saveUrl).then(() => setSavedPage(page));
+        const payload = { page, items };
+        saveQueue.current = saveQueue.current.then(async () => {
+            http.transform(() => payload);
+            try {
+                await http.put(saveUrl);
+                setSavedPage(page);
+            } catch {
+                // Keep queued saves flowing if a transient or aborted save fails.
+            }
+        });
     }
 
     if (activeError) return <p className="text-sm text-destructive">{activeError}</p>;

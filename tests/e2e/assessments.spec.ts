@@ -41,6 +41,7 @@ test.describe('assessment and gradebook journeys', () => {
         await editor.getByLabel('Option 2', { exact: true }).fill('Purple');
         await editor.getByLabel('Option 1 is correct').check();
         await editor.getByRole('button', { name: 'Add question' }).click();
+        await expect(page.getByText('Question added.')).toBeVisible();
         await expect(page.getByText('Which colour is the Athenemy accent?').first()).toBeVisible();
         const assessmentUrl = new URL(page.url()).pathname;
 

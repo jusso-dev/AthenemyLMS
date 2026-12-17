@@ -1,6 +1,7 @@
 //! Files on a submission: learner uploads, marker feedback attachments (documents, audio, video),
 //! and PDF annotations, plus the annotated PDF download.
 
+use laravel::db;
 use laravel::http::{Download, UploadedFile};
 use laravel::inertia;
 use laravel::model::create;
@@ -155,28 +156,15 @@ pub async fn update(
     authorize_file(&user, &course, &assessment_file).await?;
     let items = sanitize(&form.items).map_err(|message| invalid("items", message))?;
 
-    let existing = SubmissionAnnotation::query()
-        .filter(SubmissionAnnotation::file_id.eq(assessment_file.id) & SubmissionAnnotation::page.eq(form.page))
-        .first()
-        .await?;
-    match existing {
-        Some(mut row) => {
-            laravel::model::update!(row {
-                items: items.clone(),
-                updated_by_id: user.id,
-            })
-            .await?;
-        }
-        None => {
-            create!(SubmissionAnnotation {
-                file_id: assessment_file.id,
-                page: form.page,
-                items: items.clone(),
-                updated_by_id: user.id,
-            })
-            .await?;
-        }
-    }
+    let (file_id, page, updated_by_id, now) = (assessment_file.id, form.page, user.id, laravel::now().timestamp());
+    db::query!(
+        "INSERT INTO submission_annotations (file_id, page, items, updated_by_id, created_at, updated_at)
+         VALUES ({file_id}, {page}, {items}, {updated_by_id}, {now}, {now})
+         ON CONFLICT (file_id, page) DO UPDATE
+         SET items = EXCLUDED.items, updated_by_id = EXCLUDED.updated_by_id, updated_at = EXCLUDED.updated_at"
+    )
+    .statement()
+    .await?;
 
     Ok(Json(
         json!({ "saved": true, "page": form.page, "count": items.as_array().map_or(0, Vec::len) }),
