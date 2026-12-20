@@ -61,6 +61,7 @@ pub fn configure() -> ApplicationBuilder {
                 && let Err(error) = middleware.try_trust_proxies(proxies)
             {
                 tracing::warn!("trusting no proxies: {error}");
+                middleware.trust_proxies(std::iter::empty::<&str>());
             }
 
             // Moved off the global stack so the embeddable course widget can opt out of framing guards...

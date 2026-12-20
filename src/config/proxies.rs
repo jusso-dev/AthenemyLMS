@@ -1,22 +1,14 @@
 use laravel::config::Section;
 
-/// Loopback and private-network CIDRs trusted when `TRUSTED_PROXIES` is unset, covering local
-/// TLS-terminating reverse proxies (such as Tailscale Serve, nginx, or Caddy) and Docker bridge /
-/// VPC gateways without trusting arbitrary public clients.
-pub const DEFAULT_TRUSTED_PROXIES: &[&str] = &[
-    "127.0.0.0/8",
-    "::1",
-    "10.0.0.0/8",
-    "172.16.0.0/12",
-    "192.168.0.0/16",
-    "fc00::/7",
-];
+/// Loopback CIDRs trusted when `TRUSTED_PROXIES` is unset, covering same-host TLS-terminating
+/// reverse proxies without trusting arbitrary LAN or private-network peers by default.
+pub const DEFAULT_TRUSTED_PROXIES: &[&str] = &["127.0.0.0/8", "::1"];
 
 #[derive(Debug, Clone, Section)]
 pub struct Proxies {
     /// Comma-separated proxy IPs or CIDRs, `*` to trust the calling proxy, or `none` to trust no
-    /// proxies. When unset or blank, defaults to loopback and private networks (or Laravel Cloud's
-    /// built-in proxy trust when running on Cloud).
+    /// proxies. When unset or blank, defaults to loopback addresses (or Laravel Cloud's built-in
+    /// proxy trust when running on Cloud).
     #[env("TRUSTED_PROXIES")]
     pub trusted: Option<String>,
 }
