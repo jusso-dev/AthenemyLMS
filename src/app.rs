@@ -3,6 +3,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::SecurityHeaders;
 use laravel::{Application, inertia, model};
 
+use crate::config::proxies::Proxies;
 use crate::http::middleware::{HandleInertiaRequests, capture_referral, log_requests};
 use crate::models::User;
 use crate::routes;
@@ -55,7 +56,13 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            if let Some(proxies) = config.section::<Proxies>().entries(config.app.laravel_cloud)
+                && let Err(error) = middleware.try_trust_proxies(proxies)
+            {
+                tracing::warn!("trusting no proxies: {error}");
+            }
+
             // Moved off the global stack so the embeddable course widget can opt out of framing guards...
             middleware
                 .remove::<SecurityHeaders>()
