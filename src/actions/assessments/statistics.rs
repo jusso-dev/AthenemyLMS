@@ -153,7 +153,7 @@ fn correlation(pairs: &[(f64, f64)]) -> Option<f64> {
     let covariance: f64 = pairs.iter().map(|(x, y)| (x - mx) * (y - my)).sum();
     let sx: f64 = xs.iter().map(|x| (x - mx).powi(2)).sum::<f64>().sqrt();
     let sy: f64 = ys.iter().map(|y| (y - my).powi(2)).sum::<f64>().sqrt();
-    (sx > 0.0 && sy > 0.0).then(|| covariance / (sx * sy))
+    (sx > 0.0 && sy > 0.0).then_some(covariance / (sx * sy))
 }
 
 fn round1(value: f64) -> f64 {
